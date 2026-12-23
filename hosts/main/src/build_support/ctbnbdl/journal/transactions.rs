@@ -29,7 +29,7 @@ use crate::utilities::*;
 use super::*;
 
 /// Compacts `graph-journal.jsonl` and removes closed-chunk `.ctbnode-incoming` (and legacy `.dcsh`)
-/// files from `src/formats/dcdata/data-src/nodes/allocated/` for all `.ctbnodes` chunk files that
+/// files from `assets/data/graph-inbox/allocated/` for all `.ctbnodes` chunk files that
 /// have reached `MAX_NODES_PER_CHUNK` (`100` nodes) and are therefore closed.
 ///
 /// Any `Manual` provenance items (`provenance == "manual"`) in closed chunks are retained inside the
@@ -83,7 +83,7 @@ pub fn compact_closed_graph_chunks_with_guard(
         .map_or(0, |(p, _)| p.final_last_id);
 
     let allocated_dir =
-        repo_root.join("src/formats/dcdata/data-src/nodes/allocated");
+        repo_root.join("assets/data/graph-inbox/allocated");
     let mut removable_files: Vec<PathBuf> = Vec::new();
     if allocated_dir.is_dir() {
         for entry in fs::read_dir(&allocated_dir)? {
@@ -867,11 +867,11 @@ mod tests {
         fs::write(root.join(".ctoolbox_workspace_root"), b"").unwrap();
         fs::write(root.join("Cargo.toml"), b"[workspace]\n").unwrap();
         fs::create_dir_all(
-            root.join("src/formats/dcdata/data-src/nodes/inbox"),
+            root.join("assets/data/graph-inbox/inbox"),
         )
         .unwrap();
         fs::create_dir_all(
-            root.join("src/formats/dcdata/data-src/nodes/allocated"),
+            root.join("assets/data/graph-inbox/allocated"),
         )
         .unwrap();
 

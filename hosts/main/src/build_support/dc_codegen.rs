@@ -17,10 +17,10 @@ You should have received a copy of the GNU Affero General Public License along
 with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-//! Build-time code generator for `src/formats/dcdata/dc.generated.rs`,
-//! `src/formats/dcdata/data-src/stage_1_impls/std/dc.generated.sl3`,
-//! `src/formats/dcdata/data-src/stage_1_impls/std/format.generated.sl3`, and
-//! `src/formats/dcdata/syntax/role.generated.rs` from the system graph in
+//! Build-time code generator for `hosts/main/src/formats/dcdata/dc.generated.rs`,
+//! `bootstrap/stage2/dc.generated.sl3`,
+//! `bootstrap/stage2/format.generated.sl3`, and
+//! `hosts/main/src/formats/dcdata/syntax/role.generated.rs` from the system graph in
 //! `assets/data/graph/`.
 
 mod wasm_stagel;
@@ -400,7 +400,7 @@ pub fn generate_dc_code(graph_dir: &Path) -> Result<String> {
     Ok(format_dc_code_from_records(&records))
 }
 
-/// Generates `src/formats/dcdata/dc.generated.rs` from a preloaded [`BuildGraphIndex`]
+/// Generates `hosts/main/src/formats/dcdata/dc.generated.rs` from a preloaded [`BuildGraphIndex`]
 /// (including any pending `categories/*.csv` `@ident(...)` records) if its contents have changed.
 ///
 /// # Errors
@@ -411,6 +411,8 @@ pub fn generate_dc_file_from_index(
 ) -> Result<bool> {
     let repo_root = crate::find_repository_root_from(base_dir)?;
     let out_file = repo_root
+        .join("hosts")
+        .join("main")
         .join("src")
         .join("formats")
         .join("dcdata")
@@ -418,10 +420,8 @@ pub fn generate_dc_file_from_index(
 
     let mut records = collect_dc_const_records(index)?;
     let categories_dir = repo_root
-        .join("src")
-        .join("formats")
+        .join("assets")
         .join("dcdata")
-        .join("data-src")
         .join("categories");
     collect_pending_csv_dc_const_records(&categories_dir, &mut records)?;
     let code = format_dc_code_from_records(&records);
@@ -437,7 +437,7 @@ pub fn generate_dc_file_from_index(
     Ok(true)
 }
 
-/// Generates `src/formats/dcdata/dc.generated.rs` if its contents have changed.
+/// Generates `hosts/main/src/formats/dcdata/dc.generated.rs` if its contents have changed.
 ///
 /// # Errors
 /// Returns an error if reading the system graph or writing the generated file fails.
@@ -582,7 +582,7 @@ fn format_stagel_dc_code_from_records(
     Ok(out)
 }
 
-/// Generates the contents of `stage_1_impls/std/dc.generated.sl3` from a pre-built
+/// Generates the contents of `bootstrap/stage2/dc.generated.sl3` from a pre-built
 /// [`BuildGraphIndex`].
 ///
 /// # Errors
@@ -595,7 +595,7 @@ pub fn generate_stagel_dc_code_from_index(
     format_stagel_dc_code_from_records(&records, &export_ids)
 }
 
-/// Generates the contents of `stage_1_impls/std/dc.generated.sl3` strictly from the
+/// Generates the contents of `bootstrap/stage2/dc.generated.sl3` strictly from the
 /// active system graph in `graph_dir` (preserving all `: @dc l<id>` entity anchors).
 ///
 /// # Errors
@@ -605,7 +605,7 @@ pub fn generate_stagel_dc_code(graph_dir: &Path) -> Result<String> {
     generate_stagel_dc_code_from_index(&index)
 }
 
-/// Generates the contents of `stage_1_impls/std/dc.generated.sl3` from `graph_dir`
+/// Generates the contents of `bootstrap/stage2/dc.generated.sl3` from `graph_dir`
 /// plus any newly assigned `@ident(...)` entries in `categories/*.csv` so
 /// `validate-data-tables --write` allocates their `: @dc l<id>` entities in one pass.
 ///
@@ -640,12 +640,8 @@ fn write_stagel_dc_file_inner(
     let repo_root = crate::find_repository_root_from(base_dir)?;
     let graph_dir = repo_root.join("assets").join("data").join("graph");
     let out_file = repo_root
-        .join("src")
-        .join("formats")
-        .join("dcdata")
-        .join("data-src")
-        .join("stage_1_impls")
-        .join("std")
+        .join("bootstrap")
+        .join("stage2")
         .join("dc.generated.sl3");
 
     ensure!(
@@ -671,7 +667,7 @@ fn write_stagel_dc_file_inner(
     Ok(true)
 }
 
-/// Generates `src/formats/dcdata/data-src/stage_1_impls/std/dc.generated.sl3` from
+/// Generates `bootstrap/stage2/dc.generated.sl3` from
 /// a preloaded [`BuildGraphIndex`] if its contents have changed.
 ///
 /// # Errors
@@ -682,12 +678,8 @@ pub fn generate_stagel_dc_file_from_index(
 ) -> Result<bool> {
     let repo_root = crate::find_repository_root_from(base_dir)?;
     let out_file = repo_root
-        .join("src")
-        .join("formats")
-        .join("dcdata")
-        .join("data-src")
-        .join("stage_1_impls")
-        .join("std")
+        .join("bootstrap")
+        .join("stage2")
         .join("dc.generated.sl3");
 
     let code = generate_stagel_dc_code_from_index(index)?;
@@ -703,7 +695,7 @@ pub fn generate_stagel_dc_file_from_index(
     Ok(true)
 }
 
-/// Generates `src/formats/dcdata/data-src/stage_1_impls/std/dc.generated.sl3` from
+/// Generates `bootstrap/stage2/dc.generated.sl3` from
 /// a preloaded [`BuildGraphIndex`] plus pending `categories/*.csv` `@ident(...)` declarations.
 ///
 /// # Errors
@@ -714,20 +706,14 @@ pub fn generate_stagel_dc_file_with_pending_csv_from_index(
 ) -> Result<bool> {
     let repo_root = crate::find_repository_root_from(base_dir)?;
     let out_file = repo_root
-        .join("src")
-        .join("formats")
-        .join("dcdata")
-        .join("data-src")
-        .join("stage_1_impls")
-        .join("std")
+        .join("bootstrap")
+        .join("stage2")
         .join("dc.generated.sl3");
 
     let mut records = wasm_stagel::collect_stagel_dc_const_records(index)?;
     let categories_dir = repo_root
-        .join("src")
-        .join("formats")
+        .join("assets")
         .join("dcdata")
-        .join("data-src")
         .join("categories");
     collect_pending_csv_dc_const_records(&categories_dir, &mut records)?;
     wasm_stagel::append_pending_csv_wasm_dc_const_records(
@@ -748,7 +734,7 @@ pub fn generate_stagel_dc_file_with_pending_csv_from_index(
     Ok(true)
 }
 
-/// Generates `src/formats/dcdata/data-src/stage_1_impls/std/dc.generated.sl3` from
+/// Generates `bootstrap/stage2/dc.generated.sl3` from
 /// `assets/data/graph/` if its contents have changed.
 ///
 /// # Errors
@@ -757,7 +743,7 @@ pub fn generate_stagel_dc_file(base_dir: &Path) -> Result<bool> {
     write_stagel_dc_file_inner(base_dir, false)
 }
 
-/// Generates `src/formats/dcdata/data-src/stage_1_impls/std/dc.generated.sl3` from
+/// Generates `bootstrap/stage2/dc.generated.sl3` from
 /// `assets/data/graph/` plus pending `categories/*.csv` `@ident(...)` declarations.
 ///
 /// # Errors
@@ -993,7 +979,7 @@ fn format_stagel_format_code_from_records(
     Ok(out)
 }
 
-/// Generates the contents of `stage_1_impls/std/format.generated.sl3` from a pre-built
+/// Generates the contents of `bootstrap/stage2/format.generated.sl3` from a pre-built
 /// [`BuildGraphIndex`].
 ///
 /// # Errors
@@ -1006,7 +992,7 @@ pub fn generate_stagel_format_code_from_index(
     format_stagel_format_code_from_records(&records, &export_ids)
 }
 
-/// Generates the contents of `stage_1_impls/std/format.generated.sl3` strictly from
+/// Generates the contents of `bootstrap/stage2/format.generated.sl3` strictly from
 /// the active system graph in `graph_dir` (preserving all `: @dc l<id>` entity anchors).
 ///
 /// # Errors
@@ -1016,7 +1002,7 @@ pub fn generate_stagel_format_code(graph_dir: &Path) -> Result<String> {
     generate_stagel_format_code_from_index(&index)
 }
 
-/// Generates the contents of `stage_1_impls/std/format.generated.sl3` from `graph_dir`
+/// Generates the contents of `bootstrap/stage2/format.generated.sl3` from `graph_dir`
 /// plus any pending format entries in `categories/formats/*.csv` so
 /// `validate-data-tables --write` allocates their `: @dc l<id>` entities in one pass.
 ///
@@ -1048,12 +1034,8 @@ fn write_stagel_format_file_inner(
     let repo_root = crate::find_repository_root_from(base_dir)?;
     let graph_dir = repo_root.join("assets").join("data").join("graph");
     let out_file = repo_root
-        .join("src")
-        .join("formats")
-        .join("dcdata")
-        .join("data-src")
-        .join("stage_1_impls")
-        .join("std")
+        .join("bootstrap")
+        .join("stage2")
         .join("format.generated.sl3");
 
     ensure!(
@@ -1079,7 +1061,7 @@ fn write_stagel_format_file_inner(
     Ok(true)
 }
 
-/// Generates `src/formats/dcdata/data-src/stage_1_impls/std/format.generated.sl3` from
+/// Generates `bootstrap/stage2/format.generated.sl3` from
 /// a preloaded [`BuildGraphIndex`] if its contents have changed.
 ///
 /// # Errors
@@ -1090,12 +1072,8 @@ pub fn generate_stagel_format_file_from_index(
 ) -> Result<bool> {
     let repo_root = crate::find_repository_root_from(base_dir)?;
     let out_file = repo_root
-        .join("src")
-        .join("formats")
-        .join("dcdata")
-        .join("data-src")
-        .join("stage_1_impls")
-        .join("std")
+        .join("bootstrap")
+        .join("stage2")
         .join("format.generated.sl3");
 
     let code = generate_stagel_format_code_from_index(index)?;
@@ -1111,7 +1089,7 @@ pub fn generate_stagel_format_file_from_index(
     Ok(true)
 }
 
-/// Generates `src/formats/dcdata/data-src/stage_1_impls/std/format.generated.sl3` from
+/// Generates `bootstrap/stage2/format.generated.sl3` from
 /// a preloaded [`BuildGraphIndex`] plus pending `categories/formats/*.csv` declarations.
 ///
 /// # Errors
@@ -1122,20 +1100,14 @@ pub fn generate_stagel_format_file_with_pending_csv_from_index(
 ) -> Result<bool> {
     let repo_root = crate::find_repository_root_from(base_dir)?;
     let out_file = repo_root
-        .join("src")
-        .join("formats")
-        .join("dcdata")
-        .join("data-src")
-        .join("stage_1_impls")
-        .join("std")
+        .join("bootstrap")
+        .join("stage2")
         .join("format.generated.sl3");
 
     let mut records = collect_format_const_records(index)?;
     let formats_dir = repo_root
-        .join("src")
-        .join("formats")
+        .join("assets")
         .join("dcdata")
-        .join("data-src")
         .join("categories")
         .join("formats");
     collect_pending_csv_format_const_records(&formats_dir, &mut records)?;
@@ -1153,7 +1125,7 @@ pub fn generate_stagel_format_file_with_pending_csv_from_index(
     Ok(true)
 }
 
-/// Generates `src/formats/dcdata/data-src/stage_1_impls/std/format.generated.sl3` from
+/// Generates `bootstrap/stage2/format.generated.sl3` from
 /// `assets/data/graph/` if its contents have changed.
 ///
 /// # Errors
@@ -1162,7 +1134,7 @@ pub fn generate_stagel_format_file(base_dir: &Path) -> Result<bool> {
     write_stagel_format_file_inner(base_dir, false)
 }
 
-/// Generates `src/formats/dcdata/data-src/stage_1_impls/std/format.generated.sl3` from
+/// Generates `bootstrap/stage2/format.generated.sl3` from
 /// `assets/data/graph/` plus pending `categories/formats/*.csv` declarations.
 ///
 /// # Errors
@@ -1573,7 +1545,7 @@ None\n\
     Ok(out)
 }
 
-/// Generates the contents of `src/formats/dcdata/syntax/role.generated.rs` from a [`BuildGraphIndex`].
+/// Generates the contents of `hosts/main/src/formats/dcdata/syntax/role.generated.rs` from a [`BuildGraphIndex`].
 ///
 /// # Errors
 /// Returns an error if required ontology entities are missing from `index`.
@@ -1584,7 +1556,7 @@ pub fn generate_role_code_from_index(
     generate_role_code_from_index_and_records(index, &records)
 }
 
-/// Generates the contents of `src/formats/dcdata/syntax/role.generated.rs` from the system graph in `graph_dir`.
+/// Generates the contents of `hosts/main/src/formats/dcdata/syntax/role.generated.rs` from the system graph in `graph_dir`.
 ///
 /// # Errors
 /// Returns an error if `graph_dir` cannot be read or contains invalid data.
@@ -1603,7 +1575,7 @@ pub fn generate_role_code(graph_dir: &Path) -> Result<String> {
     generate_role_code_from_index_and_records(&index, &records)
 }
 
-/// Generates `src/formats/dcdata/syntax/role.generated.rs` from a preloaded [`BuildGraphIndex`]
+/// Generates `hosts/main/src/formats/dcdata/syntax/role.generated.rs` from a preloaded [`BuildGraphIndex`]
 /// (including any pending `categories/*.csv` `@ident(...)` records) if its contents have changed.
 ///
 /// # Errors
@@ -1614,6 +1586,8 @@ pub fn generate_role_file_from_index(
 ) -> Result<bool> {
     let repo_root = crate::find_repository_root_from(base_dir)?;
     let out_file = repo_root
+        .join("hosts")
+        .join("main")
         .join("src")
         .join("formats")
         .join("dcdata")
@@ -1622,10 +1596,8 @@ pub fn generate_role_file_from_index(
 
     let mut records = collect_dc_const_records(index)?;
     let categories_dir = repo_root
-        .join("src")
-        .join("formats")
+        .join("assets")
         .join("dcdata")
-        .join("data-src")
         .join("categories");
     collect_pending_csv_dc_const_records(&categories_dir, &mut records)?;
     let code = generate_role_code_from_index_and_records(index, &records)?;
@@ -1641,7 +1613,7 @@ pub fn generate_role_file_from_index(
     Ok(true)
 }
 
-/// Generates `src/formats/dcdata/syntax/role.generated.rs` if its contents have changed.
+/// Generates `hosts/main/src/formats/dcdata/syntax/role.generated.rs` if its contents have changed.
 ///
 /// # Errors
 /// Returns an error if reading the system graph or writing the generated file fails.

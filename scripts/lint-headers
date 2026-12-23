@@ -26,6 +26,6 @@ REPO_ROOT="$(cd -- "${SCRIPT_DIR}/.." && pwd)"
 
 cargo run \
     --quiet \
-    --manifest-path "${REPO_ROOT}/src/build_support/Cargo.toml" \
+    --manifest-path "${REPO_ROOT}/hosts/main/src/build_support/Cargo.toml" \
     --bin ctb-lint \
     -- headers "${REPO_ROOT}" "$@"

@@ -108,9 +108,7 @@ pub fn encode_hex_bytes(bytes: &[u8]) -> String {
 
 pub fn fixture_root_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests")
-        .join("fixtures")
-        .join("historic_pin_replay")
+        .join("../../../../../tests/historic_pin_replay")
 }
 
 fn parse_iso_date_epoch_days(date_str: &str) -> Result<i64> {

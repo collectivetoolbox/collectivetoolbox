@@ -515,7 +515,7 @@ if [[ ! -f "built/ctoolbox.rsrc" ]]; then
     if [[ "$release" == "release" ]]; then
         asset_bundle_profile=(--release)
     fi
-    cargo run ${offline} "${asset_bundle_profile[@]}" --quiet --manifest-path src/build_support/Cargo.toml --bin refresh-asset-bundle -- .
+    cargo run ${offline} "${asset_bundle_profile[@]}" --quiet --manifest-path hosts/main/src/build_support/Cargo.toml --bin refresh-asset-bundle -- .
 fi
 
 if [[ "$skip_codegen" != "true" ]]; then
@@ -678,9 +678,9 @@ for p in "${platforms[@]}"; do
 
     cargo_target="$target"
     if [[ "$target" == "i686-apple-darwin8" ]]; then
-        cargo_target="$PWD/src/build_support/macos/i686-apple-darwin8.json"
+        cargo_target="$PWD/hosts/main/src/build_support/macos/i686-apple-darwin8.json"
     elif [[ "$target" == "powerpc-apple-darwin8" ]]; then
-        cargo_target="$PWD/src/build_support/macos/powerpc-apple-darwin8.json"
+        cargo_target="$PWD/hosts/main/src/build_support/macos/powerpc-apple-darwin8.json"
     fi
 
     if [[ "$clean_targets" != "true" && "$platform_count" -gt 1 ]]; then
@@ -715,7 +715,7 @@ for p in "${platforms[@]}"; do
         extra_cargo_flags=(-Z "build-std=std,panic_abort" ${CARGO_BUILD_JOBS:+--jobs "$CARGO_BUILD_JOBS"})
         mkdir -p "target/$target"
         x86_64-w64-mingw32-gcc -Wall -Wextra -Wno-attributes -O2 -c \
-            src/build_support/windows/combase_shim.c -o "target/$target/combase_shim.o"
+            hosts/main/src/build_support/windows/combase_shim.c -o "target/$target/combase_shim.o"
         x86_64-w64-mingw32-ar crs "target/$target/libctb_win7_shim.a" \
             "target/$target/combase_shim.o"
         gcc_lib_dir="$(dirname "$(x86_64-w64-mingw32-gcc -print-file-name=libgcc.a)")"

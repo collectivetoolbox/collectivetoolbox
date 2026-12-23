@@ -260,7 +260,7 @@ pub fn parse_ctbnode_incoming_file(
 
 /// Validates that all committed nodes above the `bootstrap_checkpoint` in `nodes` have matching
 /// `BATCH_COMMITTED` entries in `committed_pairs` and (for `inbox_allocation` batches in open chunks)
-/// matching `.ctbnode-incoming` files in `src/formats/dcdata/data-src/nodes/allocated/`, with zero
+/// matching `.ctbnode-incoming` files in `assets/data/graph-inbox/allocated/`, with zero
 /// unrecorded files in `nodes/allocated/`.
 ///
 /// Note: Here "committed entry" means a `BATCH_PENDING` + `BATCH_COMMITTED` pair in `graph-journal.jsonl`,
@@ -272,7 +272,7 @@ pub fn load_and_validate_node_provenance(
     committed_pairs: &[(JournalRecord, JournalRecord)],
 ) -> Result<NodeProvenanceMap> {
     let allocated_dir =
-        repo_root.join("src/formats/dcdata/data-src/nodes/allocated");
+        repo_root.join("assets/data/graph-inbox/allocated");
     let mut node_by_id: HashMap<u128, &GraphNode> =
         HashMap::with_capacity(nodes.len());
     for node in nodes {
@@ -532,7 +532,7 @@ fn prevalidate_and_plan_inbox_items_with_pinned_timestamps(
     Ok(planned_items)
 }
 
-/// Processes all `.ctbnode-incoming` files in `<repo_root>/src/formats/dcdata/data-src/nodes/inbox/`
+/// Processes all `.ctbnode-incoming` files in `<repo_root>/assets/data/graph-inbox/inbox/`
 /// inside a single durable graph transaction under `GraphWriteGuard` (`LOCK_EX`).
 pub fn process_inbox_nodes(
     repo_root: &Path,
@@ -556,7 +556,7 @@ pub fn process_inbox_nodes_with_fault(
 ) -> Result<DurableTransactionOutcome<()>> {
     let pinned_created_ns =
         super::extract_manifest_created_ns_map(required_manifest_path)?;
-    let inbox_dir = repo_root.join("src/formats/dcdata/data-src/nodes/inbox");
+    let inbox_dir = repo_root.join("assets/data/graph-inbox/inbox");
     let outcome = execute_durable_graph_transaction_with_planner(
         repo_root,
         "inbox_allocation",
@@ -705,10 +705,10 @@ mod tests {
         fs::write(root.join(".ctoolbox_workspace_root"), b"")?;
         fs::write(root.join("Cargo.toml"), b"[workspace]\n")?;
         fs::create_dir_all(
-            root.join("src/formats/dcdata/data-src/nodes/inbox"),
+            root.join("assets/data/graph-inbox/inbox"),
         )?;
         fs::create_dir_all(
-            root.join("src/formats/dcdata/data-src/nodes/allocated"),
+            root.join("assets/data/graph-inbox/allocated"),
         )?;
         fs::create_dir_all(root.join("assets/data/graph"))?;
         fs::create_dir_all(root.join(".git"))?;
@@ -1058,7 +1058,7 @@ mod tests {
         fs::write(&marker_path, &marker_bytes)?;
 
         fs::write(
-            root.join("src/formats/dcdata/data-src/nodes/inbox/cache.ctbnode-incoming"),
+            root.join("assets/data/graph-inbox/inbox/cache.ctbnode-incoming"),
             "# @provenance: csv\nu61 u62\n",
         )?;
         assert_eq!(process_inbox_nodes(root, None, false)?.appended_count, 1);
@@ -1081,7 +1081,7 @@ mod tests {
                 let root = temp_dir.path();
                 let graph_dir = root.join("assets/data/graph");
                 let inbox_dir =
-                    root.join("src/formats/dcdata/data-src/nodes/inbox");
+                    root.join("assets/data/graph-inbox/inbox");
                 let journal_path = root.join(GRAPH_JOURNAL_REL_PATH);
                 let baseline_journal = fs::read(&journal_path)?;
                 fs::write(
@@ -1213,9 +1213,9 @@ mod tests {
     -> Result<()> {
         let (temp_dir, baseline_nodes) = setup_minimal_repo_for_inbox_tests()?;
         let root = temp_dir.path();
-        let inbox_dir = root.join("src/formats/dcdata/data-src/nodes/inbox");
+        let inbox_dir = root.join("assets/data/graph-inbox/inbox");
         let alloc_dir =
-            root.join("src/formats/dcdata/data-src/nodes/allocated");
+            root.join("assets/data/graph-inbox/allocated");
         let graph_dir = root.join("assets/data/graph");
 
         let f1_content =
@@ -1633,7 +1633,7 @@ mod tests {
     {
         let (temp_dir, baseline_nodes) = setup_minimal_repo_for_inbox_tests()?;
         let root = temp_dir.path();
-        let inbox_dir = root.join("src/formats/dcdata/data-src/nodes/inbox");
+        let inbox_dir = root.join("assets/data/graph-inbox/inbox");
         let graph_dir = root.join("assets/data/graph");
 
         // Pad chunk 1 (`85899_34592.ctbnodes`) to 99 lines so the next inbox item is the 100th line!

@@ -559,7 +559,7 @@ pub fn validate_system_graph_wasm_and_stagel_boundaries(
                         None,
                         Some("WASM boundary"),
                         format!(
-                            "System-graph subject {subj} (contexts: {ctxs:?}) owns a .WASM decomposition (l{val_node_id}), but .WASM in the System graph is restricted to Stage 0 stage_0_impls/*.wat targets"
+                            "System-graph subject {subj} (contexts: {ctxs:?}) owns a .WASM decomposition (l{val_node_id}), but .WASM in the System graph is restricted to Stage 0 bootstrap/stage1/*.wat targets"
                         ),
                         Some("Emit Stage 1 and Stage 2 implementations as lossless StageL/StageR Token Dcs rather than compiled .WASM"),
                     );
@@ -1108,7 +1108,7 @@ mod tests {
         let repo_root = crate::find_repository_root()?;
         let mut fmt_report = ValidationReport::default();
         let format_rows = crate::format::validate_all_format_files_from_disk(
-            &repo_root.join("src/formats/dcdata/data-src/categories/formats"),
+            &repo_root.join("assets/dcdata/categories/formats"),
             None,
             &mut fmt_report,
         );

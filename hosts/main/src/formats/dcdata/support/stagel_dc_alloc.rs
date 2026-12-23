@@ -215,7 +215,7 @@ fn collect_subdir_files_recursive(
         let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
         ensure!(
             ext != "wat",
-            "{} file '{}' cannot be a .wat file (.wat is restricted to stage_0_impls/)",
+            "{} file '{}' cannot be a .wat file (.wat is restricted to bootstrap/stage1/)",
             stage.dir_name(),
             path.display()
         );
@@ -270,10 +270,8 @@ fn collect_subdir_files_recursive(
             .to_str()
             .with_context(|| format!("Non-UTF-8 path {}", path.display()))?
             .replace('\\', "/");
-        let repo_rel_path = format!(
-            "src/formats/dcdata/data-src/{}/{rel_to_stage}",
-            stage.dir_name()
-        );
+        let repo_rel_path = format!("{}/{rel_to_stage}", stage.dir_name());
+        let psr4_rel_path = format!("std/{rel_to_stage}");
         let raw_bytes = std::fs::read(&path)
             .with_context(|| format!("Failed to read {}", path.display()))?;
         let source =
@@ -284,7 +282,7 @@ fn collect_subdir_files_recursive(
             stage,
             disk_path: path,
             repo_rel_path,
-            psr4_rel_path: rel_to_stage,
+            psr4_rel_path,
             raw_bytes,
             source,
         });
@@ -293,37 +291,23 @@ fn collect_subdir_files_recursive(
 }
 
 /// Discovers all PSR-4 StageL 3 / StageR 3 namespace files under
-/// subdirectories of `data_src_dir/stage_1_impls/`,
-/// `data_src_dir/stage_2_impls/`, and `data_src_dir/impls/`.
+/// `repo_root/bootstrap/stage2/`, `repo_root/bootstrap/stage3/`, and
+/// `repo_root/src/`.
 pub fn discover_stagel_namespace_files(
-    data_src_dir: &Path,
+    repo_root: &Path,
 ) -> Result<Vec<DiscoveredStagelFile>> {
     let mut files = Vec::new();
     for stage in ImplStage::NAMESPACE_STAGES {
-        let stage_root = data_src_dir.join(stage.dir_name());
+        let stage_root = repo_root.join(stage.dir_name());
         if !stage_root.exists() {
             continue;
         }
-        let mut entries: Vec<_> = std::fs::read_dir(&stage_root)
-            .with_context(|| {
-                format!("Failed to read {}", stage_root.display())
-            })?
-            .collect::<std::result::Result<Vec<_>, _>>()?;
-        entries.sort_by_key(std::fs::DirEntry::file_name);
-        for entry in entries {
-            let path = entry.path();
-            let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
-                continue;
-            };
-            if !name.starts_with('.') && path.is_dir() {
-                collect_subdir_files_recursive(
-                    stage,
-                    &stage_root,
-                    &path,
-                    &mut files,
-                )?;
-            }
-        }
+        collect_subdir_files_recursive(
+            stage,
+            &stage_root,
+            &stage_root,
+            &mut files,
+        )?;
     }
     Ok(files)
 }

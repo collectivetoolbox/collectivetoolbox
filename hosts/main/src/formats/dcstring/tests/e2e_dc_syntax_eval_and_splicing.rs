@@ -784,7 +784,7 @@ mod tier4_expression_evaluation_and_stream_splicing {
             .collect();
         let named_with_routine = |syntax: &str| -> Result<Vec<u8>> {
             let table = csv_tools::parse_csv_reader(
-                &include_bytes!("../../dcdata/data-src/README-named-types.csv")
+                &include_bytes!("../../../../../../assets/dcdata/README-named-types.csv")
                     .to_vec(),
                 csv_tools::CsvParseOptions {
                     has_header: true,

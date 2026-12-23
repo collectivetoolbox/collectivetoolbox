@@ -214,7 +214,7 @@ enum V2ControlFrame {
 }
 
 /// Deterministic single-pass V2 checkpoint placement state machine matching
-/// `stage_1_impls/std/runtime/wasm_quota_v2.sl3` for Stage 0 `.wat` substitute transpilation.
+/// `bootstrap/stage2/runtime/wasm_quota_v2.sl3` for Stage 0 `.wat` substitute transpilation.
 #[derive(Debug, Clone)]
 pub(super) struct V2CheckpointPlanner {
     ops_since_checkpoint: u32,

@@ -811,7 +811,7 @@ pub(crate) fn load_dc_category_csvs_with_assigned_ids(
 }
 
 /// Scans and automatically assigns Short and Global Dc IDs in Document Character
-/// category CSV files (`src/formats/dcdata/data-src/categories/*.csv`).
+/// category CSV files (`assets/dcdata/categories/*.csv`).
 ///
 /// New IDs are allocated into hexadecimal-aligned (`0..=F`) script blocks sized
 /// according to `README.scripts.csv`, never backfilling preexisting gaps.
@@ -819,7 +819,7 @@ pub fn assign_and_update_dc_categories(
     repo_root: &Path,
 ) -> Result<TableUpdateStats> {
     let categories_dir =
-        repo_root.join("src/formats/dcdata/data-src/categories");
+        repo_root.join("assets/dcdata/categories");
     let (processed, stats, registry) =
         process_dc_category_files(&categories_dir)?;
     write_processed_categories(processed, registry)?;
@@ -1060,7 +1060,7 @@ pub(crate) fn load_format_category_csvs_with_assigned_ids(
 }
 
 /// Scans and automatically assigns Short and Global Dc IDs in Formats
-/// category CSV files (`src/formats/dcdata/data-src/categories/formats/*.csv`).
+/// category CSV files (`assets/dcdata/categories/formats/*.csv`).
 ///
 /// Existing block reservations are preserved; increment sizes apply only to new
 /// hexadecimal-aligned blocks. Legacy gaps are never backfilled.
@@ -1068,7 +1068,7 @@ pub fn assign_and_update_format_categories(
     repo_root: &Path,
 ) -> Result<TableUpdateStats> {
     let formats_dir =
-        repo_root.join("src/formats/dcdata/data-src/categories/formats");
+        repo_root.join("assets/dcdata/categories/formats");
     let (processed, stats, registry) =
         process_format_category_files(&formats_dir)?;
     write_processed_categories(processed, registry)?;
@@ -1079,7 +1079,7 @@ pub fn assign_and_update_format_categories(
 /// writing files, including duplicate IDs, script ownership, and region bounds.
 pub fn validate_category_allocations(repo_root: &Path) -> Result<()> {
     let categories_dir =
-        repo_root.join("src/formats/dcdata/data-src/categories");
+        repo_root.join("assets/dcdata/categories");
     process_dc_category_files(&categories_dir)?;
     process_format_category_files(&categories_dir.join("formats"))?;
     Ok(())
@@ -1089,7 +1089,7 @@ pub fn validate_category_allocations(repo_root: &Path) -> Result<()> {
 /// and Format category CSV files already have assigned and consistent IDs.
 pub fn check_category_csvs_need_no_id_updates(repo_root: &Path) -> Result<()> {
     let categories_dir =
-        repo_root.join("src/formats/dcdata/data-src/categories");
+        repo_root.join("assets/dcdata/categories");
     let (_, dc_stats, dc_registry) =
         process_dc_category_files(&categories_dir)?;
     ensure!(
@@ -1160,7 +1160,7 @@ mod tests {
         let temp_dir = tempfile::tempdir().unwrap();
         let cat_dir = temp_dir
             .path()
-            .join("src/formats/dcdata/data-src/categories");
+            .join("assets/dcdata/categories");
         fs::create_dir_all(&cat_dir).unwrap();
 
         let header = vec![

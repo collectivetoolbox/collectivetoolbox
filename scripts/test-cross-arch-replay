@@ -123,7 +123,7 @@ run_target_replay_suite() {
             )
             ;;
         powerpc-unknown-linux-gnu)
-            cargo_target="${REPO_ROOT}/src/build_support/linux/powerpc-unknown-linux-gnu.json"
+            cargo_target="${REPO_ROOT}/hosts/main/src/build_support/linux/powerpc-unknown-linux-gnu.json"
             target_dir_name="powerpc-unknown-linux-gnu"
             env_vars+=(
                 CARGO_TARGET_POWERPC_UNKNOWN_LINUX_GNU_LINKER=powerpc-linux-gnu-gcc

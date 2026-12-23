@@ -7,7 +7,7 @@
 
 "files": [
   {
-    "source": "/src/installer/locales/en-US.ftl",
-    "translation": "/src/installer/locales/%two_letters_code%.ftl"
+    "source": "/hosts/main/src/installer/locales/en-US.ftl",
+    "translation": "/hosts/main/src/installer/locales/%two_letters_code%.ftl"
   },
 ]

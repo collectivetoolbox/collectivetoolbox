@@ -1112,7 +1112,7 @@ mod tests {
 
     fn build_supervisor_wasm_shorthands() -> Result<Vec<DcShorthand>> {
         crate::converters::wat::wat_to_dc_shorthands(include_str!(
-            "../../../dcdata/data-src/stage_0_impls/1936_dc_document_execution_kernel.wat"
+            "../../../dcdata/data-src/bootstrap/stage1/1936_dc_document_execution_kernel.wat"
         ))
     }
 

@@ -1296,8 +1296,8 @@ fn prepare_runtime_assets(
     }
 
     let initrd_rs_src =
-        project_root.join("src/v86_posix_init/v86_posix_init.rs");
-    let v86_packer_src = project_root.join("src/build_support/v86_packer.rs");
+        project_root.join("hosts/main/src/v86_posix_init/v86_posix_init.rs");
+    let v86_packer_src = project_root.join("hosts/main/src/build_support/v86_packer.rs");
     let initrd_out_of_date = !guix_initrd.is_file()
         || is_file_older(&guix_initrd, &guix_fs_json)
         || is_file_older(&guix_initrd, &initrd_rs_src)

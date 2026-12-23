@@ -20,7 +20,7 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 //! Validated historical pin replay integration suite.
 //!
 //! Walks the split fixture tree under
-//! `src/formats/dcstring/tests/fixtures/historic_pin_replay/<YYYY>/<YYYYMMDD>_<short_commit>/<case_name>/`
+//! `tests/historic_pin_replay/<YYYY>/<YYYYMMDD>_<short_commit>/<case_name>/`
 //! harvested from historic `ctoolbox` commits (`2026-11-04` `60dfe654e` through
 //! `HEAD`) via `scripts/historic-pins/generate_replay_test_cases`, verifying:
 //! 1. Bit-for-bit identical output bytes via 100% in-graph `Dc 2608` /

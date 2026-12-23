@@ -563,8 +563,53 @@ v/l/s/splitSlashSegs s/normPath
         bufPush /out sFromDcs conv dcs: /p.
     bufFreeze /out.
 
-: Returns `true` iff `text` ends with `suffix`.
+: Returns `true` iff `text` starts with `prefix`.
 : @dc l8590018221
+v/b/sHasPrefix s/text s/prefix
+    immu l/dc/tc conv l/dc: dcsFromS /text.
+    immu l/dc/pc conv l/dc: dcsFromS /prefix.
+    if lt len /tc } len /pc } } return false.
+    match slice /tc u64:0 len /pc
+        case some l/dc/head: eq /head /pc.
+        case none: false.
+
+: Returns `text` after `prefix` when `text` starts with `prefix`.
+v/option/s/sStripPrefix s/text s/prefix
+    immu l/dc/tc conv l/dc: dcsFromS /text.
+    immu l/dc/pc conv l/dc: dcsFromS /prefix.
+    if lt len /tc } len /pc } } return option/s:none.
+    match slice /tc u64:0 len /pc
+        case some l/dc/head:
+            if not eq /head /pc } return option/s:none.
+        case none: return option/s:none.
+    match slice /tc len /pc } len /tc
+        case some l/dc/tail: option/s:some sFromDcs conv dcs: /tail.
+        case none: option/s:none.
+
+: Returns `text` after the first occurrence of `needle`, if any.
+v/option/s/sSplitAfter s/text s/needle
+    immu l/dc/tc conv l/dc: dcsFromS /text.
+    immu l/dc/nc conv l/dc: dcsFromS /needle.
+    immu u64/tlen len /tc.
+    immu u64/nlen len /nc.
+    if or eq /nlen u64:0 } lt /tlen /nlen
+        return option/s:none.
+    let u64/i u64:0.
+    while le wrapAdd /i /nlen } /tlen
+        match slice /tc /i wrapAdd /i /nlen
+            case some l/dc/mid:
+                if eq /mid /nc
+                    match slice /tc wrapAdd /i /nlen } /tlen
+                        case some l/dc/tail:
+                            return
+                                option/s:some
+                                    sFromDcs conv dcs: /tail.
+                        case none: return option/s:none.
+            case none: return option/s:none.
+        set /i wrapAdd /i u64:1.
+    option/s:none.
+
+: Returns `true` iff `text` ends with `suffix`.
 v/b/sHasSuffix s/text s/suffix
     immu l/dc/tc conv l/dc: dcsFromS /text.
     immu l/dc/sc conv l/dc: dcsFromS /suffix.
@@ -573,14 +618,28 @@ v/b/sHasSuffix s/text s/suffix
         case some l/dc/tail: eq /tail /sc.
         case none: false.
 
-: Returns explicit bootstrap stage rank (`1` = `stage_1_impls`,
-: `2` = `stage_2_impls`, `3` = `impls`) when `sourcePath` is staged.
+: Returns explicit bootstrap stage rank (`1` = `bootstrap/stage2`
+: or `stage_1_impls`, `2` = `bootstrap/stage3` or `stage_2_impls`,
+: `3` = `src` or `impls`) when `sourcePath` is staged.
 : @dc l8590018222
 pub v/option/u8/stageRankForSourcePath option/s/sourcePath
     match /sourcePath
         case none: option/u8:none.
         case some s/p:
-            foreach s/seg: splitSlashSegs normalizeSlashes /p
+            immu s/norm normalizeSlashes /p.
+            if sHasPrefix /norm "bootstrap//stage2//"
+                return option/u8:some u8:1.
+            if sHasPrefix /norm "bootstrap//stage3//"
+                return option/u8:some u8:2.
+            match sSplitAfter /norm "//bootstrap//stage2//"
+                case some s/_r: return option/u8:some u8:1.
+                case none: nop.
+            match sSplitAfter /norm "//bootstrap//stage3//"
+                case some s/_r: return option/u8:some u8:2.
+                case none: nop.
+            if sHasPrefix /norm "src//"
+                return option/u8:some u8:3.
+            foreach s/seg: splitSlashSegs /norm
                 if eq /seg "stage_1_impls"
                     return option/u8:some u8:1.
                 if eq /seg "stage_2_impls"
@@ -610,31 +669,66 @@ pub v/b/isEm3SourcePath option/s/sourcePath
         case none: false.
         case some s/p: sHasSuffix normalizeSlashes /p } ".em3".
 
-: Returns `true` when `sourcePath` is in `stage_2_impls/`, `impls/`,
-: or ends with `.sr3`/`.sri3`.
+: Returns `true` when `sourcePath` is in `bootstrap/stage3/`,
+: `src/`, legacy `stage_2_impls/` or `impls/`, or ends with
+: `.sr3`/`.sri3`.
 : @dc l8590018224
 pub v/b/isStage2OrSr3Path s/sourcePath
     immu s/norm normalizeSlashes /sourcePath.
     if or sHasSuffix /norm ".sr3" } sHasSuffix /norm ".sri3"
         return true.
+    if sHasPrefix /norm "bootstrap//stage3//" } return true.
+    if sHasPrefix /norm "src//" } return true.
+    match sSplitAfter /norm "//bootstrap//stage3//"
+        case some s/_r: return true.
+        case none: nop.
     foreach s/seg: splitSlashSegs /norm
         if or eq /seg "stage_2_impls" } eq /seg "impls"
             return true.
     false.
 
-: Verifies that `sourcePath` matches PSR-4 `nsKey`.
+: Extracts path suffix relative to `src/`, `bootstrap/stage2/`, or
+: `bootstrap/stage3/` for PSR-4 `std/` root mapping.
+v/option/s/mappedStdRelPath s/norm
+    match sStripPrefix /norm "src//"
+        case some s/r: return option/s:some /r.
+        case none: nop.
+    match sStripPrefix /norm "bootstrap//stage2//"
+        case some s/r: return option/s:some /r.
+        case none: nop.
+    match sStripPrefix /norm "bootstrap//stage3//"
+        case some s/r: return option/s:some /r.
+        case none: nop.
+    match sSplitAfter /norm "//bootstrap//stage2//"
+        case some s/r: return option/s:some /r.
+        case none: nop.
+    sSplitAfter /norm "//bootstrap//stage3//".
+
+: Verifies that `sourcePath` matches PSR-4 `nsKey` (or maps `src/`,
+: `bootstrap/stage2/`, `bootstrap/stage3/` directly onto `std/`).
 : @dc l8590018225
 pub v/vVoidRes/verifyPsr4Path s/sourcePath s/nsKey
     immu s/norm normalizeSlashes /sourcePath.
+    immu option/s/stdRel sStripPrefix /nsKey "std//".
+    immu option/s/mappedRel mappedStdRelPath /norm.
     immu l/s/exts
         l/s:
             ".generated.sl3" ".generated.sli3" ".generated.sr3"
             ".generated.sri3" ".sl3" ".sli3" ".sr3" ".sri3"
         }.
     foreach s/ext: /exts
-        immu s/suf cat /nsKey /ext.
-        if or eq /norm /suf } sHasSuffix /norm cat "//" /suf
-            return vVoidRes:ok.
+        match /mappedRel
+            case some s/rel:
+                match /stdRel
+                    case some s/sk:
+                        if eq /rel cat /sk /ext
+                            return vVoidRes:ok.
+                    case none: nop.
+            case none: nop.
+        if not sHasPrefix /norm "src//std//"
+            immu s/suf cat /nsKey /ext.
+            if or eq /norm /suf } sHasSuffix /norm cat "//" /suf
+                return vVoidRes:ok.
     vVoidRes:err
         cat
             "PSR-4 path mismatch: source file '"

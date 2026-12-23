@@ -184,28 +184,29 @@ pub use validation::{
     validate_dc_category_file, validate_dc_files_data,
 };
 
-/// Returns the raw bytes of a data source file from `src/formats/dcdata/data-src/`.
+/// Returns the raw bytes of a data source file from `assets/dcdata/`.
 pub fn get_dc_data_file(key: &str) -> Option<Vec<u8>> {
-    // Reason for fallback: strip optional data-src/ or fixtures/ prefix, defaulting to full relative key
+    // Reason for fallback: strip optional data-src/, assets/dcdata/, or fixtures/ prefix, defaulting to full relative key
     let clean = key
-        .strip_prefix("data-src/")
+        .strip_prefix("assets/dcdata/")
+        .or_else(|| key.strip_prefix("data-src/"))
         .or_else(|| key.strip_prefix("fixtures/"))
         .unwrap_or(key);
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("data-src")
+        .join("../../../../../assets/dcdata")
         .join(clean);
     std::fs::read(path).ok()
 }
 
 pub(crate) fn get_dc_categories_dir_path() -> std::path::PathBuf {
     std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("data-src")
+        .join("../../../../../assets/dcdata")
         .join("categories")
 }
 
 pub(crate) fn get_formats_categories_dir_path() -> std::path::PathBuf {
     std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("data-src")
+        .join("../../../../../assets/dcdata")
         .join("categories/formats")
 }
 

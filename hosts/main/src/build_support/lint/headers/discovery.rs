@@ -56,11 +56,11 @@ pub(crate) fn should_skip_dir(dir: &Path, path: &Path, rel_str: &str) -> bool {
     // they are is fine, except for compression data fixtures and boa_host/data
     // which contain first-party scripts that must have license headers.
     if name == Some("data") {
-        let is_included_code_data = rel_str == "src/formats/compression/data"
+        let is_included_code_data = rel_str == "hosts/main/src/formats/compression/data"
             || rel_str == "compression/data"
             || path.ends_with("formats/compression/data")
             || path.ends_with("compression/data")
-            || rel_str == "src/formats/javascript/boa_host/data"
+            || rel_str == "hosts/main/src/formats/javascript/boa_host/data"
             || rel_str == "javascript/boa_host/data"
             || path.ends_with("formats/javascript/boa_host/data")
             || path.ends_with("boa_host/data");
@@ -79,7 +79,7 @@ pub(crate) fn should_skip_dir(dir: &Path, path: &Path, rel_str: &str) -> bool {
     // first-party test scripts that must have license headers.
     if name == Some("fixtures") {
         let is_compression_fixtures = rel_str
-            == "src/formats/compression/fixtures"
+            == "hosts/main/src/formats/compression/fixtures"
             || rel_str == "compression/fixtures"
             || path.ends_with("formats/compression/fixtures")
             || path.ends_with("compression/fixtures");
@@ -111,8 +111,8 @@ pub(crate) fn should_skip_dir(dir: &Path, path: &Path, rel_str: &str) -> bool {
         || rel_str == "assets/resources/fonts"
         || rel_str == "assets/web/vendor"
         || rel_str == "assets/data/detection/magic/upstream"
-        || rel_str == "src/formats/detection/fixtures/magic"
-        || rel_str == "src/formats/detection/fixtures/droid/skeletons"
+        || rel_str == "hosts/main/src/formats/detection/fixtures/magic"
+        || rel_str == "hosts/main/src/formats/detection/fixtures/droid/skeletons"
     {
         return true;
     }
@@ -152,7 +152,7 @@ pub(crate) fn find_files_internal(
             }
             let rel_path = path.strip_prefix(root).unwrap_or(&path);
             let rel_str = rel_path.to_string_lossy().replace('\\', "/");
-            if rel_str == "mini/wasmrt.h" {
+            if rel_str == "hosts/mini/wasmrt.h" {
                 continue;
             }
 

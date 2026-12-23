@@ -21,7 +21,7 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 //! decoder into [`DecodedGraphItem`] and [`DecodedGraphModule`].
 //!
 //! Adapted from `src/formats/dcdata/stagel3/dc_tokens/decode.rs` and
-//! `src/formats/dcdata/data-src/stage_1_impls/std/stager3_to_stagel3.sl3`.
+//! `bootstrap/stage2/stager3_to_stagel3.sl3`.
 //! Fails early and loudly (`bail!`) on any unrecognized StageL/StageR Token Dc.
 
 #[allow(

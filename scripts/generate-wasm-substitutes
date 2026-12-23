@@ -67,7 +67,7 @@ run_gen_pass() {
         ${target_flag} \
         --quiet \
         ${feat_flags[@]+"${feat_flags[@]}"} \
-        --manifest-path "${REPO_ROOT}/src/formats/wasm_substitutes_gen/Cargo.toml" \
+        --manifest-path "${REPO_ROOT}/hosts/main/src/formats/wasm_substitutes_gen/Cargo.toml" \
         --bin generate-wasm-substitutes \
         -- \
         "$@"

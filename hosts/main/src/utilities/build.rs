@@ -42,7 +42,7 @@ fn main() -> Result<()> {
         &metadata,
     )?;
 
-    println!("cargo:rerun-if-changed=../../assets/data/graph");
+    println!("cargo:rerun-if-changed=../../../../assets/data/graph");
     println!(
         "cargo:rerun-if-changed=../formats/dcdata/syntax/role.generated.rs"
     );

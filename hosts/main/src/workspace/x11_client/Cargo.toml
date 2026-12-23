@@ -10,7 +10,7 @@ crate-type = ["lib"]
 ctb-utilities = { path = "../../utilities" }
 ctb-storage-minimal = { path = "../../storage/minimal" }
 
-yaxi = { path = "../../../vendor/yaxi", features = [ "clipboard" ] }
+yaxi = { path = "../../../../../vendor/yaxi", features = [ "clipboard" ] }
 
 [lints]
 workspace = true

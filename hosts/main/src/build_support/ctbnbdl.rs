@@ -133,7 +133,7 @@ impl BundleFormatVersion {
 /// (bracketed by `\n`) on the first unsplit global graph bundle fragment and on the first
 /// live split system graph bundle fragment.
 pub const CTBNBDL_BOOTSTRAP_MARKDOWN: &str =
-    include_str!("../../assets/data/bootstrapping-dc.md");
+    include_str!("../../../../assets/data/bootstrapping-dc.md");
 
 /// Short pure-ASCII pointer notice placed immediately after `DCMM_HEADER` (bracketed by `\n`)
 /// on `.ctbnbdl` v3/v4 bundle files that do not carry the full bootstrap Markdown + `mini/`
@@ -160,20 +160,20 @@ pub const CTBNBDL_BODY_SHA256_FOOTER_SUFFIX: &str =
 /// and on the first live split system graph bundle fragment.
 /// Keep this list in sync when files are added to or removed from `mini/`.
 pub const CTBNBDL_BOOTSTRAP_MINI_FILES: &[(&str, &str)] = &[
-    ("README.md", include_str!("../../mini/README.md")),
-    ("build.sh", include_str!("../../mini/build.sh")),
-    ("dctf.h", include_str!("../../mini/dctf.h")),
-    ("dctf.c", include_str!("../../mini/dctf.c")),
-    ("graph.h", include_str!("../../mini/graph.h")),
-    ("graph.c", include_str!("../../mini/graph.c")),
-    ("wasm_asm.h", include_str!("../../mini/wasm_asm.h")),
-    ("wasm_asm.c", include_str!("../../mini/wasm_asm.c")),
-    ("host.h", include_str!("../../mini/host.h")),
-    ("host.c", include_str!("../../mini/host.c")),
-    ("main.c", include_str!("../../mini/main.c")),
-    ("wasmrt.h", include_str!("../../mini/wasmrt.h")),
-    ("LICENSE.wasmrt", include_str!("../../mini/LICENSE.wasmrt")),
-    ("LICENSE.md", include_str!("../../mini/LICENSE.md")),
+    ("README.md", include_str!("../../../mini/README.md")),
+    ("build.sh", include_str!("../../../mini/build.sh")),
+    ("dctf.h", include_str!("../../../mini/dctf.h")),
+    ("dctf.c", include_str!("../../../mini/dctf.c")),
+    ("graph.h", include_str!("../../../mini/graph.h")),
+    ("graph.c", include_str!("../../../mini/graph.c")),
+    ("wasm_asm.h", include_str!("../../../mini/wasm_asm.h")),
+    ("wasm_asm.c", include_str!("../../../mini/wasm_asm.c")),
+    ("host.h", include_str!("../../../mini/host.h")),
+    ("host.c", include_str!("../../../mini/host.c")),
+    ("main.c", include_str!("../../../mini/main.c")),
+    ("wasmrt.h", include_str!("../../../hosts/mini/wasmrt.h")),
+    ("LICENSE.wasmrt", include_str!("../../../mini/LICENSE.wasmrt")),
+    ("LICENSE.md", include_str!("../../../mini/LICENSE.md")),
 ];
 
 /// Standard 21-byte `DcMixed3` header (`DcMM\0` + UUID `d7e4f83d-ff7d-4041-82ce-1a1ab22af3ba`).

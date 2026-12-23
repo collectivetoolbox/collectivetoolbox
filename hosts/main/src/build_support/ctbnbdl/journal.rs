@@ -314,15 +314,15 @@ pub fn resolve_ctbnbdl_framing_dcs_from_nodes(
 
 /// Relative path from the repository root to the unified durable graph journal.
 pub const GRAPH_JOURNAL_REL_PATH: &str =
-    "src/formats/dcdata/data-src/nodes/allocated/graph-journal.jsonl";
+    "assets/data/graph-inbox/allocated/graph-journal.jsonl";
 
 /// Relative path from the repository root to the local post-initialization marker.
 pub const JOURNAL_INITIALIZED_REL_PATH: &str =
-    "src/formats/dcdata/data-src/nodes/allocated/journal-initialized";
+    "assets/data/graph-inbox/allocated/journal-initialized";
 
 /// Relative path from the repository root to the shared permanent lock canary file.
 pub const LOCK_CANARY_REL_PATH: &str =
-    "src/formats/dcdata/data-src/nodes/graph.lock";
+    "assets/data/graph-inbox/graph.lock";
 
 /// Exclusive writer lock guard (`flock(LOCK_EX)`) on the permanent graph lock.
 #[derive(Debug)]
@@ -534,10 +534,10 @@ pub struct PlannedGraphItem {
     /// Authorized active duplicate node IDs from `# @allow-duplicate-of:`.
     #[serde(default)]
     pub allow_duplicate_of: Vec<u128>,
-    /// Source filename in `src/formats/dcdata/data-src/nodes/inbox/` (for `inbox_allocation`).
+    /// Source filename in `assets/data/graph-inbox/inbox/` (for `inbox_allocation`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub inbox_name: Option<String>,
-    /// Destination filename in `src/formats/dcdata/data-src/nodes/allocated/` (for `inbox_allocation`).
+    /// Destination filename in `assets/data/graph-inbox/allocated/` (for `inbox_allocation`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub allocated_name: Option<String>,
     /// Expected SHA-256 hex digest of the `.dcsh` source file (for `inbox_allocation`).
@@ -1634,11 +1634,11 @@ mod tests {
         fs::write(root.join(".ctoolbox_workspace_root"), b"").unwrap();
         fs::write(root.join("Cargo.toml"), b"[workspace]\n").unwrap();
         fs::create_dir_all(
-            root.join("src/formats/dcdata/data-src/nodes/inbox"),
+            root.join("assets/data/graph-inbox/inbox"),
         )
         .unwrap();
         fs::create_dir_all(
-            root.join("src/formats/dcdata/data-src/nodes/allocated"),
+            root.join("assets/data/graph-inbox/allocated"),
         )
         .unwrap();
 

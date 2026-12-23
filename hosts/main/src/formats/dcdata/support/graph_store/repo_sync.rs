@@ -409,12 +409,12 @@ pub(super) fn plan_csv_reconciliation_items_for_repo(
         format!("Failed to read {}", scripts_path.display())
     })?;
     pinned_input_sha256s.insert(
-        "src/formats/dcdata/data-src/README.scripts.csv".to_string(),
+        "assets/dcdata/README.scripts.csv".to_string(),
         sha256_bytes_hex(&scripts_bytes),
     );
     let known_scripts_set = crate::validation::validate_scripts_table(
         &scripts_bytes,
-        "src/formats/dcdata/data-src/README.scripts.csv",
+        "assets/dcdata/README.scripts.csv",
         &mut report,
     );
     let known_scripts: BTreeSet<String> =
@@ -425,7 +425,7 @@ pub(super) fn plan_csv_reconciliation_items_for_repo(
             format!("Failed to read {}", named_types_path.display())
         })?;
     pinned_input_sha256s.insert(
-        "src/formats/dcdata/data-src/README-named-types.csv".to_string(),
+        "assets/dcdata/README-named-types.csv".to_string(),
         sha256_bytes_hex(&named_types_bytes),
     );
     let known_named_types =
@@ -437,7 +437,7 @@ pub(super) fn plan_csv_reconciliation_items_for_repo(
         )?;
     for (name, bytes) in &format_files_data {
         pinned_input_sha256s.insert(
-            format!("src/formats/dcdata/data-src/categories/formats/{name}"),
+            format!("assets/dcdata/categories/formats/{name}"),
             sha256_bytes_hex(bytes),
         );
     }
@@ -467,7 +467,7 @@ pub(super) fn plan_csv_reconciliation_items_for_repo(
         )?;
     for (name, bytes) in &dc_files_data {
         pinned_input_sha256s.insert(
-            format!("src/formats/dcdata/data-src/categories/{name}"),
+            format!("assets/dcdata/categories/{name}"),
             sha256_bytes_hex(bytes),
         );
     }

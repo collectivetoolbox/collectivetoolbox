@@ -58,11 +58,11 @@ dark-light = { git = "https://github.com/rust-dark-light/dark-light.git", rev = 
 egui-winit = { version = "0.33.3", features = ["accesskit", "clipboard", "links", "wayland"], default-features = false }
 # PATCHED, adds AccessKit integration:
 # FOR STATIC BUILD; comment out for dynamic:
-egui_software_backend = { path = "../../vendor/egui_software_backend", features = [ "accesskit" ], default-features = true }
-#constify = { path = "../../vendor/egui_software_backend/constify" }
+egui_software_backend = { path = "../../../../vendor/egui_software_backend", features = [ "accesskit" ], default-features = true }
+#constify = { path = "../../../../vendor/egui_software_backend/constify" }
 
 [target.'cfg(target_os = "macos")'.dependencies]
-egui_software_backend = { path = "../../vendor/egui_software_backend", default-features = false, features = ["std"] }
+egui_software_backend = { path = "../../../../vendor/egui_software_backend", default-features = false, features = ["std"] }
 
 # UPSTREAM:
 # FOR DYNAMIC BUILD; comment out for static:

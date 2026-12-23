@@ -75,21 +75,21 @@ mod token_scanner;
 pub(crate) use token_scanner::*;
 
 const STAGE1_STDLIB_REL_PATHS: &[&str] = &[
-    "stage_1_impls/std/assert.sl3",
-    "stage_1_impls/std/bytes.sl3",
-    "stage_1_impls/std/map.sl3",
-    "stage_1_impls/std/u128.sl3",
-    "stage_1_impls/std/i128.sl3",
-    "stage_1_impls/std/bigint.sl3",
-    "stage_1_impls/std/rat.sl3",
-    "stage_1_impls/std/math/checked.sl3",
-    "stage_1_impls/std/math.sl3",
-    "stage_1_impls/std/dc_val.sl3",
-    "stage_1_impls/std/dc.generated.sl3",
-    "stage_1_impls/std/format.generated.sl3",
-    "stage_1_impls/std/dctf.sl3",
-    "stage_1_impls/std/dcs.sl3",
-    "stage_1_impls/std/dcmst.sl3",
+    "bootstrap/stage2/assert.sl3",
+    "bootstrap/stage2/bytes.sl3",
+    "bootstrap/stage2/map.sl3",
+    "bootstrap/stage2/u128.sl3",
+    "bootstrap/stage2/i128.sl3",
+    "bootstrap/stage2/bigint.sl3",
+    "bootstrap/stage2/rat.sl3",
+    "bootstrap/stage2/math/checked.sl3",
+    "bootstrap/stage2/math.sl3",
+    "bootstrap/stage2/dc_val.sl3",
+    "bootstrap/stage2/dc.generated.sl3",
+    "bootstrap/stage2/format.generated.sl3",
+    "bootstrap/stage2/dctf.sl3",
+    "bootstrap/stage2/dcs.sl3",
+    "bootstrap/stage2/dcmst.sl3",
 ];
 
 /// Classification of a standalone public 1-parameter StageL/StageR graph
@@ -197,13 +197,27 @@ pub(crate) fn is_stager_path(
     }
 }
 
-/// Returns explicit bootstrap stage rank (`1` = `stage_1_impls`,
-/// `2` = `stage_2_impls`, `3` = `impls`) when `source_path` is inside a stage
+/// Returns explicit bootstrap stage rank (`1` = `bootstrap/stage2/` or legacy
+/// `stage_1_impls`, `2` = `bootstrap/stage3/` or legacy `stage_2_impls`,
+/// `3` = `src/` or legacy `impls`) when `source_path` is inside a stage
 /// directory.
 #[must_use]
 pub(crate) fn stage_rank_for_path(source_path: Option<&str>) -> Option<u8> {
-    let p = source_path?;
-    for seg in p.replace('\\', "/").split('/') {
+    let norm = source_path?.replace('\\', "/");
+    if norm.starts_with("bootstrap/stage2/")
+        || norm.contains("/bootstrap/stage2/")
+    {
+        return Some(1);
+    }
+    if norm.starts_with("bootstrap/stage3/")
+        || norm.contains("/bootstrap/stage3/")
+    {
+        return Some(2);
+    }
+    if norm.starts_with("src/") {
+        return Some(3);
+    }
+    for seg in norm.split('/') {
         match seg {
             "stage_1_impls" => return Some(1),
             "stage_2_impls" => return Some(2),

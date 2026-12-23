@@ -555,7 +555,7 @@ if [[ "$dry_run" -eq 0 && "$no_build" -eq 0 && "$reuse_built" -eq 0 ]]; then
 		IFS='.' read -r v_major v_minor v_patch <<< "$current_pkg_version"
 		v_patch=$((v_patch + 1))
 		next_pkg_version="${v_major}.${v_minor}.${v_patch}"
-		sed -i "0,/^version\s*=\s*\"[^\"]*\"/s/^version\s*=\s*\"[^\"]*\"/version = \"${next_pkg_version}\"/" Cargo.toml
+		sed -i "0,/^version\s*=\s*\"[^\"]*\"/s/^version\s*=\s*\"[^\"]*\"/version = \"${next_pkg_version}\"/" hosts/main/Cargo.toml
 	fi
 
 	# Trigger cargo to update Cargo.lock with the new version.
@@ -563,8 +563,8 @@ if [[ "$dry_run" -eq 0 && "$no_build" -eq 0 && "$reuse_built" -eq 0 ]]; then
 		|| cargo metadata --format-version=1 >/dev/null
 
 	# Automatically commit the version bump if there are changes.
-	if ! git diff --quiet Cargo.toml Cargo.lock; then
-		git commit -m "chore: Automatically bump package version on deploy" Cargo.toml Cargo.lock
+	if ! git diff --quiet hosts/main/Cargo.toml Cargo.lock; then
+		git commit -m "chore: Automatically bump package version on deploy" hosts/main/Cargo.toml Cargo.lock
 	fi
 fi
 
@@ -572,7 +572,7 @@ version="$(cargo metadata --format-version=1 --no-deps | jq -r '.packages[] | se
 
 if [[ "$dry_run" -eq 0 ]] && git rev-parse -q --verify "refs/tags/v$version" >/dev/null 2>&1; then
 	echo "Error: Git tag 'v$version' already exists." >&2
-	echo "Bump the version in Cargo.toml, delete the local tag if retrying an aborted release, or pass --dry-run." >&2
+	echo "Bump the version in hosts/main/Cargo.toml, delete the local tag if retrying an aborted release, or pass --dry-run." >&2
 	exit 1
 fi
 

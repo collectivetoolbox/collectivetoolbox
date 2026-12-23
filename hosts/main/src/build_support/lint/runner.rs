@@ -463,7 +463,7 @@ pub fn run_all(
                 .to_string_lossy()
                 .to_string();
 
-            let is_in_src = rel_path.starts_with("src/");
+            let is_in_src = rel_path.starts_with("hosts/main/src/");
             let is_generated = rel_path.ends_with(".generated.rs");
             let eligible_unwrap =
                 is_in_src && !unwrap_or::should_skip_path(&rel_path);

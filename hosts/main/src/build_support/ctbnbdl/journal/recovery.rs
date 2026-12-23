@@ -789,9 +789,9 @@ pub fn recover_pending_graph_journal_with_guard(
     }
 
     let graph_dir = repo_root.join("assets/data/graph");
-    let inbox_dir = repo_root.join("src/formats/dcdata/data-src/nodes/inbox");
+    let inbox_dir = repo_root.join("assets/data/graph-inbox/inbox");
     let allocated_dir =
-        repo_root.join("src/formats/dcdata/data-src/nodes/allocated");
+        repo_root.join("assets/data/graph-inbox/allocated");
 
     let (baseline_nodes, primary_appended_count) =
         verify_and_extract_baseline_for_pending(
@@ -1132,11 +1132,11 @@ mod tests {
         fs::write(root.join(".ctoolbox_workspace_root"), b"").unwrap();
         fs::write(root.join("Cargo.toml"), b"[workspace]\n").unwrap();
         fs::create_dir_all(
-            root.join("src/formats/dcdata/data-src/nodes/inbox"),
+            root.join("assets/data/graph-inbox/inbox"),
         )
         .unwrap();
         fs::create_dir_all(
-            root.join("src/formats/dcdata/data-src/nodes/allocated"),
+            root.join("assets/data/graph-inbox/allocated"),
         )
         .unwrap();
 
@@ -1301,11 +1301,11 @@ mod tests {
         fs::write(root.join(".ctoolbox_workspace_root"), b"").unwrap();
         fs::write(root.join("Cargo.toml"), b"[workspace]\n").unwrap();
         fs::create_dir_all(
-            root.join("src/formats/dcdata/data-src/nodes/inbox"),
+            root.join("assets/data/graph-inbox/inbox"),
         )
         .unwrap();
         fs::create_dir_all(
-            root.join("src/formats/dcdata/data-src/nodes/allocated"),
+            root.join("assets/data/graph-inbox/allocated"),
         )
         .unwrap();
 

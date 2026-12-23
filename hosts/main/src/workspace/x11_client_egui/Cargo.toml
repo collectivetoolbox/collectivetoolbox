@@ -11,11 +11,11 @@ ctb-utilities = { path = "../../utilities" }
 ctb-storage-minimal = { path = "../../storage/minimal" }
 ctb-workspace-x11-client = { path = "../x11_client" }
 
-yaxi = { path = "../../../vendor/yaxi", features = [ "clipboard" ] }
+yaxi = { path = "../../../../../vendor/yaxi", features = [ "clipboard" ] }
 
 [target.'cfg(not(target_os = "macos"))'.dependencies]
 egui = { version = "0.33.3", features = ["accesskit"], default-features = false }
-egui_software_backend = { path = "../../../vendor/egui_software_backend", features = [ "accesskit" ] }
+egui_software_backend = { path = "../../../../../vendor/egui_software_backend", features = [ "accesskit" ] }
 
 [lints]
 workspace = true

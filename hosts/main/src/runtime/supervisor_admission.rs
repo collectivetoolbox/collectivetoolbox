@@ -1105,7 +1105,7 @@ v/l/u8/step l/u8/input
             stage: ImplStage::Stage1,
             disk_path: PathBuf::from("demo/ver.sl3"),
             repo_rel_path:
-                "src/formats/dcdata/data-src/stage_1_impls/demo/ver.sl3"
+                "bootstrap/stage2/demo/ver.sl3"
                     .to_owned(),
             psr4_rel_path: "demo/ver.sl3".to_owned(),
             raw_bytes: dep_v1_src.as_bytes().to_vec(),
@@ -1142,7 +1142,7 @@ v/l/u8/step l/u8/input
             stage: ImplStage::Stage1,
             disk_path: PathBuf::from("demo/ver.sl3"),
             repo_rel_path:
-                "src/formats/dcdata/data-src/stage_1_impls/demo/ver.sl3"
+                "bootstrap/stage2/demo/ver.sl3"
                     .to_owned(),
             psr4_rel_path: "demo/ver.sl3".to_owned(),
             raw_bytes: trimmed_v2.as_bytes().to_vec(),

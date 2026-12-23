@@ -37,7 +37,7 @@ pub(crate) fn get_storage_minimal_inline_data(key: &str) -> Option<Vec<u8>> {
     get_embedded_asset(&STORAGE_MINIMAL_DATA_DIR, key)
 }
 
-static LICENSE_FILE: &[u8] = include_bytes!("../../../LICENSE.md");
+static LICENSE_FILE: &[u8] = include_bytes!("../../../../../LICENSE.md");
 
 pub fn get_license_text() -> String {
     String::from_utf8_lossy(LICENSE_FILE).into_owned()

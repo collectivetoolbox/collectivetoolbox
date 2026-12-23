@@ -31,7 +31,7 @@ source "${PROBE_SCRIPT_DIR}/probes_recent.sh"
 source "${PROBE_SCRIPT_DIR}/probes_dec2026.sh"
 
 REPO_ROOT="$(pwd)"
-FIXTURE_ROOT="${REPO_ROOT}/src/formats/dcstring/tests/fixtures/historic_pin_replay"
+FIXTURE_ROOT="${REPO_ROOT}/tests/historic_pin_replay"
 TARGET_TRIPLE="x86_64-unknown-linux-musl"
 
 OFFLINE_FLAG=""

@@ -18,7 +18,7 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
 //! WebAssembly Text Format (`.wat`) to Document Character (`.WASM` Dc stream) converter
-//! and staged Dc implementation loader (`stage_0_impls/`, `stage_1_impls/`, `impls/`).
+//! and staged Dc implementation loader (`bootstrap/stage1/`, `stage_1_impls/`, `impls/`).
 
 #[allow(
     unused_imports,
@@ -902,16 +902,16 @@ fn lookup_wat_instruction(mnemonic: &str) -> Option<(u32, WatImmediateKind)> {
     Some((base.saturating_add(offset), kind))
 }
 
-/// Stage classification for implementation files under `src/formats/dcdata/data-src/`.
+/// Stage classification for implementation files under `bootstrap/` and `src/`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ImplStage {
-    /// `stage_0_impls/`: Most basic language syntax Dcs and execution kernel implemented in `.wat`.
+    /// `bootstrap/stage1/`: Most basic language syntax Dcs and execution kernel implemented in `.wat`.
     Stage0,
-    /// `stage_1_impls/`: Bootstrap StageL 3 standard library and StageR 3 compiler (`.sl3`/`.dcsh`).
+    /// `bootstrap/stage2/`: Bootstrap StageL 3 standard library and StageR 3 compiler (`.sl3`/`.dcsh`).
     Stage1,
-    /// `stage_2_impls/`: Core StageR 3 libraries and overlays (`.sr3`/`.sl3`/`.dcsh`).
+    /// `bootstrap/stage3/`: Core StageR 3 libraries and overlays (`.sr3`/`.sl3`/`.dcsh`).
     Stage2,
-    /// `impls/`: General implementations of remaining Dcs (`.sr3`/`.sl3`/`.dcsh`).
+    /// `src/`: General implementations of remaining Dcs (`.em3`/`.sr3`/`.sl3`/`.dcsh`).
     Impls,
 }
 
@@ -920,18 +920,18 @@ impl ImplStage {
     pub const ALL: [Self; 4] =
         [Self::Stage0, Self::Stage1, Self::Stage2, Self::Impls];
 
-    /// Higher-level VSO / StageR stages above `stage_0_impls/` in bootstrap order.
+    /// Higher-level VSO / StageR stages above `bootstrap/stage1/` in bootstrap order.
     pub const NAMESPACE_STAGES: [Self; 3] =
         [Self::Stage1, Self::Stage2, Self::Impls];
 
-    /// Relative directory name inside `src/formats/dcdata/data-src/`.
+    /// Relative directory name inside the repository root.
     #[must_use]
     pub const fn dir_name(self) -> &'static str {
         match self {
-            Self::Stage0 => "stage_0_impls",
-            Self::Stage1 => "stage_1_impls",
-            Self::Stage2 => "stage_2_impls",
-            Self::Impls => "impls",
+            Self::Stage0 => "bootstrap/stage1",
+            Self::Stage1 => "bootstrap/stage2",
+            Self::Stage2 => "bootstrap/stage3",
+            Self::Impls => "src",
         }
     }
 }
@@ -953,7 +953,7 @@ pub(crate) struct StagedHeaderDirectives {
 }
 
 /// One compiled Dc, Format, or standalone converter Routine implementation loaded from
-/// `stage_0_impls/`, `stage_1_impls/`, `stage_2_impls/`, or `impls/`.
+/// `bootstrap/stage1/`, `stage_1_impls/`, `stage_2_impls/`, or `impls/`.
 #[derive(Debug, Clone)]
 pub struct StagedDcImpl {
     /// Stage folder from which this implementation was loaded.
@@ -1124,7 +1124,7 @@ pub(crate) fn parse_staged_header_directives(
 }
 
 /// Loads and compiles all staged implementation files under `data_dir`
-/// (`stage_0_impls/`, `stage_1_impls/`, `stage_2_impls/`, `impls/`).
+/// (`bootstrap/stage1/`, `stage_1_impls/`, `stage_2_impls/`, `impls/`).
 ///
 /// # Errors
 /// Returns an error if any implementation file fails to parse or if two files target the same
@@ -1240,7 +1240,7 @@ pub fn load_staged_dc_impls_with_compiler(
                 ImplStage::Stage1 => {
                     if ext == "wat" {
                         bail!(
-                            "stage_1_impls file '{}' cannot be a .wat file (.wat is restricted to stage_0_impls/)",
+                            "stage_1_impls file '{}' cannot be a .wat file (.wat is restricted to bootstrap/stage1/)",
                             path.display()
                         );
                     }
@@ -1253,7 +1253,7 @@ pub fn load_staged_dc_impls_with_compiler(
                 ImplStage::Stage2 | ImplStage::Impls => {
                     if ext == "wat" {
                         bail!(
-                            "{} file '{}' cannot be a .wat file (.wat is restricted to stage_0_impls/)",
+                            "{} file '{}' cannot be a .wat file (.wat is restricted to bootstrap/stage1/)",
                             stage.dir_name(),
                             path.display()
                         );
@@ -1267,7 +1267,7 @@ pub fn load_staged_dc_impls_with_compiler(
             }
 
             let rel_path = format!(
-                "src/formats/dcdata/data-src/{}/{file_name}",
+                "{}/{file_name}",
                 stage.dir_name()
             );
             let bytes = std::fs::read(&path).with_context(|| {
@@ -1352,7 +1352,7 @@ pub fn load_staged_dc_impls_with_compiler(
                         });
                         ensure!(
                             has_sl3_compiler,
-                            "Cannot compile '{rel_path}': StageL 3 transformation (@chain(2192 > 1927) or @converts(2192 1927)) must be defined in stage_0_impls/ first"
+                            "Cannot compile '{rel_path}': StageL 3 transformation (@chain(2192 > 1927) or @converts(2192 1927)) must be defined in bootstrap/stage1/ first"
                         );
                         let compiler = source_compiler.with_context(|| {
                             format!(
@@ -1387,7 +1387,7 @@ pub fn load_staged_dc_impls_with_compiler(
                         });
                         ensure!(
                             has_sr3_compiler,
-                            "Cannot compile '{rel_path}': StageR 3 transformation (@chain(2221 > 2192) or @converts({stager3_sh} 1927)) must be defined in stage_0_impls/ or stage_1_impls/ first"
+                            "Cannot compile '{rel_path}': StageR 3 transformation (@chain(2221 > 2192) or @converts({stager3_sh} 1927)) must be defined in bootstrap/stage1/ or stage_1_impls/ first"
                         );
                         let compiler = source_compiler.with_context(|| {
                             format!(

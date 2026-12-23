@@ -309,7 +309,7 @@ fn find_rs_files_internal(
 
 /// Runs test boilerplate verification.
 pub fn run(workspace_root: &Path, do_fix: bool) -> Result<()> {
-    let src_dir = workspace_root.join("src");
+    let src_dir = workspace_root.join("hosts/main/src");
     if !src_dir.is_dir() {
         bail!("src directory not found at {}", src_dir.display());
     }

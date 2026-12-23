@@ -28,12 +28,12 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 pub(crate) use ctb_utilities::*;
 
 fn main() -> Result<()> {
-    println!("cargo:rerun-if-changed=../../../assets/data/graph");
-    println!("cargo:rerun-if-changed=data-src/categories");
+    println!("cargo:rerun-if-changed=../../../../../assets/data/graph");
+    println!("cargo:rerun-if-changed=../../../../../assets/dcdata/categories");
     println!("cargo:rerun-if-changed=dc.generated.rs");
-    println!("cargo:rerun-if-changed=data-src/stage_1_impls/std/dc_val.sl3");
-    println!("cargo:rerun-if-changed=data-src/stage_1_impls/std/dc.generated.sl3");
-    println!("cargo:rerun-if-changed=data-src/stage_1_impls/std/format.generated.sl3");
+    println!("cargo:rerun-if-changed=../../../../../bootstrap/stage2/dc_val.sl3");
+    println!("cargo:rerun-if-changed=../../../../../bootstrap/stage2/dc.generated.sl3");
+    println!("cargo:rerun-if-changed=../../../../../bootstrap/stage2/format.generated.sl3");
     println!("cargo:rerun-if-changed=syntax/role.generated.rs");
 
     let repo_root = ctb_build_support::find_repository_root()?;
@@ -44,8 +44,7 @@ fn main() -> Result<()> {
     ctb_build_support::dc_codegen::generate_dc_file_from_index(
         &repo_root, &index,
     )?;
-    let dc_sl3_path = repo_root
-        .join("src/formats/dcdata/data-src/stage_1_impls/std/dc.generated.sl3");
+    let dc_sl3_path = repo_root.join("bootstrap/stage2/dc.generated.sl3");
     if !dc_sl3_path.exists()
         || !index
             .stagel_namespace_export_ids(&["std", "dc"])?
@@ -55,9 +54,7 @@ fn main() -> Result<()> {
             &repo_root, &index,
         )?;
     }
-    let fmt_sl3_path = repo_root.join(
-        "src/formats/dcdata/data-src/stage_1_impls/std/format.generated.sl3",
-    );
+    let fmt_sl3_path = repo_root.join("bootstrap/stage2/format.generated.sl3");
     if !fmt_sl3_path.exists()
         || !index
             .stagel_namespace_export_ids(&["std", "format"])?

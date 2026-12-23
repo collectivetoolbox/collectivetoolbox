@@ -420,7 +420,7 @@ pub fn collect_rs_files(dir: &Path, files: &mut Vec<PathBuf>) -> Result<()> {
 
 /// Runs `unwrap_or` domain fallback checks.
 pub fn run(workspace_root: &Path) -> Result<()> {
-    let src_dir = workspace_root.join("src");
+    let src_dir = workspace_root.join("hosts/main/src");
 
     let mut files = Vec::new();
     collect_rs_files(&src_dir, &mut files)?;

@@ -112,7 +112,7 @@ echo "=== Running Rust linters ==="
 # - Test module boilerplate
 if [[ ! -f "built/ctoolbox.rsrc" ]]; then
     echo "Preparing runtime asset bundle..."
-    cargo run ${offline} --quiet --manifest-path src/build_support/Cargo.toml --bin refresh-asset-bundle -- . || exit 1
+    cargo run ${offline} --quiet --manifest-path hosts/main/src/build_support/Cargo.toml --bin refresh-asset-bundle -- . || exit 1
 fi
 
 if [[ -z "${CTB_CODEGEN_ALREADY_CHECKED:-}" ]]; then
@@ -124,7 +124,7 @@ quick_flag=""
 if [[ -n "$quick" ]]; then
     quick_flag="--quick"
 fi
-cargo run ${offline} --quiet --manifest-path src/build_support/Cargo.toml --bin ctb-lint -- all ${offline} ${quick_flag} || exit 1
+cargo run ${offline} --quiet --manifest-path hosts/main/src/build_support/Cargo.toml --bin ctb-lint -- all ${offline} ${quick_flag} || exit 1
 
 if [[ -n "$quick" ]]; then
     export CTB_SKIP_DOCS=1
@@ -191,7 +191,7 @@ echo "=== Checking for idiosyncratic styling ==="
 ./scripts/lint-encrecss || exit 1
 
 echo "=== Checking test macro conventions ==="
-if git grep -E '^\s*#\[(tokio::)?test\]\s*$' -- 'src/' ':!src/build_support/' ':!src/formats/ctb_asset_bundle/' ':!src/formats/wasm_substitute_rt/'; then
+if git grep -E '^\s*#\[(tokio::)?test\]\s*$' -- 'hosts/main/src/' ':!hosts/main/src/build_support/' ':!hosts/main/src/formats/ctb_asset_bundle/' ':!hosts/main/src/formats/wasm_substitute_rt/'; then
     echo "Error: Standard test macros #[test] or #[tokio::test] found."
     echo "Please update tests to use \`#[crate::ctb_test]\` or \`#[crate::ctb_test(\"tokio\")]\`."
     exit 1

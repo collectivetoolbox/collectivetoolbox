@@ -256,14 +256,28 @@ pub fn parse_and_validate_stager_workspace(
     )
 }
 
-/// Returns the explicit bootstrap stage rank (`1` for `stage_1_impls/`,
-/// `2` for `stage_2_impls/`, `3` for `impls/`) when `source_path` resides in a
-/// staged implementation directory.
+/// Returns the explicit bootstrap stage rank (`1` for `bootstrap/stage2/` or
+/// legacy `stage_1_impls/`, `2` for `bootstrap/stage3/` or legacy
+/// `stage_2_impls/`, `3` for `src/` or legacy `impls/`) when `source_path`
+/// resides in a staged implementation directory.
 #[must_use]
 pub(crate) fn stage_rank_for_source_path(
     source_path: Option<&str>,
 ) -> Option<u8> {
     let norm = source_path?.replace('\\', "/");
+    if norm.starts_with("bootstrap/stage2/")
+        || norm.contains("/bootstrap/stage2/")
+    {
+        return Some(1);
+    }
+    if norm.starts_with("bootstrap/stage3/")
+        || norm.contains("/bootstrap/stage3/")
+    {
+        return Some(2);
+    }
+    if norm.starts_with("src/") {
+        return Some(3);
+    }
     for seg in norm.split('/') {
         match seg {
             "stage_1_impls" => return Some(1),
@@ -327,19 +341,39 @@ pub fn validate_ordered_stagel3_modules(
     })
 }
 
-/// Returns `true` when `source_path` designates a Stage 2 (`stage_2_impls/`),
-/// general (`impls/`), or StageR 3 (`.sr3`/`.sri3`) source file.
+/// Returns `true` when `source_path` designates a Stage 2 (`bootstrap/stage3/`
+/// or legacy `stage_2_impls/`), general (`src/` or legacy `impls/`), or
+/// StageR 3 (`.sr3`/`.sri3`) source file.
 pub(crate) fn is_stage2_or_sr3_path(source_path: &str) -> bool {
     let norm = source_path.replace('\\', "/");
-    norm.split('/')
-        .any(|seg| seg == "stage_2_impls" || seg == "impls")
+    norm.starts_with("bootstrap/stage3/")
+        || norm.contains("/bootstrap/stage3/")
+        || norm.starts_with("src/")
+        || norm
+            .split('/')
+            .any(|seg| seg == "stage_2_impls" || seg == "impls")
         || norm.ends_with(".sr3")
         || norm.ends_with(".sri3")
 }
 
-/// Verifies that `source_path` matches the PSR-4 `ns_key` suffix.
+/// Verifies that `source_path` matches the PSR-4 `ns_key` suffix (or maps
+/// `bootstrap/stage2/`, `bootstrap/stage3/`, or `src/` directly onto `std/`).
 pub(crate) fn verify_psr4_path(source_path: &str, ns_key: &str) -> Result<()> {
     let norm = source_path.replace('\\', "/");
+    let std_rel = ns_key.strip_prefix("std/");
+    let mapped_rel = if let Some(rest) = norm.strip_prefix("src/") {
+        Some(rest)
+    } else if let Some(rest) = norm.strip_prefix("bootstrap/stage2/") {
+        Some(rest)
+    } else if let Some(rest) = norm.strip_prefix("bootstrap/stage3/") {
+        Some(rest)
+    } else if let Some((_, rest)) = norm.split_once("/bootstrap/stage2/") {
+        Some(rest)
+    } else if let Some((_, rest)) = norm.split_once("/bootstrap/stage3/") {
+        Some(rest)
+    } else {
+        None
+    };
     let matched = [
         ".generated.sl3",
         ".generated.sli3",
@@ -352,6 +386,14 @@ pub(crate) fn verify_psr4_path(source_path: &str, ns_key: &str) -> Result<()> {
     ]
     .iter()
     .any(|ext| {
+        if let (Some(rel), Some(std_key)) = (mapped_rel, std_rel) {
+            if rel == format!("{std_key}{ext}") {
+                return true;
+            }
+        }
+        if norm.starts_with("src/std/") {
+            return false;
+        }
         let expected_suffix = format!("{ns_key}{ext}");
         norm == expected_suffix
             || norm.ends_with(&format!("/{expected_suffix}"))

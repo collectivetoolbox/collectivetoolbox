@@ -61,8 +61,8 @@ use std::path::{Path, PathBuf};
 #[must_use]
 pub fn is_workspace_root(dir: &Path) -> bool {
     dir.join(".ctoolbox_workspace_root").is_file()
-        && (dir.join("Cargo.toml").is_file()
-            && dir.join("src").join("formats").is_dir())
+        && dir.join("Cargo.toml").is_file()
+        && dir.join("hosts").join("main").join("Cargo.toml").is_file()
 }
 
 /// Discovers the root directory of the ctoolbox repository.

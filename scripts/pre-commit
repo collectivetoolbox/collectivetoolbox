@@ -48,7 +48,7 @@ while IFS= read -r rel_path; do
     rm "${head_tmp}"
 done < <(git ls-tree -r --name-only HEAD -- assets/data/graph/ | grep '\.ctbnodes$' || true)
 
-JOURNAL_PATH="${REPO_ROOT}/src/formats/dcdata/data-src/nodes/allocated/graph-journal.jsonl"
+JOURNAL_PATH="${REPO_ROOT}/assets/data/graph-inbox/allocated/graph-journal.jsonl"
 if [ -f "${JOURNAL_PATH}" ]; then
     python3 - "${REPO_ROOT}/assets/data/graph" "${JOURNAL_PATH}" << 'PY'
 import json, os, sys

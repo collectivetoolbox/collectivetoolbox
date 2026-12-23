@@ -289,11 +289,7 @@ fn collect_allowlisted_test_pins(repo_root: Option<&Path>, head_id: u128) -> BTr
         .collect();
     if let Some(root) = repo_root {
         let fixtures_dir = root
-            .join("src")
-            .join("formats")
-            .join("dcstring")
             .join("tests")
-            .join("fixtures")
             .join("historic_pin_replay");
         collect_snapshot_json_pins_recursive(&fixtures_dir, head_id, &mut pins);
     }

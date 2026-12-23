@@ -198,7 +198,7 @@ impl FormatLogRegistry {
                 .unwrap_or(file_path)
                 .to_string_lossy()
                 .replace('\\', "/");
-            if !rel_path.starts_with("src/") || should_skip_path(&rel_path) {
+            if !rel_path.starts_with("hosts/main/src/") || should_skip_path(&rel_path) {
                 continue;
             }
             if let Ok(content) = fs::read_to_string(file_path) {
@@ -1157,7 +1157,7 @@ fn expr_returns_conversion_wrapper(
 
 /// Runs the standalone `format-log` linter across `src/`.
 pub fn run(workspace_root: &Path) -> Result<()> {
-    let src_dir = workspace_root.join("src");
+    let src_dir = workspace_root.join("hosts/main/src");
     let mut files = Vec::new();
     collect_rs_files(&src_dir, &mut files)?;
 

@@ -48,10 +48,11 @@ fn main() -> Result<()> {
     }
 
     // Print rerun-if-changed directives for asset paths
-    print_rerun_directives(manifest_path)?;
+    let repo_root = ctb_build_support::find_repository_root()?;
+    print_rerun_directives(&repo_root)?;
     println!(
         "cargo:rerun-if-changed={}",
-        manifest_path.join("Cargo.lock").display()
+        repo_root.join("Cargo.lock").display()
     );
 
     // Prepare assets (Cargo controls re-running build scripts via the
@@ -67,15 +68,15 @@ fn main() -> Result<()> {
     if build_rs_debug {
         println!("cargo:warning=ctoolbox/build.rs: PrepareOptions={options:?}");
         let target_doc_dir =
-            manifest_path.join("target/x86_64-unknown-linux-musl/doc");
-        let built_doc_dir = manifest_path.join("built/docs");
+            repo_root.join("target/x86_64-unknown-linux-musl/doc");
+        let built_doc_dir = repo_root.join("built/docs");
         println!(
             "cargo:warning=ctoolbox/build.rs: target-docs exists={} built-docs exists={}",
             target_doc_dir.is_dir(),
             built_doc_dir.is_dir()
         );
     }
-    let prepared_assets = prepare_assets(manifest_path, &options)?;
+    let prepared_assets = prepare_assets(&repo_root, &options)?;
     if let Some(asset_pack_uuid) = prepared_assets.asset_pack_uuid {
         println!("cargo:rustc-env=CTB_ASSET_PACK_UUID={asset_pack_uuid}");
     }
@@ -90,9 +91,9 @@ fn main() -> Result<()> {
             .map(|v| v == "true")
             .unwrap_or(false);
         let official_icon =
-            manifest_path.join("assets/web/official-branding/favicon.ico");
+            repo_root.join("assets/web/official-branding/favicon.ico");
         let generic_icon =
-            manifest_path.join("assets/web/generic-branding/favicon.ico");
+            repo_root.join("assets/web/generic-branding/favicon.ico");
         let icon_path = if is_branding && official_icon.is_file() {
             official_icon
         } else {

@@ -87,7 +87,7 @@ fix_tree() {
 # host git operations (rebase/checkout/rm) never hit EACCES on 0755/0644 dirs.
 # Prunes .git and append-only graph directories.
 fix_repo_root_owned() {
-    local nodes_dir="$workspace_root/src/formats/dcdata/data-src/nodes"
+    local nodes_dir="$workspace_root/assets/data/graph-inbox"
     local repo_dirs=()
     local d
     for d in src scripts notes docs issues tests packaging supply-chain; do

@@ -902,7 +902,7 @@ pub fn validate_all_dc_files(
     }
     validate_dc_files_data(
         files,
-        "src/formats/dcdata/data-src/categories/",
+        "assets/dcdata/categories/",
         known_format_ids,
         known_decomp_tags,
         known_named_types,
@@ -1257,7 +1257,7 @@ pub fn attach_staged_dc_impls_to_defns_with_registry(
     }
 }
 
-/// Loads staged implementations from `data_src_dir` (`stage_0_impls/`, `stage_1_impls/`,
+/// Loads staged implementations from `data_src_dir` (`bootstrap/stage1/`, `stage_1_impls/`,
 /// and `impls/`), validates each target Short Dc ID in `dc_defns`, and attaches its
 /// `<semantic>...` / `<equiv>...` decomposition entry to the matching [`DcDefn`].
 pub fn attach_staged_dc_impls_from_data_dir(
@@ -1298,7 +1298,7 @@ fn attach_staged_dc_impls_from_data_dir_with_known_formats(
                 None,
                 Some("wat"),
                 format!("Failed to load staged implementations: {err:#}"),
-                Some("Fix syntax or filename errors in stage_0_impls/, stage_1_impls/, or impls/"),
+                Some("Fix syntax or filename errors in bootstrap/stage1/, stage_1_impls/, or impls/"),
             );
         }
     }
@@ -1870,7 +1870,7 @@ mod tests {
         let mut format_rows =
             crate::format::validate_all_format_files_from_disk(
                 &repo_root
-                    .join("src/formats/dcdata/data-src/categories/formats"),
+                    .join("assets/dcdata/categories/formats"),
                 None,
                 &mut fmt_report,
             );
@@ -1881,7 +1881,7 @@ mod tests {
         let known_fids: HashSet<usize> =
             format_rows.iter().filter_map(|r| r.short_id).collect();
         let mut dc_defns = crate::validation::validate_all_dc_files_from_disk(
-            &repo_root.join("src/formats/dcdata/data-src/categories"),
+            &repo_root.join("assets/dcdata/categories"),
             &known_fids,
             None,
             None,
@@ -1894,7 +1894,7 @@ mod tests {
         let ok_impl = StagedDcImpl {
             stage: ImplStage::Stage0,
             target: crate::DcShorthand::Format(1680),
-            rel_path: "stage_0_impls/f1680_stagel3_to_wasm.wat".to_owned(),
+            rel_path: "bootstrap/stage1/f1680_stagel3_to_wasm.wat".to_owned(),
             converts: Some((
                 crate::DcShorthand::Short(2192),
                 crate::DcShorthand::Short(1927),
@@ -1924,7 +1924,7 @@ mod tests {
         let bad_impl = StagedDcImpl {
             stage: ImplStage::Stage0,
             target: crate::DcShorthand::Format(656),
-            rel_path: "stage_0_impls/f656_stagel3.wat".to_owned(),
+            rel_path: "bootstrap/stage1/f656_stagel3.wat".to_owned(),
             converts: None,
             context_tokens: Vec::new(),
             decomp_tag: "semantic".to_owned(),

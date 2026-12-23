@@ -40,7 +40,7 @@ pub fn generate_merged_csvs(repo_root: &Path) -> Result<MergedGenerationStats> {
 
     // 1. Generate formats.generated.csv
     let formats_dir =
-        repo_root.join("src/formats/dcdata/data-src/categories/formats");
+        repo_root.join("assets/dcdata/categories/formats");
     let mut all_format_rows = Vec::new();
     if formats_dir.is_dir() {
         for entry in fs::read_dir(&formats_dir)? {
@@ -166,14 +166,14 @@ pub fn generate_merged_csvs(repo_root: &Path) -> Result<MergedGenerationStats> {
         });
 
         let target_path =
-            repo_root.join("src/formats/dcdata/data-src/formats.generated.csv");
+            repo_root.join("assets/dcdata/formats.generated.csv");
         write_csv_file(&target_path, &canonical_header, &all_format_rows)?;
         stats.format_records_merged = all_format_rows.len();
     }
 
     // 2. Generate DcList.generated.csv
     let categories_dir =
-        repo_root.join("src/formats/dcdata/data-src/categories");
+        repo_root.join("assets/dcdata/categories");
     let mut all_dc_rows = Vec::new();
     if categories_dir.is_dir() {
         for entry in fs::read_dir(&categories_dir)? {
@@ -248,7 +248,7 @@ pub fn generate_merged_csvs(repo_root: &Path) -> Result<MergedGenerationStats> {
         });
 
         let target_path =
-            repo_root.join("src/formats/dcdata/data-src/DcList.generated.csv");
+            repo_root.join("assets/dcdata/DcList.generated.csv");
         write_csv_file(&target_path, &canonical_header, &all_dc_rows)?;
         stats.dc_records_merged = all_dc_rows.len();
     }
@@ -257,7 +257,7 @@ pub fn generate_merged_csvs(repo_root: &Path) -> Result<MergedGenerationStats> {
     let mut unicode_clarifications: HashMap<u32, (String, String)> =
         HashMap::new();
     let clar_path = repo_root.join(
-        "src/formats/dcdata/data-src/categories/unicode-clarifications.csv",
+        "assets/dcdata/categories/unicode-clarifications.csv",
     );
     if clar_path.is_file() {
         if let Ok((_, rows)) = read_csv_file(&clar_path) {
@@ -334,7 +334,7 @@ pub fn generate_merged_csvs(repo_root: &Path) -> Result<MergedGenerationStats> {
     }
 
     let _unicode_target_path =
-        repo_root.join("src/formats/dcdata/data-src/unicode.generated.csv");
+        repo_root.join("assets/dcdata/unicode.generated.csv");
     // write_csv_file(&unicode_target_path, &canonical_header, &all_unicode_rows)?;
     stats.unicode_records_merged = all_unicode_rows.len();
 
@@ -365,18 +365,18 @@ pub fn generate_merged_csvs(repo_root: &Path) -> Result<MergedGenerationStats> {
     });
 
     let _all_target_path =
-        repo_root.join("src/formats/dcdata/data-src/all.generated.csv");
+        repo_root.join("assets/dcdata/all.generated.csv");
     // write_csv_file(&all_target_path, &canonical_header, &combined_rows)?;
     stats.total_records_merged = combined_rows.len();
 
     // 5. Clean up old .generated.json files if present
     let old_dc_json =
-        repo_root.join("src/formats/dcdata/data-src/DcList.generated.json");
+        repo_root.join("assets/dcdata/DcList.generated.json");
     if old_dc_json.exists() {
         let _ = fs::remove_file(&old_dc_json);
     }
     let old_fmt_json =
-        repo_root.join("src/formats/dcdata/data-src/formats.generated.json");
+        repo_root.join("assets/dcdata/formats.generated.json");
     if old_fmt_json.exists() {
         let _ = fs::remove_file(&old_fmt_json);
     }

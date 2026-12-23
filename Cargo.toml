@@ -1,12 +1,115 @@
-[package]
-name = "ctoolbox"
-version = "0.1.56"
-edition = "2024"
-license = "AGPL-3.0-or-later AND AGPL-3.0-only AND GPL-3.0-only AND MIT AND OFL-1.1 AND GPL-3.0-or-later AND Apache-2.0 AND Unlicense AND CC0-1.0 AND BSD-3-Clause AND Artistic-2.0 AND CC-BY-4.0 AND GPL-2.0-or-later AND BSD-2-Clause AND LGPL-3.0-only AND Unicode-3.0 AND PSF-2.0 AND 0BSD AND WTFPL AND X11 AND MPL-2.0 AND LGPL-2.1-or-later AND GPL-1.0-or-later AND BSD-2-Clause-Darwin AND BSD-1-Clause AND BSD-4-Clause-UC AND ISC AND MIT-CMU AND CMU-Mach AND (Apache-2.0 WITH LLVM-exception) AND HPND-sell-variant AND LicenseRef-MIT-ModernStyle-ANU AND LicenseRef-MIT-CMU-Delaware AND NCSA AND LicenseRef-FreeBSD-former-4-clause"
-
-# The following were added for the FreeBSD and macOS sysroots, and unless new code is subsequently added that uses them only are used in the code for FreeBSD/macOS builds: BSD-1-Clause AND BSD-4-Clause-UC AND ISC AND MIT-CMU AND CMU-Mach AND (Apache-2.0 WITH LLVM-exception) AND HPND-sell-variant AND LicenseRef-MIT-ModernStyle-ANU AND LicenseRef-MIT-CMU-Delaware AND NCSA AND LicenseRef-FreeBSD-former-4-clause
-
 [workspace]
+resolver = "3"
+members = [
+    "hosts/main",
+    "hosts/main/src/bin.rs",
+    "hosts/main/src/build_info",
+    "hosts/main/src/build_support",
+    "hosts/main/src/cli",
+    "hosts/main/src/formats",
+    "hosts/main/src/formats/alias",
+    "hosts/main/src/formats/apple_single_double",
+    "hosts/main/src/formats/apple_types",
+    "hosts/main/src/formats/applescript",
+    "hosts/main/src/formats/archive",
+    "hosts/main/src/formats/base16b",
+    "hosts/main/src/formats/base64",
+    "hosts/main/src/formats/checksum",
+    "hosts/main/src/formats/compression",
+    "hosts/main/src/formats/compression/bzip",
+    "hosts/main/src/formats/compression/cli",
+    "hosts/main/src/formats/compression/compact",
+    "hosts/main/src/formats/compression/compress",
+    "hosts/main/src/formats/compression/freeze",
+    "hosts/main/src/formats/compression/libraries",
+    "hosts/main/src/formats/compression/pack",
+    "hosts/main/src/formats/compression/rzip",
+    "hosts/main/src/formats/compression/sco_compress",
+    "hosts/main/src/formats/compression/szip",
+    "hosts/main/src/formats/conversion",
+    "hosts/main/src/formats/ctb_asset_bundle",
+    "hosts/main/src/formats/dcdata",
+    "hosts/main/src/formats/dceutils",
+    "hosts/main/src/formats/dcstring",
+    "hosts/main/src/formats/dcstring/ctb_dc_macro",
+    "hosts/main/src/formats/dct_el",
+    "hosts/main/src/formats/dctf",
+    "hosts/main/src/formats/detection",
+    "hosts/main/src/formats/docker",
+    "hosts/main/src/formats/dpkg",
+    "hosts/main/src/formats/eite",
+    "hosts/main/src/formats/encoding",
+    "hosts/main/src/formats/hexdump",
+    "hosts/main/src/formats/html",
+    "hosts/main/src/formats/internetarchive",
+    "hosts/main/src/formats/ipaddr",
+    "hosts/main/src/formats/javascript",
+    "hosts/main/src/formats/javascript/boa_host",
+    "hosts/main/src/formats/javascript/bootstrap_ts",
+    "hosts/main/src/formats/json",
+    "hosts/main/src/formats/kaitai",
+    "hosts/main/src/formats/kaitai/kaitai_struct_tests/spec/rust",
+    "hosts/main/src/formats/kaitai/runtime",
+    "hosts/main/src/formats/lnk",
+    "hosts/main/src/formats/markdown",
+    "hosts/main/src/formats/math",
+    "hosts/main/src/formats/mime",
+    "hosts/main/src/formats/multipart",
+    "hosts/main/src/formats/pan",
+    "hosts/main/src/formats/pdf",
+    "hosts/main/src/formats/pem",
+    "hosts/main/src/formats/perl",
+    "hosts/main/src/formats/python",
+    "hosts/main/src/formats/rust",
+    "hosts/main/src/formats/stagel",
+    "hosts/main/src/formats/string",
+    "hosts/main/src/formats/sub_std_core",
+    "hosts/main/src/formats/sub_std_formats",
+    "hosts/main/src/formats/sub_std_renderer",
+    "hosts/main/src/formats/sub_std_runtime",
+    "hosts/main/src/formats/syndication",
+    "hosts/main/src/formats/text_extraction",
+    "hosts/main/src/formats/time",
+    "hosts/main/src/formats/troff",
+    "hosts/main/src/formats/unicode",
+    "hosts/main/src/formats/uri",
+    "hosts/main/src/formats/useragent",
+    "hosts/main/src/formats/utf8",
+    "hosts/main/src/formats/utilities",
+    "hosts/main/src/formats/uuid",
+    "hosts/main/src/formats/warc",
+    "hosts/main/src/formats/wasm_substitute_rt",
+    "hosts/main/src/formats/wasm_substitutes",
+    "hosts/main/src/formats/wasm_substitutes_gen",
+    "hosts/main/src/formats/wfscan",
+    "hosts/main/src/formats/wtf8",
+    "hosts/main/src/formats/x86",
+    "hosts/main/src/installer",
+    "hosts/main/src/io",
+    "hosts/main/src/io/api_client",
+    "hosts/main/src/io/csc",
+    "hosts/main/src/io/environment",
+    "hosts/main/src/io/file",
+    "hosts/main/src/io/system",
+    "hosts/main/src/io/webui",
+    "hosts/main/src/network",
+    "hosts/main/src/nopersonality",
+    "hosts/main/src/renderer",
+    "hosts/main/src/runtime",
+    "hosts/main/src/storage",
+    "hosts/main/src/storage/asset_bundle",
+    "hosts/main/src/storage/minimal",
+    "hosts/main/src/utilities",
+    "hosts/main/src/utilities/ctb_ipc_macro",
+    "hosts/main/src/utilities/ctb_test_macro",
+    "hosts/main/src/utilities/ctb_workspace_ipc_macro",
+    "hosts/main/src/v86_posix_init",
+    "hosts/main/src/workspace",
+    "hosts/main/src/workspace/ipc",
+    "hosts/main/src/workspace/x11_client",
+    "hosts/main/src/workspace/x11_client_egui",
+]
+default-members = ["hosts/main"]
 exclude = [
     "assets/web/vendor/v86",
     "vendor/v86",
@@ -15,11 +118,6 @@ exclude = [
     "vendor/RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5",
     "vendor/upstream-for-reference/RustPython-f51f27c949a5675a5902e55e32139abbf852dfc5",
 ]
-
-[package.metadata.winresource]
-# Not sure if there's any way to make this respect the branding switch. It may need its own patch.
-ProductName = "Collective Toolbox"
-LegalCopyright = "Licensed under the AGPL 3+. See license text in application for details."
 
 [profile.dev]
 opt-level = 2
@@ -103,154 +201,10 @@ inherits = "dev"
 overflow-checks = true
 lto = "thin"
 
-[lib]
-crate-type = ["lib"]
-
-[[bin]]
-name = "ctoolbox"
-path = "src/bin.rs"
-
-[build-dependencies]
-anyhow = "1.0.100"
-vergen-gix = { version = "9.1.0", features = ["build", "cargo", "rustc", "si"] }
-ctb-build-support = { path = "src/build_support" }
-winresource = "0.1.30"
-
-[dependencies]
-
-################################ SUB-CRATES ####################################
-
-# These are also included in this repository. They have their own Cargo.toml
-# files and dependencies.
-
-ctb-build-info = { path = "src/build_info" }
-ctb-build-support = { path = "src/build_support" }
-ctb-cli = { path = "src/cli" }
-ctb-formats = { path = "src/formats" }
-ctb-formats-alias = { path = "src/formats/alias" }
-ctb-formats-apple-single-double = { path = "src/formats/apple_single_double" }
-ctb-formats-apple-types = { path = "src/formats/apple_types" }
-ctb-formats-applescript = { path = "src/formats/applescript" }
-ctb-formats-archive = { path = "src/formats/archive" }
-ctb-formats-base16b = { path = "src/formats/base16b" }
-ctb-formats-base64 = { path = "src/formats/base64" }
-ctb-formats-checksum = { path = "src/formats/checksum" }
-ctb-formats-compression = { path = "src/formats/compression" }
-ctb-formats-compression-bzip = { path = "src/formats/compression/bzip" }
-ctb-formats-compression-compact = { path = "src/formats/compression/compact" }
-ctb-formats-compression-compress = { path = "src/formats/compression/compress" }
-ctb-formats-compression-pack = { path = "src/formats/compression/pack" }
-ctb-formats-compression-sco-compress = { path = "src/formats/compression/sco_compress" }
-ctb-formats-compression-freeze = { path = "src/formats/compression/freeze" }
-ctb-formats-compression-rzip = { path = "src/formats/compression/rzip" }
-ctb-formats-compression-szip = { path = "src/formats/compression/szip" }
-ctb-formats-compression-libraries = { path = "src/formats/compression/libraries" }
-ctb-formats-compression-cli = { path = "src/formats/compression/cli" }
-ctb-formats-ctb-asset-bundle = { path = "src/formats/ctb_asset_bundle" }
-ctb-formats-conversion = { path = "src/formats/conversion" }
-ctb-formats-dcdata = { path = "src/formats/dcdata" }
-ctb-formats-dceutils = { path = "src/formats/dceutils" }
-ctb-formats-dcstring = { path = "src/formats/dcstring" }
-ctb-dc-macro = { path = "src/formats/dcstring/ctb_dc_macro" }
-ctb-formats-dct-el = { path = "src/formats/dct_el" }
-ctb-formats-dctf = { path = "src/formats/dctf" }
-ctb-formats-detection = { path = "src/formats/detection" }
-ctb-formats-docker = { path = "src/formats/docker" }
-ctb-formats-dpkg = { path = "src/formats/dpkg" }
-ctb-formats-eite = { path = "src/formats/eite" }
-ctb-formats-encoding = { path = "src/formats/encoding" }
-ctb-formats-hexdump = { path = "src/formats/hexdump" }
-ctb-formats-html = { path = "src/formats/html" }
-ctb-formats-internetarchive = { path = "src/formats/internetarchive" }
-ctb-formats-ipaddr = { path = "src/formats/ipaddr" }
-ctb-formats-javascript = { path = "src/formats/javascript" }
-ctb-formats-javascript-boa-host = { path = "src/formats/javascript/boa_host" }
-ctb-formats-javascript-bootstrap-ts = { path = "src/formats/javascript/bootstrap_ts" }
-ctb-formats-json = { path = "src/formats/json" }
-ctb-formats-kaitai = { path = "src/formats/kaitai" }
-ctb-formats-kaitai-spec-rust = { path = "src/formats/kaitai/kaitai_struct_tests/spec/rust" }
-kaitai = { path = "src/formats/kaitai/runtime" }
-ctb-formats-lnk = { path = "src/formats/lnk" }
-ctb-formats-markdown = { path = "src/formats/markdown" }
-ctb-formats-math = { path = "src/formats/math" }
-ctb-formats-mime = { path = "src/formats/mime" }
-ctb-formats-multipart = { path = "src/formats/multipart" }
-ctb-formats-pan = { path = "src/formats/pan" }
-ctb-formats-perl = { path = "src/formats/perl" }
-ctb-formats-pdf = { path = "src/formats/pdf" }
-ctb-formats-pem = { path = "src/formats/pem" }
-ctb-formats-python = { path = "src/formats/python" }
-ctb-formats-rust = { path = "src/formats/rust" }
-ctb-formats-stagel = { path = "src/formats/stagel" }
-ctb-formats-string = { path = "src/formats/string" }
-ctb-formats-syndication = { path = "src/formats/syndication" }
-ctb-formats-text-extraction = { path = "src/formats/text_extraction" }
-ctb-formats-time = { path = "src/formats/time" }
-ctb-formats-troff = { path = "src/formats/troff" }
-ctb-formats-unicode = { path = "src/formats/unicode" }
-ctb-formats-uri = { path = "src/formats/uri" }
-ctb-formats-useragent = { path = "src/formats/useragent" }
-ctb-formats-utf8 = { path = "src/formats/utf8" }
-ctb-formats-utilities = { path = "src/formats/utilities" }
-ctb-formats-uuid = { path = "src/formats/uuid" }
-ctb-formats-warc = { path = "src/formats/warc" }
-ctb-formats-wfscan = { path = "src/formats/wfscan" }
-ctb-formats-wtf8 = { path = "src/formats/wtf8" }
-ctb-formats-x86 = { path = "src/formats/x86" }
-ctb-io = { path = "src/io" }
-ctb-io-file = { path = "src/io/file" }
-ctb-io-webui = { path = "src/io/webui" }
-ctb-io-csc = { path = "src/io/csc" }
-ctb-io-environment = { path = "src/io/environment" }
-ctb-io-system = { path = "src/io/system" }
-ctb-api-client = { path = "src/io/api_client" }
-ctb-installer = { path = "src/installer" }
-ctb-network = { path = "src/network" }
-ctb-renderer = { path = "src/renderer" }
-ctb-runtime = { path = "src/runtime" }
-ctb-storage = { path = "src/storage" }
-ctb-storage-minimal = { path = "src/storage/minimal" }
-ctb-storage-asset-bundle = { path = "src/storage/asset_bundle" }
-ctb-utilities = { path = "src/utilities" }
-ctb-workspace = { path = "src/workspace" }
-ctb-sub-std-core = { path = "src/formats/sub_std_core" }
-ctb-sub-std-formats = { path = "src/formats/sub_std_formats" }
-ctb-sub-std-renderer = { path = "src/formats/sub_std_renderer" }
-ctb-sub-std-runtime = { path = "src/formats/sub_std_runtime" }
-ctb-wasm-substitute-rt = { path = "src/formats/wasm_substitute_rt" }
-ctb-wasm-substitutes = { path = "src/formats/wasm_substitutes" }
-ctb-wasm-substitutes-gen = { path = "src/formats/wasm_substitutes_gen" }
-ctb-workspace-ipc = { path = "src/workspace/ipc" }
-ctb-v86-posix-init = { path = "src/v86_posix_init" }
-
-# NOTE: These are not normal dependencies. They're proc-macros, which need their
-# own crates. THEY ALSO HAVE THEIR OWN DEPENDENCIES.
-ctb-ipc-macro = { path = "src/utilities/ctb_ipc_macro" }
-ctb-test-macro = { path = "src/utilities/ctb_test_macro" }
-ctb-workspace-ipc-macro = { path = "src/utilities/ctb_workspace_ipc_macro" }
-
-#############################  END SUB-CRATES ##################################
-
-tokio = { version = "1.49.0", features = ["full", "tracing"] }
-nix = { version = "0.30", features = ["fs", "signal"] }
-
-# Dependencies to use later: "chacha20poly1305", "opaque-ke", "roaring"
-
-# sevenz-rust2 = { version = "0.20.2", features = ["brotli", "deflate", "lz4"] }
-deno_lint = "0.84.1"
-rustls = "0.23"
-
-[features]
-# This controls if the ctb_test macro tries to set up the workspace test harness
-default = ["ctb-harness"]
-debug = []
-ctb-harness = []
-
-[package.metadata.cargo-shear]
-ignored = []
 
 [workspace.metadata.cargo-shear]
 ignored = ["ctb-utilities", "ctb-formats-utilities", "ctb-utilities-x11-client"]
+
 
 [workspace.lints.rust]
 # This does use some unsafe code for IPC (because shared memory requires it);
@@ -328,6 +282,7 @@ expl_impl_clone_on_copy = "deny"
 infallible_try_from = "deny"
 dbg_macro = "deny"
 
+
 [patch.crates-io]
 egui-winit = { path = "vendor/egui-winit" }
 # matchbox_socket = { path = "vendor/matchbox_socket" }
@@ -372,10 +327,3 @@ regress = { path = "vendor/regress" }
 boa_engine = { path = "vendor/boa_engine" }
 boa_runtime = { path = "vendor/boa_runtime" }
 
-[target.'cfg(all(target_arch = "x86_64", target_os = "linux"))'.dependencies]
-ctb-nopersonality = { path = "src/nopersonality" }
-
-[target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
-ctb-workspace-x11-client = { path = "src/workspace/x11_client" }
-ctb-workspace-x11-client-egui = { path = "src/workspace/x11_client_egui" }
-xkbcommon-rs = "0.1.2"

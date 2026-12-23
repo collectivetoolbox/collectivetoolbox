@@ -18,7 +18,7 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
 //! Linter rule enforcing the weekly historic-pin replay capture policy under
-//! `src/formats/dcstring/tests/fixtures/historic_pin_replay/<YYYY>/<YYYYMMDD>_<short_commit>/`.
+//! `tests/historic_pin_replay/<YYYY>/<YYYYMMDD>_<short_commit>/`.
 //!
 //! Verifies:
 //! 1. Year-folder layout (`<YYYY>/<YYYYMMDD>_<short_commit>/<case>/snapshot.json`)
@@ -352,11 +352,7 @@ pub fn check_fixture_root(
 /// Checks the workspace's historic-pin replay fixtures against `HEAD`.
 pub fn check_workspace(workspace_root: &Path) -> Result<(usize, Vec<String>)> {
     let fixture_root = workspace_root
-        .join("src")
-        .join("formats")
-        .join("dcstring")
         .join("tests")
-        .join("fixtures")
         .join("historic_pin_replay");
     let head_iso = query_git_head_iso_date(workspace_root);
     check_fixture_root(&fixture_root, head_iso.as_deref())

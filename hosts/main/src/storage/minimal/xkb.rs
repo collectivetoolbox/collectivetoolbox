@@ -40,11 +40,11 @@ use tempfile::TempDir;
 
 #[cfg(target_os = "linux")]
 static XKB_DATA_DIR: Dir =
-    include_dir!("$CARGO_MANIFEST_DIR/../../../built/minimal-assets/x11/xkb");
+    include_dir!("$CARGO_MANIFEST_DIR/../../../../../built/minimal-assets/x11/xkb");
 
 #[cfg(target_os = "linux")]
 static X11_NLS_DIR: Dir =
-    include_dir!("$CARGO_MANIFEST_DIR/../../../built/minimal-assets/x11/nls");
+    include_dir!("$CARGO_MANIFEST_DIR/../../../../../built/minimal-assets/x11/nls");
 
 #[cfg(target_os = "linux")]
 static XKB_TEMP_DIR: OnceCell<(TempDir, std::fs::File)> = OnceCell::new();

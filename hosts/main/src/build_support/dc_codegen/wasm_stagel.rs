@@ -19,7 +19,7 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 //! Appends non-reserved `.WASM*` WebAssembly instruction Document Character
 //! constants (`dcWasmUnreachable`, `dcWasmBlock`, `dcWasmI32Load8U`, ...) to
-//! `src/formats/dcdata/data-src/stage_1_impls/std/dc.generated.sl3` (`ns std/dc.`),
+//! `bootstrap/stage2/dc.generated.sl3` (`ns std/dc.`),
 //! deduplicating instructions that already declare a matching `@ident("Wasm...")`.
 
 use super::{DcConstRecord, to_stagel_dc_const_name};

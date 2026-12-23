@@ -41,7 +41,7 @@ def find_repo_root() -> Path:
     """Locate the root directory of the repository."""
     start = Path(__file__).resolve().parent
     for parent in [start, *start.parents]:
-        if (parent / "Cargo.toml").is_file() and (parent / "src").is_dir():
+        if (parent / "Cargo.toml").is_file() and (parent / "hosts" / "main" / "src").is_dir():
             return parent
     return start.parent
 

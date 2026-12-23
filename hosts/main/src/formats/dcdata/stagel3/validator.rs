@@ -1794,11 +1794,11 @@ v/option/l/u8/subList } slice l/u8: u8:1 u8:2 } u64:0 u64:1.
         validate_stager_or_mixed_workspace(
             &[
                 ModuleInput {
-                    source_path: Some("stage_1_impls/std/mxs.sl3"),
+                    source_path: Some("bootstrap/stage2/mxs.sl3"),
                     source: s1_src,
                 },
                 ModuleInput {
-                    source_path: Some("stage_2_impls/std/mxs.sr3"),
+                    source_path: Some("bootstrap/stage3/mxs.sr3"),
                     source: s2_src,
                 },
                 ModuleInput {
@@ -1813,11 +1813,11 @@ v/option/l/u8/subList } slice l/u8: u8:1 u8:2 } u64:0 u64:1.
             validate_stager_or_mixed_workspace(
                 &[
                     ModuleInput {
-                        source_path: Some("stage_1_impls/std/dup.sl3"),
+                        source_path: Some("bootstrap/stage2/dup.sl3"),
                         source: "ns std/dup.\npub v/u32/a :: u32:1.\n",
                     },
                     ModuleInput {
-                        source_path: Some("stage_1_impls/std/dup.sl3"),
+                        source_path: Some("bootstrap/stage2/dup.sl3"),
                         source: "ns std/dup.\npub v/u32/b :: u32:2.\n",
                     },
                 ],
@@ -1831,15 +1831,15 @@ v/option/l/u8/subList } slice l/u8: u8:1 u8:2 } u64:0 u64:1.
             validate_stager_or_mixed_workspace(
                 &[
                     ModuleInput {
-                        source_path: Some("stage_1_impls/std/mxs.sl3"),
+                        source_path: Some("bootstrap/stage2/mxs.sl3"),
                         source: s1_src,
                     },
                     ModuleInput {
-                        source_path: Some("stage_2_impls/std/mxs.sr3"),
+                        source_path: Some("bootstrap/stage3/mxs.sr3"),
                         source: s2_src,
                     },
                     ModuleInput {
-                        source_path: Some("stage_1_impls/std/s1bad.sl3"),
+                        source_path: Some("bootstrap/stage2/s1bad.sl3"),
                         source: "ns std/s1bad.\nuse std/mxs: mkSurr ::.\npub v/dcVal/bad :: mkSurr.\n",
                     },
                 ],
@@ -1879,11 +1879,11 @@ v/option/l/u8/subList } slice l/u8: u8:1 u8:2 } u64:0 u64:1.
             let res = validate_stager_or_mixed_workspace(
                 &[
                     ModuleInput {
-                        source_path: Some("stage_1_impls/std/col.sl3"),
+                        source_path: Some("bootstrap/stage2/col.sl3"),
                         source: col_s1,
                     },
                     ModuleInput {
-                        source_path: Some("stage_2_impls/std/col.sr3"),
+                        source_path: Some("bootstrap/stage3/col.sr3"),
                         source: col_s2,
                     },
                 ],

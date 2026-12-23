@@ -1543,20 +1543,20 @@ pub v/b/verifySlurpy
             .expect("validate and run slurpy sr3");
         assert_eq!(rep.ensure_all_passed().unwrap(), 7);
 
-        // 3. Lowering via working-tree `stage_1_impls/std/stager3_to_stagel3.sl3`.
+        // 3. Lowering via working-tree `bootstrap/stage2/stager3_to_stagel3.sl3`.
         let sg = SeedGraphIndex::shared().expect("seed graph");
         let data_src_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("data-src");
         let stager3_files = [
-            "stage_1_impls/std/stager3_to_stagel3/types.sl3",
-            "stage_1_impls/std/stager3_to_stagel3/parse_expr.sl3",
-            "stage_1_impls/std/stager3_to_stagel3/parse_mod.sl3",
-            "stage_1_impls/std/stager3_to_stagel3/env.sl3",
-            "stage_1_impls/std/stager3_to_stagel3/infer.sl3",
-            "stage_1_impls/std/stager3_to_stagel3/lower_unary.sl3",
-            "stage_1_impls/std/stager3_to_stagel3/lower_binary.sl3",
-            "stage_1_impls/std/stager3_to_stagel3/lower_expr.sl3",
-            "stage_1_impls/std/stager3_to_stagel3.sl3",
+            "bootstrap/stage2/stager3_to_stagel3/types.sl3",
+            "bootstrap/stage2/stager3_to_stagel3/parse_expr.sl3",
+            "bootstrap/stage2/stager3_to_stagel3/parse_mod.sl3",
+            "bootstrap/stage2/stager3_to_stagel3/env.sl3",
+            "bootstrap/stage2/stager3_to_stagel3/infer.sl3",
+            "bootstrap/stage2/stager3_to_stagel3/lower_unary.sl3",
+            "bootstrap/stage2/stager3_to_stagel3/lower_binary.sl3",
+            "bootstrap/stage2/stager3_to_stagel3/lower_expr.sl3",
+            "bootstrap/stage2/stager3_to_stagel3.sl3",
         ];
         let loaded: Vec<(&str, String)> = stager3_files
             .iter()

@@ -303,13 +303,13 @@ fn main() -> ExitCode {
             Ok(Ok(updated)) => {
                 if updated {
                     println!(
-                        "Refreshed stage_1_impls/std/dc.generated.sl3 before @dc ID assignment."
+                        "Refreshed bootstrap/stage2/dc.generated.sl3 before @dc ID assignment."
                     );
                 }
             }
             Ok(Err(e)) => {
                 eprintln!(
-                    "Error refreshing stage_1_impls/std/dc.generated.sl3: {e}"
+                    "Error refreshing bootstrap/stage2/dc.generated.sl3: {e}"
                 );
                 return ExitCode::FAILURE;
             }
@@ -324,13 +324,13 @@ fn main() -> ExitCode {
             Ok(Ok(updated)) => {
                 if updated {
                     println!(
-                        "Refreshed stage_1_impls/std/format.generated.sl3 before @dc ID assignment."
+                        "Refreshed bootstrap/stage2/format.generated.sl3 before @dc ID assignment."
                     );
                 }
             }
             Ok(Err(e)) => {
                 eprintln!(
-                    "Error refreshing stage_1_impls/std/format.generated.sl3: {e}"
+                    "Error refreshing bootstrap/stage2/format.generated.sl3: {e}"
                 );
                 return ExitCode::FAILURE;
             }
@@ -522,14 +522,14 @@ fn main() -> ExitCode {
             "Successfully updated dcdata/dc.generated.rs from system graph.",
         ),
         (
-            "stage_1_impls/std/dc.generated.sl3",
+            "bootstrap/stage2/dc.generated.sl3",
             stagel_dc_res,
-            "Successfully updated stage_1_impls/std/dc.generated.sl3 from system graph.",
+            "Successfully updated bootstrap/stage2/dc.generated.sl3 from system graph.",
         ),
         (
-            "stage_1_impls/std/format.generated.sl3",
+            "bootstrap/stage2/format.generated.sl3",
             stagel_fmt_res,
-            "Successfully updated stage_1_impls/std/format.generated.sl3 from system graph.",
+            "Successfully updated bootstrap/stage2/format.generated.sl3 from system graph.",
         ),
         (
             "dcdata/syntax/role.generated.rs",

@@ -55,7 +55,7 @@ fn load_stagel3_to_wasm_bytes() -> &'static [u8] {
     static BYTES: OnceLock<Vec<u8>> = OnceLock::new();
     BYTES.get_or_init(|| {
         let wat_path = Path::new(env!("CARGO_MANIFEST_DIR")).join(
-            "../dcdata/data-src/stage_0_impls/f1680_stagel3_to_wasm.wat",
+            "../../../../../bootstrap/stage1/f1680_stagel3_to_wasm.wat",
         );
         let wat_src = std::fs::read_to_string(&wat_path)
             .expect("Failed to read f1680_stagel3_to_wasm.wat");
@@ -294,7 +294,7 @@ fn test_in_graph_seed_graph_pin_supersession_retraction_and_self_hosted_checks()
         stage: ImplStage::Stage1,
         disk_path: PathBuf::from("demo/ver.sl3"),
         repo_rel_path:
-            "src/formats/dcdata/data-src/stage_1_impls/demo/ver.sl3".to_owned(),
+            "bootstrap/stage2/demo/ver.sl3".to_owned(),
         psr4_rel_path: "demo/ver.sl3".to_owned(),
         raw_bytes: v1_lib_src.as_bytes().to_vec(),
         source: v1_lib_src.to_owned(),

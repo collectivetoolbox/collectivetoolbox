@@ -41,4 +41,4 @@ while [[ $# -gt 0 ]]; do
 done
 
 echo "=== Running unwrap_or domain fallback linter ==="
-cargo run ${offline} --manifest-path src/build_support/Cargo.toml --bin ctb-lint -- unwrap-or "$@"
+cargo run ${offline} --manifest-path hosts/main/src/build_support/Cargo.toml --bin ctb-lint -- unwrap-or "$@"
