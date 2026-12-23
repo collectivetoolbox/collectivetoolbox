@@ -3,7 +3,7 @@
 **Overall Status**: `Partially Implemented`
 
 ## Completed Phases (Summary)
-- **Phase 1 (System-Block Node Ledger — Implemented in `src/formats/dcdata/support/graph_ledger.rs`)**:
+- **Phase 1 (System-Block Graph — Implemented in `src/formats/dcdata/support/graph_store.rs`)**:
   - Compiles CSV tables and Stage 0/1/2/impls sources in `src/formats/dcdata/data-src/` into `assets/data/graph/85899_*.ctbnodes` and `assets/data/graph/85899_34592.ctbnbdl` with append-only revision tracking via `Dc 591` (`Supersedes`) and `Dc 592` (`Retracts`), value node interning, and `Dc 584` (`Has a`) + `Dc 610` (`Has value`) statement triples.
 - **Phase 2 (`SeedGraphIndex` & Runtime Migration — Partially Implemented in `src/formats/dcdata/seed_graph.rs`)**:
   - Runtime loading and indexing of `85899_34592.ctbnbdl`, active statement resolution across `Dc 591` (`Supersedes`) and `Dc 592` (`Retracts`), `.Semantic:Pattern` decoding (`Dc 599`–`Dc 607`), format metadata indexing, and migration of `DatasetRuleResolver::from_seed_graph`, `lookup.rs`, `format_info.rs`, and `mime_derivation.rs` are implemented.
@@ -17,7 +17,7 @@
   - Removed `eval_type_constructor` in favor of direct `SyntaxTerm::RuleRef` evaluation on compound type starters (`Dc 262`, `Dc 300`, `Dc 516`, `Dc 535`) and unified leading `[type]?` identifier consumption (`try_consume_optional_leading_type`) across `eval_identifier_frame`, `scan_spliced_sibling_stub`, and `decode_identifier_span_with_resolver`.
   - Unified paired container scanning in `scan_sibling_stub_with_resolver` and `scan_balanced_container` via `Dc 590` (`Is a closing delimiter of syntactic block for`) + `SyntaxRuleResolver::is_opaque_container`, removing the separate `BeginLiteral`, `BeginIdentifier`, and `BeginNumber` scanner branches and `scan_escaped_text_frame`.
   - Replaced the bespoke `OptionalPresent` and `is_representation_set` fallback branches in `scan_sibling_stub_with_resolver` (`src/formats/dcstring/navigator.rs`) with generic `Dc 594` (`Syntax rule`) pattern evaluation and expanded `[value]` evaluation in `eval_term_single` (`src/formats/dcstring/navigator/eval.rs`) to cover paired non-identifier containers (`Dc 590`), prefix-rule constructs (`Dc 594`), and domain/primitive value atoms, eliminating duplicate prefix-rule fallback branches in `eval_constrained_equivalent_list` and `check_equivalent_list_grammar_with_resolver`.
-  - Added `: [number:...]` and `@implies(...)` rules for numeric format types (`Natural0`, `Positive`, `Negative`, `U8`..`I128`, `Natural1`) to the system graph ledger (`85899_34592.ctbnbdl`), indexed `Dc 587` (`Is a subtype of`) in `DatasetRuleResolver`, and consolidated `type_tokens_satisfy`, `number_satisfies_subtype`, and `enter_list_body_after_header` in `eval.rs`.
+  - Added `: [number:...]` and `@implies(...)` rules for numeric format types (`Natural0`, `Positive`, `Negative`, `U8`..`I128`, `Natural1`) to the system graph (`85899_34592.ctbnbdl`), indexed `Dc 587` (`Is a subtype of`) in `DatasetRuleResolver`, and consolidated `type_tokens_satisfy`, `number_satisfies_subtype`, and `enter_list_body_after_header` in `eval.rs`.
 
 ## Remaining Gaps / Pending Work
 

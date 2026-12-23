@@ -110,11 +110,11 @@ The pattern-matching Dcs in `.Semantic:Pattern` are defined generally so they se
 
 ---
 
-## 3. Git-Tracked System Block Ledger
+## 3. Git-Tracked System Block Graph
 
-### Immutable System Block Ledger (`8589934592..=12884901887`)
+### Immutable System Block Graph (`8589934592..=12884901887`)
 - Stored in Git in `assets/data/graph/85899_*.ctbnodes` and `assets/data/graph/85899_34592.ctbnbdl` (one 1-statement System node per line).
-- When the CSV-to-graph generator (`src/formats/dcdata/graph_ledger.rs`) runs:
+- When the CSV-to-graph generator (`src/formats/dcdata/support/graph_store.rs`) runs:
   1. **Literal & Enum Entity Nodes**: String literals, numbers, scripts (`.Symbols`, `.Semantic`, etc.), Unicode General Categories, Bidi classes, named syntax types, and decomposition tags are interned as System nodes.
   2. **Unchanged statements** retain their existing System node IDs (`8589934592 + k`).
   3. **Added statements** receive the next sequential System node IDs (`max_id + 1`, ...).

@@ -80,7 +80,7 @@ if last.get("state") != "BATCH_COMMITTED" or last.get("final_last_id") != max_no
     print(
         f"FATAL [pre-commit]: ledger-journal.jsonl ({last.get('state')}, final_last_id=l{last.get('final_last_id')}) "
         f"is out of sync with assets/data/graph/*.ctbnodes (max=l{max_node_id})! "
-        "Run `ctb-lint recover-ledger-journal` before committing.",
+        "Run `ctb-lint recover-graph-journal` before committing.",
         file=sys.stderr,
     )
     sys.exit(1)

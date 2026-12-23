@@ -25,7 +25,7 @@ Commands:
   xxd                        Format binary data as an xxd hex dump
   short-dc                   Convert Document Character (Dc) shorthand to Global Graph ID or show metadata
   gid                        Convert Global Graph ID to short representation or show full metadata
-  explain-ctbnodes           Render a .ctbnodes ledger file with synthesized human-readable explanation comments
+  explain-ctbnodes           Render a .ctbnodes graph file with synthesized human-readable explanation comments
   range_gen                  Generate a range of numbers in various bases
   character_description      Describe Unicode characters, Dcs, and Graph IDs with annotations, aliases, and meanings. This feature may be changed or simplified in future
   convert                    Convert documents or text between supported formats
@@ -1279,7 +1279,7 @@ Supported compression formats:
 ### `ctoolbox explain-ctbnodes`
 
 ```text
-Render a .ctbnodes ledger file with synthesized human-readable explanation comments
+Render a .ctbnodes graph file with synthesized human-readable explanation comments
 
 Usage: ctoolbox explain-ctbnodes [OPTIONS] <FILE>
 

@@ -310,7 +310,7 @@ git_dirs_root = sys.argv[5] if len(sys.argv) > 5 else None
 if mode == "lock-once":
     imm, app, git_repos, git_imm, git_app = lock_pass(graph_dir, canary_path, journal_dir, git_dirs_root)
     print(
-        f"Locked graph ledger: {imm} full chunk(s) set FS_IMMUTABLE_FL (+i), {app} active tail chunk(s) + canary set FS_APPEND_FL (+a).\n"
+        f"Locked graph: {imm} full chunk(s) set FS_IMMUTABLE_FL (+i), {app} active tail chunk(s) + canary set FS_APPEND_FL (+a).\n"
         f"Locked {git_repos} Git repo(s): {git_imm} object/pack file(s) set FS_IMMUTABLE_FL (+i), {git_app} reflog file(s) set FS_APPEND_FL (+a)."
     )
 elif mode == "watch":

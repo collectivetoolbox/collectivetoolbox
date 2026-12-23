@@ -563,7 +563,7 @@ for automated protocol tests and explicit manual runtime checks where needed.
   behavior is settled, not an open product question. Local deletion must not be
   advertised as secure erasure from existing backups. Arbitrary trust rules and
   team-wide deletion propagation remain deferred.
-2. **Immutable build history:** where is the authoritative ledger of allocated
+2. **Immutable build history:** where is the authoritative graph of allocated
    IDs and historical digests kept, how are concurrent development branches
    reconciled, and which artifacts are retained before distribution exists?
    Do not make build-order-dependent ID assignment the permanent solution. Global graph nodes will be version controlled in Git, and *must* remain unchanged after they are first committed, with new data added as statements in subsequent system-block nodes.

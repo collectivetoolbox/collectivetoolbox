@@ -25,26 +25,26 @@ cd - >/dev/null || exit 1
 uid="$(id -u)"
 repo_owner="$(stat -c '%u:%g' "$workspace_root" 2>/dev/null || printf '0:0')"
 repo_uid="${repo_owner%%:*}"
-graph_ledger_dir="$workspace_root/built/graph-ledger"
+graph_highwater_dir="$workspace_root/built/graph-ledger"
 
 # Repairs ownership and restrictive permissions inside Cargo build-script output
 # directories (notably zstd-sys and aws-lc-sys, whose build.rs scripts call
 # std::fs::copy on headers: on Linux, std::fs::copy invokes fchmod() on the
 # destination fd, which fails with EPERM / Os { code: 1 } when an existing file
 # is owned by another UID even if its mode is already 0666).
-# Never touches built/graph-ledger (read-only 0444 append-only highwater ledger).
+# Never touches built/graph-ledger (read-only 0444 append-only highwater graph cache).
 fix_tree() {
     local dir="$1"
     [[ -d "$dir" ]] || return 0
 
     if [[ "$uid" -eq 0 ]]; then
         if [[ "$repo_uid" != "0" ]]; then
-            find "$dir" -path "$graph_ledger_dir" -prune \
+            find "$dir" -path "$graph_highwater_dir" -prune \
                 -o \( -type d ! -perm -0777 -exec chmod 0777 {} + \) \
                 , \( -type f ! -perm -0666 -exec chmod a+rw {} + \) \
                 , \( -user 0 -exec chown -h "$repo_owner" {} + \) 2>/dev/null || true
         else
-            find "$dir" -path "$graph_ledger_dir" -prune \
+            find "$dir" -path "$graph_highwater_dir" -prune \
                 -o \( -type d ! -perm -0777 -exec chmod 0777 {} + \) \
                 , \( -type f ! -perm -0666 -exec chmod a+rw {} + \) 2>/dev/null || true
         fi
@@ -53,7 +53,7 @@ fix_tree() {
 
     # Ensure directories and regular files owned by the current user are world-writable
     # in a single traversal so both host and dev-container UIDs can replace files.
-    find "$dir" -path "$graph_ledger_dir" -prune \
+    find "$dir" -path "$graph_highwater_dir" -prune \
         -o \( -type d -user "$uid" ! -perm -0777 -exec chmod 0777 {} + \) \
         , \( -type f -user "$uid" ! -perm -0666 -exec chmod a+rw {} + \) 2>/dev/null || true
 
@@ -79,13 +79,13 @@ fix_tree() {
                 mv -T "$tmp" "$f" </dev/null
             fi
         fi
-    done < <(find "$dir" -path "$graph_ledger_dir" -prune -o -type f ! -user "$uid" -print0 2>/dev/null || true)
+    done < <(find "$dir" -path "$graph_highwater_dir" -prune -o -type f ! -user "$uid" -print0 2>/dev/null || true)
 }
 
 # Repairs root-owned source/script/doc entries created by container processes
 # (such as IDE/agent file-writing tools that bypass bash's umask 0000), so
 # host git operations (rebase/checkout/rm) never hit EACCES on 0755/0644 dirs.
-# Prunes .git and append-only graph/ledger directories.
+# Prunes .git and append-only graph directories.
 fix_repo_root_owned() {
     local nodes_dir="$workspace_root/src/formats/dcdata/data-src/nodes"
     local repo_dirs=()

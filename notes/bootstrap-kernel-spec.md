@@ -98,7 +98,7 @@ binary header. See [dc_mixed.rs](../src/formats/dcstring/dc_mixed.rs) and
 `SeedGraphIndex` ([`src/formats/dcdata/seed_graph.rs`](../src/formats/dcdata/seed_graph.rs)) loads `.ctbnbdl` (`CtbNodeBundle2`, `f645`, magic `b"CTBNBDL\x02"`) node bundles up to an optional watermark `most_recent_node_id` (`Dc 641` `"Global graph system block most recent node ID at time of document creation"`).
 
 ### 2.1 Snapshot Filtering (`Dc 641`)
-When pinned to `most_recent_node_id`, only `LedgerNode`s with `node.id <= most_recent_node_id` are included in the snapshot. Any supersession or retraction statement with `stmt_id > most_recent_node_id` is excluded, restoring the exact active graph state as of `most_recent_node_id`.
+When pinned to `most_recent_node_id`, only `GraphNode`s with `node.id <= most_recent_node_id` are included in the snapshot. Any supersession or retraction statement with `stmt_id > most_recent_node_id` is excluded, restoring the exact active graph state as of `most_recent_node_id`.
 
 ### 2.2 Lifecycle Resolution (`Dc 591` `"Supersedes"` and `Dc 592` `"Retracts"`)
 1. **Supersession** (`591 <new_id> <old_id>`): Marks `<old_id>` as inactive (`inactive_ids.insert(old_id)`) and records `superseded_by[old_id] = new_id`. `SeedGraphIndex::resolve_latest_node_id(id)` follows `superseded_by` edges deterministically (with cycle detection) to the terminal active node ID.

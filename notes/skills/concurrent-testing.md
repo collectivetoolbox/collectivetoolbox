@@ -205,4 +205,4 @@ Never run two concurrent `cargo` builds inside the **same** checkout when `ctb-s
    ln /workspaces/ctoolbox/built/ctoolbox.rsrc /workspaces/ctb-wt-bench/built/ctoolbox.rsrc
    ln /workspaces/ctoolbox/built/system_graph_history.rsrc /workspaces/ctb-wt-bench/built/system_graph_history.rsrc
    ```
-3. Run builds in the worktree with `CTB_SKIP_DOCS=1`, and remove the worktree (`git worktree remove /workspaces/ctb-wt-bench`) as soon as A/B comparison finishes so disk space is reclaimed immediately. Never run `git reset`, `git checkout`, or `rm` on append-only graph/ledger files in the primary workspace.
+3. Run builds in the worktree with `CTB_SKIP_DOCS=1`, and remove the worktree (`git worktree remove /workspaces/ctb-wt-bench`) as soon as A/B comparison finishes so disk space is reclaimed immediately. Never run `git reset`, `git checkout`, or `rm` on append-only graph files in the primary workspace.
