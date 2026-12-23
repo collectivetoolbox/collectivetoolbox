@@ -473,7 +473,6 @@
                             "name": "punctuation.section.embedded.end.template.em3"
                         }
                     },
-                    "contentName": "string.unquoted.template.em3",
                     "patterns": [
                         {
                             "include": "#spelled-interpolation"
@@ -523,7 +522,6 @@
                             "name": "punctuation.section.embedded.end.template.em3"
                         }
                     },
-                    "contentName": "string.unquoted.template.em3",
                     "patterns": [
                         {
                             "include": "#spelled-interpolation"
@@ -606,15 +604,16 @@
                     "begin": "\\{!!",
                     "beginCaptures": {
                         "0": {
-                            "name": "punctuation.section.interpolation.begin.em3"
+                            "name": "punctuation.section.embedded.begin.em3"
                         }
                     },
                     "end": "!!\\}",
                     "endCaptures": {
                         "0": {
-                            "name": "punctuation.section.interpolation.end.em3"
+                            "name": "punctuation.section.embedded.end.em3"
                         }
                     },
+                    "contentName": "meta.embedded.line.em3",
                     "patterns": [
                         {
                             "include": "#code-elements"
@@ -626,15 +625,16 @@
                     "begin": "\\{!(?!!)",
                     "beginCaptures": {
                         "0": {
-                            "name": "punctuation.section.interpolation.begin.em3"
+                            "name": "punctuation.section.embedded.begin.em3"
                         }
                     },
                     "end": "\\}",
                     "endCaptures": {
                         "0": {
-                            "name": "punctuation.section.interpolation.end.em3"
+                            "name": "punctuation.section.embedded.end.em3"
                         }
                     },
+                    "contentName": "meta.embedded.line.em3",
                     "patterns": [
                         {
                             "include": "#code-elements"
@@ -646,15 +646,16 @@
                     "begin": "\\{\\{",
                     "beginCaptures": {
                         "0": {
-                            "name": "punctuation.section.interpolation.begin.em3"
+                            "name": "punctuation.section.embedded.begin.em3"
                         }
                     },
                     "end": "\\}\\}",
                     "endCaptures": {
                         "0": {
-                            "name": "punctuation.section.interpolation.end.em3"
+                            "name": "punctuation.section.embedded.end.em3"
                         }
                     },
+                    "contentName": "meta.embedded.line.em3",
                     "patterns": [
                         {
                             "include": "#code-elements"
@@ -1462,6 +1463,14 @@
                     "match": "(?<![A-Za-z0-9_/:@$-])(?i:stop)(?![A-Za-z0-9_:@])"
                 },
                 {
+                    "name": "punctuation.section.parens.end.spelled.em3",
+                    "match": "(?<![A-Za-z0-9_/:@$-])(?i:par)(?![A-Za-z0-9_:@])"
+                },
+                {
+                    "name": "support.function.builtin.case.em3",
+                    "match": "(?<![A-Za-z0-9_/:@$-])(?i:capfirst|lowfirst|capeach|caseunder|casethrough|casejoin|casecamel|casepasc|caps|cap)(?![A-Za-z0-9_:@])"
+                },
+                {
                     "name": "string.unquoted.bareword.shell.em3",
                     "match": "[^\\s;|&)?\"'$#/\\\\]+"
                 }
@@ -2046,7 +2055,7 @@
         "strings": {
             "patterns": [
                 {
-                    "name": "string.spelled.quoted.double.em3",
+                    "name": "meta.string.spelled.quoted.double.em3",
                     "begin": "(?<![A-Za-z0-9_/:.@$-])((?i:spelled))\\s+((?i:string|disistring))(\")",
                     "beginCaptures": {
                         "1": {
@@ -2078,7 +2087,7 @@
                     ]
                 },
                 {
-                    "name": "string.spelled.unquoted.em3",
+                    "name": "meta.string.spelled.unquoted.em3",
                     "begin": "(?<![A-Za-z0-9_/:.@$-])((?i:spelled))\\s+((?i:string|disistring))(?=\\s|$)",
                     "beginCaptures": {
                         "1": {
@@ -2104,7 +2113,7 @@
                     ]
                 },
                 {
-                    "name": "string.spelled.plainst.quoted.single.em3",
+                    "name": "meta.string.spelled.plainst.quoted.single.em3",
                     "begin": "(?<![A-Za-z0-9_/:.@$-])((?i:spelled))\\s+((?i:plainst|plaindisi))(')",
                     "beginCaptures": {
                         "1": {
@@ -2133,7 +2142,7 @@
                     ]
                 },
                 {
-                    "name": "string.spelled.plainst.unquoted.em3",
+                    "name": "meta.string.spelled.plainst.unquoted.em3",
                     "begin": "(?<![A-Za-z0-9_/:.@$-])((?i:spelled))\\s+((?i:plainst|plaindisi))(?=\\s|$)",
                     "beginCaptures": {
                         "1": {
@@ -2156,7 +2165,7 @@
                     ]
                 },
                 {
-                    "name": "string.spelled.bytest.quoted.double.em3",
+                    "name": "meta.string.spelled.bytest.quoted.double.em3",
                     "begin": "(?<![A-Za-z0-9_/:.@$-])((?i:spelled))\\s+((?i:bytest))(\")",
                     "beginCaptures": {
                         "1": {
@@ -2188,7 +2197,7 @@
                     ]
                 },
                 {
-                    "name": "string.spelled.bytest.unquoted.em3",
+                    "name": "meta.string.spelled.bytest.unquoted.em3",
                     "begin": "(?<![A-Za-z0-9_/:.@$-])((?i:spelled))\\s+((?i:bytest))(?=\\s|$)",
                     "beginCaptures": {
                         "1": {
@@ -2214,7 +2223,7 @@
                     ]
                 },
                 {
-                    "name": "string.word.quoted.double.em3",
+                    "name": "meta.string.word.quoted.double.em3",
                     "begin": "(?<![A-Za-z0-9_/:.@$-])((?i:string|disistring))(\")",
                     "beginCaptures": {
                         "1": {
@@ -2243,7 +2252,7 @@
                     ]
                 },
                 {
-                    "name": "string.word.unquoted.em3",
+                    "name": "meta.string.word.unquoted.em3",
                     "begin": "(?<!\\b(?i:const) |\\b(?i:immu) |\\b(?i:reimmu) |\\b(?i:let) |\\b(?i:dim) |\\b(?i:relet) |\\b(?i:reconst) |\\b(?i:opt) |\\b(?i:rest) |\\b(?i:params) |\\b(?i:fileparams) |\\b(?i:returns) |\\b(?i:out) |\\b(?i:listof) |\\b(?i:dictof) |\\b(?i:arrayof) |\\b(?i:indexedlist) |\\b(?i:tuptype) |\\b(?i:funtype) |\\b(?i:conv) |\\b(?i:conku) |\\b(?i:var) )(?<![A-Za-z0-9_/:.@$-])((?i:string|disistring))(?=\\s|$)(?!\\s+(?i:par|do|throws|impure|noalloc|conststack|halts|requires|ensures|stop|var|ref|mut|secref|secmut|convar|returns|boolean|bool|i8|i16|i32|i64|i128|u8|u16|u32|u64|u128|int|rat|dec|f16|f32|f64|f128|string|disistring|disichar|any)\\b|\\s*(?:\\$|&|/[A-Za-z_]))",
                     "beginCaptures": {
                         "1": {
@@ -2266,7 +2275,7 @@
                     ]
                 },
                 {
-                    "name": "string.word.plainst.quoted.single.em3",
+                    "name": "meta.string.word.plainst.quoted.single.em3",
                     "begin": "(?<![A-Za-z0-9_/:.@$-])((?i:plainst|plaindisi))(')",
                     "beginCaptures": {
                         "1": {
@@ -2292,7 +2301,7 @@
                     ]
                 },
                 {
-                    "name": "string.word.plainst.unquoted.em3",
+                    "name": "meta.string.word.plainst.unquoted.em3",
                     "begin": "(?<![A-Za-z0-9_/:.@$-])((?i:plainst|plaindisi))(?=\\s|$)",
                     "beginCaptures": {
                         "1": {
@@ -2588,15 +2597,16 @@
                     "begin": "\\$\\(",
                     "beginCaptures": {
                         "0": {
-                            "name": "punctuation.section.interpolation.begin.em3"
+                            "name": "punctuation.section.embedded.begin.em3"
                         }
                     },
                     "end": "\\)",
                     "endCaptures": {
                         "0": {
-                            "name": "punctuation.section.interpolation.end.em3"
+                            "name": "punctuation.section.embedded.end.em3"
                         }
                     },
+                    "contentName": "meta.embedded.line.em3",
                     "patterns": [
                         {
                             "include": "#code-elements"
@@ -2608,15 +2618,16 @@
                     "begin": "\\{(?=\\$)",
                     "beginCaptures": {
                         "0": {
-                            "name": "punctuation.section.interpolation.begin.em3"
+                            "name": "punctuation.section.embedded.begin.em3"
                         }
                     },
                     "end": "\\}",
                     "endCaptures": {
                         "0": {
-                            "name": "punctuation.section.interpolation.end.em3"
+                            "name": "punctuation.section.embedded.end.em3"
                         }
                     },
+                    "contentName": "meta.embedded.line.em3",
                     "patterns": [
                         {
                             "include": "#code-elements"
@@ -2636,15 +2647,16 @@
                     "begin": "\\b((?i:rawinterp|interp))\\b",
                     "beginCaptures": {
                         "1": {
-                            "name": "punctuation.section.interpolation.begin.spelled.em3"
+                            "name": "keyword.other.spelled.interpolation.begin.em3"
                         }
                     },
                     "end": "\\b((?i:endinterp))\\b",
                     "endCaptures": {
                         "1": {
-                            "name": "punctuation.section.interpolation.end.spelled.em3"
+                            "name": "keyword.other.spelled.interpolation.end.em3"
                         }
                     },
+                    "contentName": "meta.embedded.line.em3",
                     "patterns": [
                         {
                             "include": "#code-elements"
@@ -2733,7 +2745,7 @@
                 },
                 {
                     "name": "string.unquoted.word.em3",
-                    "match": "[A-Za-z0-9_-]+"
+                    "match": "[^\\s\"']+"
                 }
             ]
         },
