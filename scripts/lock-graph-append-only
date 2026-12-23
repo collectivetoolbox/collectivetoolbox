@@ -471,7 +471,7 @@ run_container_init() {
     remove_legacy_wrappers
     ensure_canary_file
     install_git_pre_commit_hook
-    seed_highwater_from_head "${REPO_ROOT}/built/graph-ledger/highwater"
+    seed_highwater_from_head "${REPO_ROOT}/built/graph/highwater"
 }
 
 run_test_canary() {

@@ -25,14 +25,14 @@ cd - >/dev/null || exit 1
 uid="$(id -u)"
 repo_owner="$(stat -c '%u:%g' "$workspace_root" 2>/dev/null || printf '0:0')"
 repo_uid="${repo_owner%%:*}"
-graph_highwater_dir="$workspace_root/built/graph-ledger"
+graph_highwater_dir="$workspace_root/built/graph"
 
 # Repairs ownership and restrictive permissions inside Cargo build-script output
 # directories (notably zstd-sys and aws-lc-sys, whose build.rs scripts call
 # std::fs::copy on headers: on Linux, std::fs::copy invokes fchmod() on the
 # destination fd, which fails with EPERM / Os { code: 1 } when an existing file
 # is owned by another UID even if its mode is already 0666).
-# Never touches built/graph-ledger (read-only 0444 append-only highwater graph cache).
+# Never touches built/graph (read-only 0444 append-only highwater graph cache).
 fix_tree() {
     local dir="$1"
     [[ -d "$dir" ]] || return 0
