@@ -87,3 +87,22 @@ pub v/dcs/compileEm3StrictToDcCheckedDcs dcs/src
     match compileEm3StrictToDcChecked /src
         case ok dcs/toks: /toks.
         case err em3Diag/_d: conv dcs: l/dc: }.
+
+: Lightweight standalone `(dcs -> dcs)` Pass 1 entry point (lex +
+: parse
+: + encode only, staying well within `f1680`'s 4B compute-unit
+: budget).
+: @dc l8590107487
+pub v/dcs/compileEm3StrictToDcDcs dcs/src
+    match compileEm3StrictToDc /src
+        case ok dcs/toks: /toks.
+        case err em3Diag/_d: conv dcs: l/dc: }.
+
+: Lightweight standalone `(dcs -> dcs)` canonical Strict 3.0 formatter
+: (`Dc -> .em3`, decode + format only) for modular `Dc -> .em3 -> Dc`
+: round-trip validation.
+: @dc l8590107488
+pub v/dcs/formatEm3DcToStrictDcs dcs/toks
+    match formatEm3DcToStrict /toks
+        case ok dcs/src: /src.
+        case err error/_e: conv dcs: l/dc: }.
