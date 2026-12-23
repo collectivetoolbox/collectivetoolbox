@@ -1140,15 +1140,6 @@
                     "include": "#sigils-and-variables"
                 },
                 {
-                    "include": "#keywords"
-                },
-                {
-                    "include": "#types"
-                },
-                {
-                    "include": "#operators"
-                },
-                {
                     "name": "keyword.operator.vocative.em3",
                     "match": ",(?!['-])"
                 },
@@ -1162,18 +1153,27 @@
                 },
                 {
                     "name": "keyword.control.semantic.em3",
-                    "match": "(?<![A-Za-z0-9_/:.@$-])(?i:about-to|right-now|prior-to|away-from|in-front-of|left-of|right-of|north-of|south-of|east-of|west-of|out-of|far-away|doing|did|done|will|back|passive|incho|fact|hyp|act|quest|imp|please|dont|lets|not|might|can|may|should|must|would|imply|exist|have|own|subtype|instance|same|plural|singular|anynum|the|na|kind|this|yon|portion|every|all|union|anyof|of|is|voc|count|nth|enth|measure|amount|opp|manner|more|less|equally|almost|most|least|among|because|during|till|after|inside|outside|into|around|throughout|beside|past|by|on|over|under|against|through|up|down|between|to|toward|at|behind|with|using|for|seeking|purpose|here|there|away|elsewhere|everywhere|nearby|gone|together|inward|outward|upward|downward|northward|southward|eastward|westward|speakable)(?![A-Za-z0-9_/@-])"
+                    "match": "(?<![A-Za-z0-9_/:.@$-])(?i:according-to|from-source|instead-of|about-to|right-now|away-from|prior-to|far-from|front-of|right-of|north-of|south-of|rear-of|left-of|east-of|west-of|in-role|throughout|everywhere|somewhere|elsewhere|interior|exterior|together|nowhere|present|without|because|despite|seeking|purpose|equally|passive|anynum|portion|measure|amount|manner|almost|around|inside|outside|beside|across|between|during|except|doing|incho|quest|please|might|should|would|imply|exist|subtype|instance|plural|singular|anyof|union|count|among|toward|above|below|under|against|along|using|about|after|since|apart|front|right|north|south|done|will|back|fact|dont|lets|must|have|same|this|every|enth|more|less|most|least|till|with|here|there|rear|left|east|west|down|gone|zell|did|hyp|act|imp|not|can|may|own|the|kind|yon|all|voc|nth|opp|via|over|for|is|of|na|by|on|to|at|up|speakable)(?![A-Za-z0-9_/@-])"
                 },
                 {
                     "name": "support.constant.vocabulary.hyphenated.em3",
                     "match": "(?<![A-Za-z0-9_/:.@$-])[A-Za-z]+(?:-[A-Za-z]+)+(?![A-Za-z0-9_/@-])"
                 },
                 {
+                    "include": "#keywords"
+                },
+                {
+                    "include": "#types"
+                },
+                {
+                    "include": "#operators"
+                },
+                {
                     "include": "#identifiers-and-calls"
                 },
                 {
                     "name": "meta.do-end-group.speakable.em3",
-                    "begin": "(?<![A-Za-z0-9_/:@$(-]|(?<!\\.)\\.)((?i:do))((?:/(?!<)|\\?)+)?(?![A-Za-z0-9_:@?]|/(?!<))",
+                    "begin": "(?<![A-Za-z0-9_/:@$-]|(?<!\\.)\\.)((?i:do))((?:/(?!<)|\\?)+)?(?![A-Za-z0-9_:@?]|/(?!<))",
                     "beginCaptures": {
                         "1": {
                             "name": "keyword.control.em3"
@@ -3810,7 +3810,7 @@
                     }
                 },
                 {
-                    "match": "(?<![A-Za-z0-9_/:@$-]|(?<!\\.)\\.)((?i:if|iif|match|rec))((?:/(?!<)|\\?)+)?(?![A-Za-z0-9_:@?]|/(?!<))",
+                    "match": "(?<![A-Za-z0-9_/:@$-]|(?<!\\.)\\.)((?i:if|iif|match|begin|rec))((?:/(?!<)|\\?)+)?(?![A-Za-z0-9_:@?]|/(?!<))",
                     "captures": {
                         "1": {
                             "name": "keyword.control.em3"
@@ -4082,7 +4082,7 @@
             "patterns": [
                 {
                     "name": "meta.do-end-group.em3",
-                    "begin": "(?<![A-Za-z0-9_/:@$(-]|(?<!\\.)\\.)((?i:do))((?:/(?!<)|\\?)+)?(?![A-Za-z0-9_:@?]|/(?!<))",
+                    "begin": "(?<![A-Za-z0-9_/:@$-]|(?<!\\.)\\.)((?i:do))((?:/(?!<)|\\?)+)?(?![A-Za-z0-9_:@?]|/(?!<))",
                     "beginCaptures": {
                         "1": {
                             "name": "keyword.control.em3"

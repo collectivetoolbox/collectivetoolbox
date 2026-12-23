@@ -1688,7 +1688,7 @@ let $lispCarCdr = lispCarCdrDemo(&consStack)?;
 
 # Pure functional pipeline (`fold /addU32` over `map` + `filter`).
 (v/u32/schemeStyleDemo (u32/bonus) throws error
-  (do
+  (begin
     (const (Cons/<u32>)/nums
       (cons 1_u32
         (cons 2_u32

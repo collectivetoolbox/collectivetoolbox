@@ -111,11 +111,11 @@ EM3 (`@EM3Syntax(Speakable 3.0 [Lang_*])`, `@EM3Syntax(SpeakableOnly 3.0 [Lang_*
    - **Causative resultatives**: 3-place declarative Verb **`make <causer> <patient> <property>.`** (`did make noun Alice noun Bob happy.`, `did make noun Alice oneself opp happy.`) and general event causative **`cause <causer> act <clause> par.`** (`did cause noun Alice act did fall the book par.`).
 4. **Propositional Conditionals (`imply`) & Inter-Clausal Subordinators**:
    - **`imply hyp <protasis> par hyp <apodosis> par.`** (2-clause declarative Verb): expresses conditional implication (*"If $P$, $Q$"*: `imply hyp did open noun Bob the door par hyp did sound the alarm par.`; counterfactual adds `would` on `<apodosis>`: `imply hyp did open noun Bob the door par hyp would did sound the alarm par.`). Preserves protasis-first order, asserts neither $P$ nor $Q$ unconditionally, lowers directly to a Datalog rule inside `reason { ... }`, and never collides with imperative `if <bool> do ... end` (`Dc 2448 "If conditional"`).
-   - **1-operand 0-`par` temporal & causal oblique Functions** (attaching a `fact` / `hyp` / `act` sub-clause to a main Verb with `0` extra `par`s beyond the embedded Verb's `par`):
-     - **`because <clause>`**: causal explanation (`did smile noun Alice because fact did back go noun Bob par.`).
-     - **`during <clause>`**: cotemporal simultaneity (*"while"*, avoiding `while <bool> do ... end` `Dc 2449 "While loop"`).
-     - **`till <clause>`**: durative terminal boundary (*"until"*, avoiding `seqfrom ... until`).
-     - **`prior-to <clause>`** & **`after <clause>`**: sequential temporal ordering (keeping `prior-to` distinct from `seqfrom ... before` and spatial `in-front-of`).
+   - **1-operand 0-`par` temporal, causal, & concessive oblique Functions** (attaching a `fact` / `hyp` / `act` sub-clause or temporal/nominal NP to a main Verb with `0` extra `par`s beyond any embedded Verb's `par`; see also Section 6.4):
+     - **`because <clauseOrNP>`** & **`despite <clauseOrNP>`**: causal explanation vs. concessive counter-expectation (`did smile noun Alice because fact did back go noun Bob par.`, `did walk noun Alice despite the rain.`).
+     - **`during <clauseOrTime>`**: cotemporal simultaneity (*"while / throughout"*, avoiding `while <bool> do ... end` `Dc 2449 "While loop"`).
+     - **`since <clauseOrTime>`** & **`till <clauseOrTime>`**: durative starting boundary (*"since"*) vs. terminal boundary (*"until"*, avoiding `seqfrom ... until`).
+     - **`prior-to <clauseOrTime>`** & **`after <clauseOrTime>`**: sequential temporal ordering (keeping `prior-to` distinct from `seqfrom ... before` and spatial `front-of`).
 
 ---
 
@@ -123,7 +123,7 @@ EM3 (`@EM3Syntax(Speakable 3.0 [Lang_*])`, `@EM3Syntax(SpeakableOnly 3.0 [Lang_*
 
 1. **Historical Dual Role of `is A B [C ...]` (Zero Grammatical Ambiguity)**:
    - **In an unmodified nested noun/argument slot (`is <Head> <Mod1> [<Mod2> ...] par`)**: acts as the variadic **NP-refinement Semantic Construction Function** returning `<Head>` qualified by `<Mod1>, <Mod2>, ...`—unifying apposition (`is noun Foobar handbook par` = *"the handbook Foobar"*), variable domain constraints (`is ex person par` = *"who"*, `is unknown person par` = *"someone"*), single & stacked attributive adjectives (`is the house big red par` = *"the big red house"*), adnominal spatial phrases (`is the person on the mount par`), and restrictive relative clauses (`is the person fact did bark of rel dog par daun`).
-   - **At statement head or immediately after any 0-`par` adverbal modifier** (`is that good.`, `is daun noun Foobar handbook par good.`, `did is noun Alice happy.`, `will is noun Alice here.`, `imp is kind.`, `quest is ket ex.`, `is fact dipre noun Foobar handbook par good.`): acts as the declarative **copular Verb** predicating properties, classifications, or locative states (`is noun Alice inside the house.`, `is noun Bob here.`).
+   - **At statement head or immediately after any 0-`par` adverbal modifier** (`is that good.`, `is daun noun Foobar handbook par good.`, `did is noun Alice happy.`, `will is noun Alice at here.`, `imp is kind.`, `quest is ket ex.`, `is fact dipre noun Foobar handbook par good.`): acts as the declarative **copular Verb** predicating properties, classifications, or locative states (`is noun Alice inside the house.`, `is noun Bob at here.`).
 2. **Dedicated Declarative Verbs for Non-Conflatable Ontological Relations**:
    - **`exist <entity>.`** (1-place existence Verb — `is` always requires $\ge 2$ arguments so an omitted predicate never silently parses as existence).
    - **`have <possessor> <possessum>.`** / **`own <owner> <item>.`** (2-place stative possession vs. ownership Verbs, distinct from the adnominal possessive Function `of`).
@@ -192,23 +192,79 @@ EM3 (`@EM3Syntax(Speakable 3.0 [Lang_*])`, `@EM3Syntax(SpeakableOnly 3.0 [Lang_*
 
 ---
 
-## 6. Spatial, Motion, & Participant Obliques (Zero-`par` Fixed-Operand Role Functions)
+## 6. Spatial, Motion, Temporal, & Participant Obliques (100% Compositional Zero-`par` System)
 
-All spatial prepositions and participant-role markers are **fixed-operand 0-`par` role Functions** (consuming `1` self-delimited `<expr>` operand—or `2` operands for `between <X> <Y>`—and opening `0` `par` levels, chaining directly inside any Verb or `is <Head> ... par` refinement), paired with `0`-operand deictic/directional atoms:
+To eliminate arbitrary lexical gaps and prevent speakers from ever having to guess between precomposed single-word forms (*into*, *onto*, *out-of*, *off-of*, *through*, *past*, *inward*, *outward*, *forward*, *backward*, *leftward*, *to-left*, *nearby*, *far-away*) and multi-word phrases, EM3 factors **all** spatial and motion expressions strictly and uniformly into **five 1-operand Spatial-Mode Functions** composed over **0-operand Place/Axis Nouns** and **1-operand / 2-operand Landmark-Region Functions**—requiring **`0` `par`s** everywhere because every constructor has a fixed arity:
 
-1. **Zero-Operand Deictic, Quantified-Location, & Vector Atoms**:
-   - Speaker-anchored & distance/state atoms: **`here`** (proximal location/goal), **`there`** (distal location), **`away`** (centrifugal departure), **`elsewhere`** (*somewhere else*), **`everywhere`** (distributive scatter), **`nearby`**, **`far-away`**, **`gone`** (absent/departed), **`together`** (*all together*).
-   - Radial, vertical, & cardinal vectors: **`inward`** (centripetal), **`outward`** (centrifugal), **`upward`**, **`downward`**, **`northward`**, **`southward`**, **`eastward`**, **`westward`** (alongside cardinal nouns `north`, `south`, `east`, `west`).
-2. **Topological, Boundary-Crossing, Path, & Projective Role Functions (`0` `par`s)**:
-   - **Containment vs. boundary crossing** (avoiding `test ... in ... out` & `: out s`): **`inside <X>`** (static interior), **`outside <X>`** (static exterior), **`into <X>`** (ingressive entry), **`out-of <X>`** (egressive exit).
-   - **Two distinct *"around"*s**: **`around <X>`** (exterior perimeter encircling) vs. **`throughout <X>`** (interior perambulatory roaming).
-   - **Two distinct spatial *"by"*s vs. agentive `by`**: **`beside <X>`** (static proximity) vs. **`past <X>`** (dynamic translocation past a landmark) vs. **`by <agent>`** (passive oblique agent).
-   - **Contact, verticality, medium, slope, & dyadic medial**: **`on <X>`** (upper-surface support/mount), **`over <X>`** (vertical arc/above without contact), **`under <X>`** (beneath), **`against <X>`** (lateral contact/counter-force), **`through <X>`** (medium penetration), **`up <incline>`**, **`down <incline>`**, and 2-operand **`between <X> <Y>`**.
-   - **Goal, approach, source, & gaze**: **`to <destOrRecipient>`** (telic destination & dative recipient, freed by `quote`/`fact`/`hyp`/`act`), **`toward <X>`** (atelic vector), **`away-from <X>`** (ablative source, avoiding `from` `seq`), **`at <X>`** (gaze target / point location).
-   - **Projective & geocentric offsets**: **`in-front-of <X>`** (distinct from temporal `prior-to`), **`behind <X>`**, **`left-of <X>`**, **`right-of <X>`** (defaulting to `<X>`'s **intrinsic orientation** when `<X>` has an inherent front, and viewer/speaker-relative when `<X>` is symmetric), plus **`north-of <X>`**, **`south-of <X>`**, **`east-of <X>`**, **`west-of <X>`**.
-3. **Non-Spatial Participant & Purposive Role Functions (`0` `par`s)**:
-   - **`with <partner>`** (comitative accompaniment / interlocutor) vs. **`using <tool>`** (instrument).
-   - **`for <beneficiary>`** (benefactive, including `for oneself`) vs. **`seeking <resource>`** / **`purpose <act-clause>`** (purposive goal).
+1. **The Five Compositional Spatial-Mode Functions (1-op, `0` `par`s — Zero Precomposed Mix)**:
+   - **Uniform composition rule**:
+     - **0-op Nouns** (ordinary entity NPs like `the house`, the 6 deictic/quantified place nouns `here`..`elsewhere`, and the 12 bipolar axis nouns `interior`/`exterior`, `up`/`down`, `front`/`rear`, `left`/`right`, `north`..`west`) denote entities, places, or directions as objects (usable directly in subject/object slots such as `is north cold.` or `is here quiet.`), and **always** take one of the 5 mode Functions (`at`, `to`, `toward`, `away-from`, `via`) when used as a spatial oblique or locative predicate.
+     - **1-op & 2-op Region Functions** (`inside <X>`, `on <X>`, `left-of <X>`, `between <X> <Y>`, etc.) already construct a spatial relation relative to `<X>`: unmarked they express **Static Location** (`inside the house`, `on the table`, `left-of the house`), and prefixed with **`to`**, **`toward`**, **`away-from`**, or **`via`** they express **Goal**, **Vector**, **Source**, or **Path** over that exact region—with **zero** precomposed `-ward`, `into`, `onto`, `out-of`, `off-of`, `through`, `past`, `nearby`, `far-away`, or 0-op `away` exceptions:
+
+   | Mode Function (1-op, `0` `par`s) | Role | Over Entity / 0-op Place / Axis Noun `<N>` | Over 1-op / 2-op Landmark Region `<R(X)>` | Retired Precomposed Equivalents |
+   | :--- | :--- | :--- | :--- | :--- |
+   | **`at <N>`** *(unmarked on `<R(X)>`)* | **Locative** (static location) | `at the station`, `at here`, `at left`, `at north`, `at interior` | `inside the house`, `on the table`, `left-of the house`, `under the bed` | bare locative *here/there*, *indoors/outdoors*, *on-left* |
+   | **`to <P>`** | **Allative** (telic goal / endpoint; also dative recipient) | `to the station`, `to here`, `to left`, `to north`, `to exterior` | `to inside the house`, `to on the table`, `to left-of the house`, `to under the bed` | *into*, *onto*, *to-left*, *hither/thither* |
+   | **`toward <P>`** | **Directive** (atelic vector / orientation, no arrival implied) | `toward the station`, `toward here`, `toward front`, `toward rear`, `toward left`, `toward up`, `toward interior`, `toward exterior`, `toward north` | `toward inside the house`, `toward left-of the house`, `toward under the bridge` | **all `*-ward` words** (*inward*, *outward*, *upward*, *downward*, *forward*, *backward*, *leftward*, *rightward*, *northward*..*westward*) |
+   | **`away-from <P>`** | **Ablative** (spatial source / departure, avoiding `from` `seq`) | `away-from the station`, `away-from here`, `away-from left`, `away-from north`, `away-from interior` | `away-from inside the house`, `away-from on the table`, `away-from under the bed`, `away-from left-of the house` | *out-of*, *off-of*, *from-left*, 0-op *away* (`away-from here` / `away-from za`) |
+   | **`via <P>`** | **Perlative** (intermediate waypoint / path traversal) | `via the bridge`, `via here`, `via left`, `via north` | `via inside the tunnel`, `via on the bridge`, `via under the bridge`, `via beside the house`, `via left-of the tower` | *through* (`via inside <X>`), *past* (`via beside <X>`) |
+
+2. **Complete Bipolar Axis, Deictic/Quantified Place, & Co-Presence Matrix**:
+   - All **6 geometric axes** (`12` 0-op Axis Nouns) pair symmetrically with **1-op Landmark-Region Functions** (with all 8 horizontal projective and cardinal offsets sharing the uniform `<axis>-of <X>` morphology, defaulting on projective axes to `<X>`'s **intrinsic orientation** when `<X>` has an inherent front and viewer/speaker-relative orientation when `<X>` is symmetric):
+
+   | Family / Axis | Pole | 0-op Noun | Static (`at`) | Telic Goal (`to`) | Atelic Vector (`toward`) | Ablative Source (`away-from`) | Waypoint (`via`) | Paired 1-op Landmark-Region Fn(s) |
+   | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+   | **Containment** *(avoids `in`/`out`)* | In | **`interior`** | `at interior` | `to interior` | `toward interior` | `away-from interior` | `via interior` | **`inside <X>`** *(distributive: **`throughout <X>`**)* |
+   | **Containment** *(avoids `in`/`out`)* | Out | **`exterior`** | `at exterior` | `to exterior` | `toward exterior` | `away-from exterior` | `via exterior` | **`outside <X>`** *(perimeter: **`around <X>`**)* |
+   | **Vertical (Z)** | +Z | **`up`** | `at up` | `to up` | `toward up` | `away-from up` | `via up` | **`above <X>`** (scale), **`over <X>`** (covering), **`on <X>`** (contact) |
+   | **Vertical (Z)** | -Z | **`down`** | `at down` | `to down` | `toward down` | `away-from down` | `via down` | **`below <X>`** (scale), **`under <X>`** (beneath) |
+   | **Sagittal (Y)** *(avoids `back`, `prior-to`)* | +Y | **`front`** | `at front` | `to front` | `toward front` | `away-from front` | `via front` | **`front-of <X>`** |
+   | **Sagittal (Y)** *(avoids `back`)* | -Y | **`rear`** | `at rear` | `to rear` | `toward rear` | `away-from rear` | `via rear` | **`rear-of <X>`** |
+   | **Lateral (X)** | -X | **`left`** | `at left` | `to left` | `toward left` | `away-from left` | `via left` | **`left-of <X>`** |
+   | **Lateral (X)** | +X | **`right`** | `at right` | `to right` | `toward right` | `away-from right` | `via right` | **`right-of <X>`** |
+   | **Geocentric N/S** | N | **`north`** | `at north` | `to north` | `toward north` | `away-from north` | `via north` | **`north-of <X>`** |
+   | **Geocentric N/S** | S | **`south`** | `at south` | `to south` | `toward south` | `away-from south` | `via south` | **`south-of <X>`** |
+   | **Geocentric E/W** | E | **`east`** | `at east` | `to east` | `toward east` | `away-from east` | `via east` | **`east-of <X>`** |
+   | **Geocentric E/W** | W | **`west`** | `at west` | `to west` | `toward west` | `away-from west` | `via west` | **`west-of <X>`** |
+   | **Deictic Place** | Proximal | **`here`** | `at here` | `to here` | `toward here` | `away-from here` | `via here` | **`near here`** (*nearby*) |
+   | **Deictic Place** | Distal | **`there`** | `at there` | `to there` | `toward there` | `away-from there` | `via there` | **`far-from here`** (*far away*) |
+   | **Quantified Place** | Existential | **`somewhere`** | `at somewhere` | `to somewhere` | `toward somewhere` | `away-from somewhere` | `via somewhere` | — |
+   | **Quantified Place** | Universal | **`everywhere`** | `at everywhere` | `to everywhere` | `toward everywhere` | `away-from everywhere` | `via everywhere` | — |
+   | **Quantified Place** | Negative | **`nowhere`** | `at nowhere` | `to nowhere` | `toward nowhere` | `away-from nowhere` | `via nowhere` | — |
+   | **Quantified Place** | Other | **`elsewhere`** | `at elsewhere` | `to elsewhere` | `toward elsewhere` | `away-from elsewhere` | `via elsewhere` | — |
+
+   - **Symmetric 0-op Co-Presence & Stative Presence Pairs**:
+     - **Co-presence / dispersion** (0-op event/state modifiers): **`together`** (joint / convergent co-location) ↔ **`apart`** (separated / divergent).
+     - **Stative presence** (0-op property nouns with `is`): **`present`** (attending / in place) ↔ **`gone`** (departed / absent).
+
+3. **Topological, Contact, Proximity, Contour, & Multi-Entity Region Functions (`0` `par`s)**:
+   - Every relational spatial Function constructs a pure geometric region/contour (unmarked = **Static**, `to` = **Goal**, `toward` = **Vector**, `away-from` = **Source**, `via` = **Path/Traversal**; e.g. *"walked up the hill"* = `did walk noun Alice via along the hill toward up.`):
+
+   | Category | Region Function (`0` `par`s) | Arity | Unmarked Static Meaning | Composed Motion Examples (`to` / `toward` / `away-from` / `via`) |
+   | :--- | :--- | :---: | :--- | :--- |
+   | **Containment** | **`inside <X>`** / **`outside <X>`** | 1 | Within interior / outside exterior of `<X>` | `to inside <X>` (*into*), `away-from inside <X>` (*out of*), `via inside <X>` (*through*) |
+   | **Distributive / Perimeter** | **`throughout <X>`** / **`around <X>`** | 1 | Distributed across interior / encircling perimeter of `<X>` | `via throughout <X>` (*roaming throughout*), `to around <X>`, `via around <X>` |
+   | **Contact** | **`on <X>`** / **`against <X>`** | 1 | Upper-surface support / lateral contact or counter-force on `<X>` | `to on <X>` (*onto*), `away-from on <X>` (*off of*), `to against <X>` (*into contact against*) |
+   | **Vertical Scale vs. Cover** | **`above <X>`** / **`below <X>`**; **`over <X>`** / **`under <X>`** | 1 | Higher/lower on vertical scale vs. directly over/beneath `<X>` | `to under <X>` (*crawl to under*), `away-from under <X>` (*from under*), `via over <X>` / `via under <X>` |
+   | **Horizontal Offsets (×8)** | **`front-of`**, **`rear-of`**, **`left-of`**, **`right-of`**, **`north-of`**, **`south-of`**, **`east-of`**, **`west-of`** `<X>` | 1 | Located on the specified projective or cardinal side of `<X>` | `to left-of <X>`, `toward left-of <X>`, `away-from rear-of <X>`, `via front-of <X>` |
+   | **Adjacency & Distance** | **`beside <X>`**; **`near <X>`** / **`far-from <X>`** | 1 | Immediately adjacent to `<X>`; proximal to / far from `<X>` | `to beside <X>`, `via beside <X>` (*past `<X>`*), `away-from near <X>` |
+   | **Linear & Transverse Contour** | **`along <X>`** / **`across <X>`** | 1 | Aligned lengthwise with `<X>` / spanning transversely across `<X>` | `via along <X>` (*following `<X>`*), `to across <X>` (*to other side*), `via across <X>` (*crossing `<X>`*) |
+   | **Medial & Group** | **`between <X> <Y>`** / **`among <group>`** | 2 / 1 | Intermediate between `<X>` and `<Y>` / amidst plural or collective `<group>` | `to between <X> <Y>`, `via between <X> <Y>`, `to among <group>`, `away-from among <group>` |
+
+4. **Non-Spatial Participant, Transfer, Purposive, Causal, Temporal, & Discourse Obliques (1-op, `0` `par`s)**:
+   - Every non-spatial participant, causal, temporal, and discourse oblique is likewise a **1-operand 0-`par` Function** organized in complete complementary pairs:
+
+   | Semantic Domain | Role Function (1-op, `0` `par`s) | Paired Counterpart | Meaning & Canonical Examples | Reserved Keyword / Collision Avoided |
+   | :--- | :--- | :--- | :--- | :--- |
+   | **Agency & Means** | **`by <agent>`** | **`using <tool>`** | Passive external agent (`did passive open the door by noun Alice.`) vs. instrument (`did open noun Alice the door using key.`) | — |
+   | **Accompaniment** | **`with <partner>`** | **`without <absent>`** | Comitative accompaniment (`did walk noun Alice with noun Bob.`) vs. privative lack (`did leave noun Alice without noun Bob.`, `tea without milk`) | `impure with` (routine header only) |
+   | **Transfer & Origin** | **`to <recipient>`** | **`from-source <origin>`** | Dative recipient (`did give noun Alice na book to noun Bob.`) vs. non-spatial donor/origin/material (`did receive noun Bob na book from-source noun Alice.`) | `from` (`seq` generator), spatial `away-from` |
+   | **Benefit & Opposition** | **`for <beneficiary>`** | **`against <opponent>`** | Benefactive (`did build noun Alice house for noun Bob.`, middle `for oneself`) vs. oppositional detriment (`did vote noun Alice against the plan.`) | — |
+   | **Purpose & Substitution** | **`seeking <target>`**, **`purpose <act-clause>`** | **`instead-of <alt>`** | Sought resource (`seeking food`), eventive purpose (`purpose act meet oneself noun Bob par`), vs. substitution (`tea instead-of coffee`) | — |
+   | **Topic & Attribution** | **`about <topic>`** | **`according-to <src>`** | Subject matter (`did talk noun Alice about the book.`) vs. epistemic source/standard (`is the road open according-to noun Bob.`) | Hyphenated aspect `about-to` |
+   | **Capacity & Exclusion** | **`in-role <capacity>`** | **`except <excluded>`** | Functional role/guise (`work noun Alice in-role teacher.`) vs. domain subtraction (`did leave every person except noun Alice.`) | `as` (`use`/`foreach ... as`) |
+   | **Cause & Concession** | **`because <clauseOrNP>`** | **`despite <clauseOrNP>`** | Causal ground (`because fact did rain par`) vs. concessive counter-expectation (`despite the rain`, `despite fact did rain par`) | — |
+   | **Temporal Bounds & Span** | **`prior-to <X>`**, **`since <X>`** | **`after <X>`**, **`till <X>`**; **`during <X>`** | Sequential ordering (`prior-to` ↔ `after`), interval start/end bounds (`since` ↔ `till`), and cotemporal span (`during`) | `before`/`until` (`seqfrom`), `while` loop, spatial `front-of` |
 
 ---
 
@@ -253,10 +309,10 @@ Because polarity, manner, and comparison constructors all have fixed operand cou
 | Imperative, prohibitive, & cohortative | 0-`par` `imp`, `please`, `dont`, `lets` on non-executing Verbs (`imp logout.`, vs active `call logout par` / `logout()`) | `do ... end`, `not` (`Dc 2532 "Boolean NOT"`), `let` (`Dc 2198 "Declare mutable binding"`) |
 | Polar & content (`wh-`) questions | 0-`par` `quest` (`Truth` in `reason`) + `ex` / unbound `var x` (vs. existential `unknown` `Dc 8 "Unknown value"`) | `?` / `ku` (`Dc 2459 "Propagate error or absence operator"`) |
 | Propositional conditional (*If P, Q*) | `imply hyp <P> par hyp <Q> par.` (+ `would` for counterfactuals) | `if <bool> do ... end` (`Dc 2448 "If conditional"`) |
-| Cotemporal, durative, & prior temporal obliques | 1-op 0-`par` `during`, `till`, `prior-to`, `after`, `because` | `while` (`Dc 2449 "While loop"`), `seqfrom ... until` / `before`, spatial `in-front-of` |
+| Cotemporal, durative, & sequential temporal obliques | 1-op 0-`par` `during`, `since`/`till`, `prior-to`/`after`, `because`/`despite` | `while` (`Dc 2449 "While loop"`), `seqfrom ... until` / `before`, spatial `front-of` |
 | Nominal/clausal conjunction & disjunction | Variadic `union ... par` & `anyof ... par` | Boolean `and` / `or` (`Dc 2533 "Boolean AND"`, `Dc 2534 "Boolean OR"`), type `either` (`Dc 516 "Type intersection"`) |
 | Specific indefinite *"a/an"*, mass/plural *"some"*, elliptical *"one"* | `na <N>`, `portion <N>`, `anything`/`nothing`/`anyone`/`no-one`, `such` | `some` (`Dc 2235 "Option some value"`), `none` (`Dc 2234 "Option none value"`), type `any` (`Dc 275 "Built-in type identifier: * (Object or any subtype)"`), digit `1` |
 | Cardinals & 1-based ordinals on nouns | 2-op 0-`par` `count <n> <N>` & `nth` / `enth <n> <N>` (plus optional `num <n>`) | Bare `<Verb> 2 dog` 2-arg ambiguity, `to`/`2` homophony, & `Ord` trait `ord` |
 | Proper names & initial-capital `noun` elision | `noun <W>`, `[spelled] multinoun ... par`, & non-`Strict` noun-slot `Name` (`$name` if in scope) | `ident ... endident` (`Dc 270 "Begin identifier"` scope-unique symbols) |
 | Genderless/animacy-free 3rd-person, clause pro-form, & reflexive | 3sg `za`/`zapre`/`zathe` (`za aby k`), 3pl `they`/`thepre`/`theythe` (`they aby k`), clause `so`/`sopre`/`sothe` (`so aby k`), slot-aware `oneself`, `each-other` | 3sg-vs-3pl `they` collision, `"the the"` homophony, & OOP `Self`/`self` |
-| Containment, exit, source, & equative comparison | `inside`/`outside`/`into`/`out-of`, `away-from`, `equally <P> <Y>` | `test ... in ... out`, `: out s`, `from` (`seq`), `use`/`foreach ... as` |
+| Compositional spatial modes, axes, donor/role obliques, & equatives | `at`/`to`/`toward`/`away-from`/`via` × (`interior`/`exterior`, `up`/`down`, `front`/`rear`, `left`/`right`, `north`..`west`, `inside`/`outside`, `<axis>-of`); `from-source`, `in-role`, `equally <P> <Y>` | `test ... in ... out`, `: out s`, adverbal `back`, `from` (`seq`), `use`/`foreach ... as`, & mixed precomposed `*-ward`/`into`/`out-of` |

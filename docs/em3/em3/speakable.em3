@@ -294,6 +294,9 @@ do
         hyp did open noun bob the door par
         hyp did sorrow zapre so par
     stop
+    did walk noun alice away-from inside the house to left-of the tree
+        toward north via beside the river without noun bob despite the rain
+    stop
     t do
         doing see i you voc friend-stranger stop
         imp say well-wish voc of i friend stop
