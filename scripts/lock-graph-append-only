@@ -21,7 +21,7 @@ set -euo pipefail
 cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." || exit 1
 REPO_ROOT="$(pwd)"
 GRAPH_DIR="${REPO_ROOT}/assets/data/graph"
-CANARY_FILE="${REPO_ROOT}/src/formats/dcdata/data-src/nodes/graph.lock"
+CANARY_FILE="${REPO_ROOT}/assets/data/graph-inbox/graph.lock"
 HELPER_IMAGE="ghcr.io/collectivetoolbox/collectivetoolbox-2026-sept-5-2"
 WATCHER_CONTAINER_NAME="ctb-graph-append-only-watcher"
 
