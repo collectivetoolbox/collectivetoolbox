@@ -460,11 +460,13 @@ pub fn run_graph_wasm_tokens_on_dc_slice_with_quota(
     static GRAPH_WASM_SHORTHANDS_BYTECODE_CACHE: std::sync::OnceLock<
         std::sync::Mutex<
             std::collections::HashMap<
-                (u64, Option<u128>, [u8; 32]),
+                ((u64, u128), [u8; 32]),
                 std::sync::Arc<Vec<u8>>,
             >,
         >,
     > = std::sync::OnceLock::new();
+
+    super::maybe_hydrate_pure_wasm_converter_substitutes_for_resolver(resolver);
 
     let mut input_doc = DcMstring::new();
     for &tok in input_tokens {
@@ -486,7 +488,7 @@ pub fn run_graph_wasm_tokens_on_dc_slice_with_quota(
         }
         if all_valid {
             let sh_digest: [u8; 32] = hasher.finalize().into();
-            let key = (sg.instance_id(), most_recent, sh_digest);
+            let key = (seed_graph_cache_identity(sg), sh_digest);
             let cache =
                 GRAPH_WASM_SHORTHANDS_BYTECODE_CACHE.get_or_init(|| {
                     std::sync::Mutex::new(std::collections::HashMap::new())

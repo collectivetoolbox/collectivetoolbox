@@ -275,8 +275,6 @@ Maybe it could print the surrounding area, like Rust does.
 
 # Runtime and renderer architecture (`Partially Implemented`)
 
-- Does the existing StageL/StageR infrastructure correctly follow the "Zero stringish cross-node references" principle? Worth checking.
-
 ## Pending Work
 
 - Accept explicit bottom-typed `fault` (`Dc 2454 "Fault trap"`, `Dc f1426 "Never"`) in StageR 3 Token Dcs and `f1681` (`stage_1_impls/std/stager3_to_stagel3` and `impls/std/formats/stager`) for unreachable `match` arms lowered from verified EM3 `!` operations, while enforcing the ban on hand-written `fault` / raw `@2454@` outside `test` blocks across System-block and `std/*` `.sr3`/`.em3` files in `ctb-lint stagel` (and emitting compiler/converter warnings on raw `@2454@` in user `.em3` files).
@@ -333,6 +331,7 @@ is a great guarantee, if it’s mechanically enforced. Right now, there are a lo
 
 2. **Retiring Remaining Host-Side Orchestration & Format-Conversion Bridges into Graph Source**
    - Port the remaining host orchestration logic in `src/formats/dcdata/stagel3/stager_runner.rs` into StageR 3 / EM3 implementations in the graph so `stager_runner.rs` becomes a trivial native filesystem I/O wrapper.
+   - Retire the legacy host converter-chain and splice-evaluation bridge (`src/formats/dcstring/converters/wasm/converter_chain.rs` and `src/formats/dcstring/navigator/eval.rs`), routing all document evaluation and converter chains through in-graph `Dc 1936 "Dc document execution kernel"` and `src/formats/dcdata/data-src/impls/std/formats/dcstring/converter_chain.sr3` so the host only retains the minimal Stage 0/Stage 1 cold-boot seed loader (`f1683` / `f1684` + `f1681` + `f1680`) for compiling the entry kernel when running without substitutes.
    - Migrate the remaining non-bootstrap container/archive and non-Latin-1 encoding converters out of `ctb_formats_conversion` (`src/formats/conversion/conversion.rs`) into `impls/std/formats/conversion/conversion.em3` and `impls/std/formats/encoding/.../*.em3` so `load_document` no longer needs a host `ctb_formats_conversion` fallback.
    - Reject bare unframed WebAssembly instruction tokens `Dc 647 "WASM unreachable"`..`Dc 1926 "WASM Reserved 0xFD 0xFF 0x03"` fail-closed in `src/formats/dcdata/data-src/impls/std/formats/transformations/dc_to_stager3.sr3` (`f1682 "Dc string to StageR 3 Dcs"`).
 

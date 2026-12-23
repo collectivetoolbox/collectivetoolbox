@@ -491,9 +491,6 @@ fn compile_and_cache_stage1_f1684_wasm_bytes(
     if let Some(desc) = sub_desc {
         return Ok((std::sync::Arc::new(Vec::new()), Some(desc)));
     }
-    if let Some(desc) = sub_desc {
-        return Ok((std::sync::Arc::new(Vec::new()), Some(desc)));
-    }
 
     let key: Key = seed_graph_cache_identity(boot_sg);
     let map = CACHE.get_or_init(|| {
@@ -880,11 +877,29 @@ pub(super) fn compile_primary_bundled_seed_stagel_routine_wasm_bytes_if_applicab
     routine_dc: DcChar,
     sg: &ctb_formats_dcdata::seed_graph::SeedGraphIndex,
     resolver: &dyn SyntaxRuleResolver,
-) -> Result<Option<Vec<u8>>> {
+) -> Result<Option<std::sync::Arc<Vec<u8>>>> {
     use ctb_storage_minimal::shorthand::DcShorthand;
 
-    if !is_stage1_bytes_seed_routine(routine_dc, sg) {
+    type Key = ((u64, u128), u128);
+    static CACHE: std::sync::OnceLock<
+        std::sync::Mutex<
+            std::collections::HashMap<Key, Option<std::sync::Arc<Vec<u8>>>>,
+        >,
+    > = std::sync::OnceLock::new();
+
+    if !sg.is_pure_bundled_system_snapshot()
+        || !is_stage1_bytes_seed_routine(routine_dc, sg)
+    {
         return Ok(None);
+    }
+    let key: Key = (seed_graph_cache_identity(sg), routine_dc.to_u128());
+    let map = CACHE.get_or_init(|| {
+        std::sync::Mutex::new(std::collections::HashMap::new())
+    });
+    if let Ok(guard) = map.lock()
+        && let Some(cached) = guard.get(&key)
+    {
+        return Ok(cached.clone());
     }
     let mut spec = Vec::with_capacity(3);
     spec.push(ctb_formats_dcdata::dc::DC_STAGEL_LIST_TYPE);
@@ -924,7 +939,15 @@ pub(super) fn compile_primary_bundled_seed_stagel_routine_wasm_bytes_if_applicab
         resolver,
         Some(default_substitute_compiler_quota()),
     )?;
-    Ok(Some(assemble_compiled_wasm_doc(&raw_wasm_doc, resolver)?))
+    let assembled =
+        std::sync::Arc::new(assemble_compiled_wasm_doc(&raw_wasm_doc, resolver)?);
+    if let Ok(mut guard) = map.lock() {
+        if guard.len() >= 64 {
+            guard.clear();
+        }
+        guard.insert(key, Some(std::sync::Arc::clone(&assembled)));
+    }
+    Ok(Some(assembled))
 }
 
 fn hash_dc_shorthand_slice(

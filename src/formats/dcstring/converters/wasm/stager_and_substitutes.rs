@@ -974,6 +974,112 @@ pub fn compile_system_substitute_target_wasm_bytes(
     Ok(wasm_bytes)
 }
 
+/// Purely assembles any active `.WASM` converters (`f1680`) and standalone `.WASM`
+/// helpers (`f1683`) in `resolver`'s seed graph once per graph snapshot so their
+/// `.wasm` SHA-256 aliases are registered before `Dc 1940` or shorthand execution.
+pub(crate) fn maybe_hydrate_pure_wasm_converter_substitutes_for_resolver(
+    resolver: &dyn SyntaxRuleResolver,
+) {
+    #[cfg(not(any(test, feature = "wasm-substitutes")))]
+    {
+        let _ = resolver;
+    }
+
+    #[cfg(any(test, feature = "wasm-substitutes"))]
+    {
+        use ctb_formats_dcdata::seed_graph::{
+            ActiveConverterBody, SystemWasmSubstituteTarget,
+            SystemWasmSubstituteTargetKind,
+        };
+        use ctb_storage_minimal::shorthand::DcShorthand;
+
+        static HYDRATED_SNAPSHOTS: std::sync::OnceLock<
+            std::sync::Mutex<std::collections::HashSet<(u64, u128)>>,
+        > = std::sync::OnceLock::new();
+
+        let Some(sg) = resolver.seed_graph() else {
+            return;
+        };
+        let sg_id = seed_graph_cache_identity(sg);
+        let seen = HYDRATED_SNAPSHOTS.get_or_init(|| {
+            std::sync::Mutex::new(std::collections::HashSet::new())
+        });
+        let already = if let Ok(mut guard) = seen.lock() {
+            if guard.len() >= 512 {
+                guard.clear();
+            }
+            !guard.insert(sg_id)
+        } else {
+            true
+        };
+        if already {
+            return;
+        }
+
+        if let Ok(steps) = sg.list_all_active_converter_steps() {
+            for step in steps {
+                let ActiveConverterBody::Wasm(tokens) = step.body else {
+                    continue;
+                };
+                let Ok(gid) = step.subject.to_global_id() else {
+                    continue;
+                };
+                let target = SystemWasmSubstituteTarget {
+                    subject: step.subject,
+                    global_id: gid,
+                    defining_node_id: 0,
+                    kind: SystemWasmSubstituteTargetKind::WasmConverter {
+                        src: step.src,
+                        dst: step.dst,
+                    },
+                };
+                if let Ok(Some(desc)) =
+                    lookup_graph_target_substitute_any_backend(sg, &target)
+                    && let Ok(doc) = expand_graph_wasm_shorthands_to_dcmstring(
+                        tokens, resolver,
+                    )
+                    && let Ok(wasm_bytes) =
+                        dcmstring_to_wasm_with_resolver(&doc, resolver)
+                {
+                    let wasm_sha256: [u8; 32] =
+                        Sha256::digest(&wasm_bytes).into();
+                    ctb_wasm_substitute_rt::register_substitute_wasm_sha256_alias(
+                        desc,
+                        wasm_sha256,
+                    );
+                }
+            }
+        }
+
+        if let Some(f1683_gid) =
+            ctb_utilities::format_id::FormatId::BundleStage1ForWasm.dc_id()
+        {
+            let f1683_sh = DcShorthand::from_global_id(f1683_gid);
+            let target = SystemWasmSubstituteTarget {
+                subject: f1683_sh,
+                global_id: f1683_gid,
+                defining_node_id: 0,
+                kind: SystemWasmSubstituteTargetKind::StandaloneWasm,
+            };
+            if let Ok(Some(desc)) =
+                lookup_graph_target_substitute_any_backend(sg, &target)
+                && let Ok(Some((_, tokens))) =
+                    sg.resolve_wasm_helper_shorthand(f1683_sh)
+                && let Ok(doc) =
+                    expand_graph_wasm_shorthands_to_dcmstring(tokens, resolver)
+                && let Ok(wasm_bytes) =
+                    dcmstring_to_wasm_with_resolver(&doc, resolver)
+            {
+                let wasm_sha256: [u8; 32] = Sha256::digest(&wasm_bytes).into();
+                ctb_wasm_substitute_rt::register_substitute_wasm_sha256_alias(
+                    desc,
+                    wasm_sha256,
+                );
+            }
+        }
+    }
+}
+
 /// Inspects the trailing entry module of a bundled StageL 3 input stream passed
 /// to an in-graph `Dc 1940` compiler call (such as `f1680`) and ensures any
 /// referenced System-graph routine substitute at `resolver` has its authentic
@@ -983,6 +1089,7 @@ pub(crate) fn maybe_hydrate_substitute_wasm_sha256_for_stagel_input(
     raw_child_input: &DcMstr,
     resolver: &dyn SyntaxRuleResolver,
 ) {
+    maybe_hydrate_pure_wasm_converter_substitutes_for_resolver(resolver);
     #[cfg(not(any(test, feature = "wasm-substitutes")))]
     {
         let _ = (raw_child_input, resolver);
@@ -1125,7 +1232,7 @@ pub(crate) fn maybe_hydrate_substitute_wasm_sha256_for_stagel_input(
                         )
                     {
                         let alt_sha256: [u8; 32] =
-                            Sha256::digest(&alt_wasm).into();
+                            Sha256::digest(alt_wasm.as_slice()).into();
                         ctb_wasm_substitute_rt::register_substitute_wasm_sha256_alias(
                             desc,
                             alt_sha256,
