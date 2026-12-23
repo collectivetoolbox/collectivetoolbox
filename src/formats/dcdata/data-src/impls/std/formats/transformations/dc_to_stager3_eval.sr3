@@ -86,7 +86,7 @@ use std/formats/transformations/dc_to_stager3_prim:
     checkStreamExprRole docStreamFail evalDocEscapeStepAt
     snapshotDefinesDc1965 tryCompileBodyViaConverterChain
     rejectUnmatchedScopeCloser buildStaticOutputStageR3Module
-    delegatePinnedOrBootDc2608
+    delegatePinnedOrBootDc2608 findResolveToPinCallSliceEnd
 }.
 
 : Evaluates a declarative document token range to output tokens.
@@ -1596,58 +1596,6 @@ v/docValStepRes/evalDocConvertDcStringToWasmAt capClient/cliIn
         nextPos: /endPos
         errTokens: l/dc: }
     }.
-
-: Finds the end index for a `Dc 1938` (`Resolve to pin`) routine call
-: slice starting at `opPos`, stopping before any unmatched enclosing
-: `Dc 236` (`End document`) or `Dc 542` (`Exit identifier scope`).
-: @dc l8590064677
-v/u64/findResolveToPinCallSliceEnd l/dc/tokens u64/opPos
-    immu u64/n len /tokens.
-    let u64/idx /opPos.
-    let u64/docDepth u64:0.
-    let u64/scopeDepth u64:0.
-    while lt /idx /n
-        immu dc/ch dcAtOr /tokens /idx dc:0.
-        immu u32/sid dcShortId /ch.
-        if
-            or
-                eq /sid dcShortId /dcEscape
-                eq /sid dcShortId /dcQuoteFollowingDcAsAtom
-            set /idx wrapAdd /idx u64:2.
-            continue.
-        if eq /sid dcShortId /dcBeginLiteral
-            set /idx
-                skipBalancedFrame /tokens
-                    /idx
-                    /dcBeginLiteral
-                    /dcEndLiteral.
-            continue.
-        if eq /sid dcShortId /dcBeginIdentifier
-            set /idx
-                skipBalancedFrame /tokens
-                    /idx
-                    /dcBeginIdentifier
-                    /dcEndIdentifier.
-            continue.
-        if eq /sid dcShortId /dcStartEncapsulationBinary
-            set /idx
-                skipBalancedFrame /tokens
-                    /idx
-                    /dcStartEncapsulationBinary
-                    /dcEndEncapsulationBinary.
-            continue.
-        if eq /sid dcShortId /dcBeginDocument
-            set /docDepth wrapAdd /docDepth u64:1.
-        elif eq /sid dcShortId /dcEndDocument
-            if eq /docDepth u64:0 } return /idx.
-            set /docDepth wrapSub /docDepth u64:1.
-        elif eq /sid dcShortId /dcEnterIdentifierScope
-            set /scopeDepth wrapAdd /scopeDepth u64:1.
-        elif eq /sid dcShortId /dcExitIdentifierScope
-            if eq /scopeDepth u64:0 } return /idx.
-            set /scopeDepth wrapSub /scopeDepth u64:1.
-        set /idx wrapAdd /idx u64:1.
-    /n.
 
 : Evaluates `Dc 1938` (`Resolve to pin`) at `p` in document expression
 : position, monotonically narrowing `cliIn` to the requested snapshot.

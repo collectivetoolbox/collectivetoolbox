@@ -1546,3 +1546,135 @@ pub v/l/dc/escapeDcsForMixedOutput l/dc/chars
             bufPush /out /dcEscape.
         bufPush /out /ch.
     bufFreeze /out.
+
+: Formats `expChild` tokens with escapes for `frameCloseSid` and any
+: leading
+: identifier type.
+: @dc l8590005216
+pub v/l/dc/formatBareChildInFrame l/dc/expChild u32/frameCloseSid
+        b/escLeadType
+    immu u64/elen len /expChild.
+    let buf/dc/out bufNew dc: /elen.
+    let u64/ri u64:0.
+    while lt /ri /elen
+        immu dc/rt dcAtOr /expChild /ri dc:0.
+        immu u32/rsid dcShortId /rt.
+        if eq /rsid dcShortId /dcQuoteFollowingDcAsAtom
+            bufPush /out /rt.
+            immu u64/ri1 wrapAdd /ri u64:1.
+            if lt /ri1 /elen
+                immu dc/rnx dcAtOr /expChild /ri1 dc:0.
+                if
+                    and
+                        eq dcShortId /rnx } dcShortId /dcEscape
+                        lt wrapAdd /ri u64:2 } /elen
+                    bufPush /out /dcEscape.
+                    bufPush /out
+                        dcAtOr /expChild wrapAdd /ri u64:2 } dc:0.
+                    set /ri wrapAdd /ri u64:3.
+                    continue.
+                if eq dcShortId /rnx } /frameCloseSid
+                    bufPush /out /dcEscape.
+                bufPush /out /rnx.
+                set /ri wrapAdd /ri1 u64:1.
+            else
+                set /ri /ri1.
+            continue.
+        if eq /rsid dcShortId /dcEscape
+            bufPush /out /rt.
+            immu u64/ri1 wrapAdd /ri u64:1.
+            if lt /ri1 /elen
+                bufPush /out dcAtOr /expChild /ri1 dc:0.
+                set /ri wrapAdd /ri1 u64:1.
+            else
+                set /ri /ri1.
+            continue.
+        immu b/needEsc
+            or
+                eq /rsid /frameCloseSid
+                and /escLeadType
+                    and
+                        eq /ri u64:0
+                        or
+                            ne dcFormatId /rt } /noRegionId
+                            eq /rsid dcShortId /dcBeginTypeDef.
+        if /needEsc bufPush /out /dcEscape.
+        bufPush /out /rt.
+        set /ri wrapAdd /ri u64:1.
+    bufFreeze /out.
+
+: Scans from `start` for an unescaped `closeSid`, returning `n` if
+: none is
+: found.
+: @dc l8590005218
+v/u64/scanUnescapedFrameClose l/dc/tokens u64/start u64/n u32/closeSid
+    let u64/si /start.
+    while lt /si /n
+        immu u32/ssid dcShortId dcAtOr /tokens /si dc:0.
+        if eq /ssid dcShortId /dcEscape
+            set /si wrapAdd /si u64:2.
+        elif eq /ssid /closeSid
+            return /si.
+        else
+            set /si wrapAdd /si u64:1.
+    /n.
+
+: Scans a balanced `Dc 262 .. Dc 263` type block ending before
+: `scanEnd`,
+: returning `n` if unclosed.
+: @dc l8590005219
+v/u64/scanTypeDefCloseBefore l/dc/tokens u64/afterOpen u64/scanEnd
+        u64/n
+    let u64/td u64:1.
+    let u64/ti /afterOpen.
+    while and lt /ti /scanEnd } gt /td u64:0
+        immu u32/tsid dcShortId dcAtOr /tokens /ti dc:0.
+        if eq /tsid dcShortId /dcEscape
+            set /ti wrapAdd /ti u64:2.
+        else
+            if eq /tsid dcShortId /dcBeginTypeDef
+                set /td wrapAdd /td u64:1.
+            elif eq /tsid dcShortId /dcEndTypeDef
+                set /td wrapSub /td u64:1.
+                if eq /td u64:0 } return /ti.
+            set /ti wrapAdd /ti u64:1.
+    /n.
+
+: Finds an optional leading format or `262..263` type inside `Dc 270`,
+: returning `(found, prevSid, nextIdx)`.
+: @dc l8590005220
+pub v/tup: b u32 u64 }/findIdentLeadTypeEnd l/dc/tokens u64/i u64/n
+    immu u64/scanEnd
+        scanUnescapedFrameClose /tokens
+            wrapAdd /i u64:1
+            /n
+            dcShortId /dcEndIdentifier.
+    if ge /scanEnd /n } return tupNew: false /noRegionId /i }.
+    immu dc/nx1Tok dcAtOr /tokens wrapAdd /i u64:1 } dc:0.
+    if
+        and
+            ne dcFormatId /nx1Tok } /noRegionId
+            lt wrapAdd /i u64:2 } /scanEnd
+        return tupNew: true /noRegionId wrapAdd /i u64:2 } }.
+    if ne dcShortId /nx1Tok } dcShortId /dcBeginTypeDef
+        return tupNew: false /noRegionId /i }.
+    immu u64/tEnd
+        scanTypeDefCloseBefore /tokens wrapAdd /i u64:2 } /scanEnd /n.
+    if ge wrapAdd /tEnd u64:1 } /scanEnd
+        return tupNew: false /noRegionId /i }.
+    tupNew: true dcShortId /dcEndTypeDef } wrapAdd /tEnd u64:1 } }.
+
+: Finds a leading `262..263` type inside `Dc 260`, returning `(found,
+: nextIdx)`.
+: @dc l8590005221
+pub v/tup: b u64 }/findLitLeadTypeEnd l/dc/tokens u64/i u64/n
+    immu u64/scanEnd
+        scanUnescapedFrameClose /tokens
+            wrapAdd /i u64:1
+            /n
+            dcShortId /dcEndLiteral.
+    if ge /scanEnd /n } return tupNew: false /i }.
+    immu u64/tEnd
+        scanTypeDefCloseBefore /tokens wrapAdd /i u64:2 } /scanEnd /n.
+    if ge /tEnd /scanEnd } return tupNew: false /i }.
+    tupNew: true wrapAdd /tEnd u64:1 } }.
