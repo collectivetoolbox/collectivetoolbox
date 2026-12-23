@@ -165,7 +165,7 @@ pub v/result/spelledStep/scanSpelledIdentBody dcs/src u64/pos
         elif dcsEqAsciiIgnoreCase /w b"digit"
             immu spelledStep/dw readWord /src /p.
             set /p field /dw nextPos:.
-            immu u8/dg okOr? spokenDigit field /dw text: } error:parseFailure.
+            immu u8/dg okOr? spokenDigit field /dw text: } } error:parseFailure.
             bufPush /out dcFromU128 conv u128: /dg.
             set /capNext false.
         else
@@ -181,14 +181,15 @@ pub v/result/spelledStep/scanSpelledIdentBody dcs/src u64/pos
                             bufPush /out dcFromU128 conv u128: /dg.
                             set /capNext false.
                         case none:
-                            if and ge len /w } u64:3
-                                and
-                                    eq get /w u64:0 } option/dc:some dc:u40
-                                    eq get /w wrapSub len /w } u64:1 } }
-                                        option/dc:some dc:u40
+                            immu u64/wl len /w.
+                            immu u64/wm1 wrapSub /wl u64:1.
+                            if
+                                and ge /wl u64:3
+                                    and
+                                        eq get /w u64:0 } option/dc:some dc:u40
+                                        eq get /w /wm1 } option/dc:some dc:u40
                                 immu dcs/inner
-                                    okOr? slice /w u64:1 wrapSub len /w } u64:1 } }
-                                        error:parseFailure.
+                                    okOr? slice /w u64:1 /wm1 } error:parseFailure.
                                 immu dc/dcV
                                     parseDcShorthand? sFromDcs /inner.
                                 bufPush /out /dcV.

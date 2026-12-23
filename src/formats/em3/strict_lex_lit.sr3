@@ -31,8 +31,8 @@ use std/formats/em3/diag:
 }.
 use std/formats/em3/chars:
     escStep byteEscStep isAsciiDigitDc isIdentStartDc isIdentContDc
-    isHorizSpaceDc isNewlineDc decodeUniformEscape decodeByteEscape
-    decodeDcShorthandAt
+    isHorizSpaceDc isNewlineDc decodeEm3CharEscape decodeEm3ByteEscape
+    decodeAtShorthand
 }.
 use std/formats/em3/ast: em3IntLit em3RatLit }.
 use std/formats/em3/strict_token:
@@ -94,7 +94,7 @@ pub v/sCur/advTo dcs/src sCur/cur u64/targetPos
 
 : Span from `c0` to `endPos`.
 pub v/em3Span/spanTo sCur/c0 u64/endPos
-    makeSpan field /c0 pos: /endPos field /c0 line: field /c0 col:.
+    makeSpan field /c0 pos: } /endPos field /c0 line: } field /c0 col:.
 
 : Constructs an `ok` [`sTokStepRes`].
 pub v/sTokStepRes/okTok dcs/src sCur/c0 u64/endPos sTokKind/k b/sp
@@ -125,14 +125,19 @@ pub v/u32/em3IntFmtId dcs/name
     if dcsEqAsciiIgnoreCase /name b"int" } return u32:199.
     u32:0.
 
+: Constructs an `err` [`sIdentRes`].
+v/sIdentRes/errIdent sCur/c0 u64/endPos em3DiagKind/dk
+    sIdentRes:err makeDiag /dk spanTo /c0 /endPos.
+
 : Scans an EM3 `dcs` identifier (with `@shorthand@` & `@@` escapes)
 : starting at `pos`.
 pub v/sIdentRes/scanIdentDcs dcs/src sCur/c0 u64/pos
+    immu em3DiagKind/badSh em3DiagKind:invalidDcShorthand.
     let u64/i /pos.
     immu u64/n len /src.
     let buf/dc/out bufNew dc: u64:16.
     let b/go true.
-    while and /go lt /i /n
+    while and /go lt /i /n }
         match get /src /i
             case none: set /go false.
             case some dc/ch:
@@ -140,13 +145,9 @@ pub v/sIdentRes/scanIdentDcs dcs/src sCur/c0 u64/pos
                     if eq peekU /src wrapAdd /i u64:1 } } u128:62
                         set /go false.
                     else
-                        match decodeDcShorthandAt /src /i
+                        match decodeAtShorthand /src /i
                             case none:
-                                return
-                                    sIdentRes:err
-                                        makeDiag
-                                            em3DiagKind:invalidDcShorthand
-                                            spanTo /c0 wrapAdd /i u64:1.
+                                return errIdent /c0 wrapAdd /i u64:1 } /badSh.
                             case some escStep/es:
                                 bufPush /out field /es ch:.
                                 set /i field /es nextPos:.
@@ -156,7 +157,7 @@ pub v/sIdentRes/scanIdentDcs dcs/src sCur/c0 u64/pos
                 else
                     set /go false.
     if eq len /out } u64:0
-        return sIdentRes:err makeDiag em3DiagKind:expectedIdentifier spanTo /c0 /i.
+        return sIdentRes:err makeDiag em3DiagKind:expectedIdentifier } spanTo /c0 /i.
     sIdentRes:ok
         structNew sIdentStep:
             name: conv dcs: bufFreeze /out
@@ -188,9 +189,10 @@ pub v/sTokStepRes/scanStrictNumber dcs/src sCur/c0 u64/digPos
         immu u128/u peekU /src /i.
         if eq /u u128:95
             immu u128/after peekU /src wrapAdd /i u64:1.
-            if or
-                and ge /after u128:65 } le /after u128:90
-                and ge /after u128:97 } le /after u128:122
+            if
+                or
+                    and ge /after u128:65 } le /after u128:90
+                    and ge /after u128:97 } le /after u128:122
                 set /go false.
             else
                 set /i wrapAdd /i u64:1.
@@ -199,30 +201,19 @@ pub v/sTokStepRes/scanStrictNumber dcs/src sCur/c0 u64/digPos
             match /dv
                 case none: set /go false.
                 case some int/d:
-                    set /mag
-                        match mul /mag /radix
-                            case ok int/p:
-                                match add /p /d
-                                    case ok int/s: /s.
-                                    case err error/_e: int:0.
-                            case err error/_e: int:0.
+                    set /mag add mul /mag /radix } /d.
                     set /anyDig true.
                     set /i wrapAdd /i u64:1.
     if not /anyDig
         return errTok /c0 /i em3DiagKind:invalidNumberLiteral.
-    if and eq /radix int:10
-        and eq peekU /src /i } u128:46
-        and ge peekU /src wrapAdd /i u64:1 } } u128:48
-        le peekU /src wrapAdd /i u64:1 } } u128:57
+    if
+        and eq /radix int:10
+            and eq peekU /src /i } u128:46
+                and ge peekU /src wrapAdd /i u64:1 } } u128:48
+                    le peekU /src wrapAdd /i u64:1 } } u128:57
         return scanDecRatFrac /src /c0 /i /isNeg /mag /sp /ls.
     if eq peekU /src /i } u128:114
-        immu int/signedN
-            if /isNeg
-                match neg /mag
-                    case ok int/v: /v.
-                    case err error/_e: int:0
-            else
-                /mag.
+        immu int/signedN if /isNeg neg /mag } /mag.
         return
             okTok /src /c0 wrapAdd /i u64:1
                 sTokKind:ratLit
@@ -264,29 +255,14 @@ v/sTokStepRes/scanDecRatFrac dcs/src sCur/c0 u64/dotPos b/isNeg
             set /i wrapAdd /i u64:1.
         elif and ge /u u128:48 } le /u u128:57
             immu int/d conv int: wrapSub /u u128:48.
-            set /num
-                match mul /num int:10
-                    case ok int/p:
-                        match add /p /d
-                            case ok int/s: /s.
-                            case err error/_e: int:0.
-                    case err error/_e: int:0.
-            set /den
-                match mul /den int:10
-                    case ok int/p: /p.
-                    case err error/_e: int:1.
+            set /num add mul /num int:10 } /d.
+            set /den mul /den int:10.
             set /i wrapAdd /i u64:1.
         else
             break.
     if ne peekU /src /i } u128:114
         return errTok /c0 /i em3DiagKind:invalidNumberLiteral.
-    immu int/signedN
-        if /isNeg
-            match neg /num
-                case ok int/v: /v.
-                case err error/_e: int:0
-        else
-            /num.
+    immu int/signedN if /isNeg neg /num } /num.
     okTok /src /c0 wrapAdd /i u64:1
         sTokKind:ratLit
             structNew em3RatLit: num: /signedN den: /den }
@@ -306,30 +282,44 @@ v/option/int/digitValForRadix u128/u int/radix
     else
         option/int:none.
 
+: Maximum unsigned 128-bit integer value.
+v/int/u128MaxVal
+    int:340282366920938463463374607431768211455.
+
+: Maximum signed 128-bit integer value.
+v/int/i128MaxVal
+    int:170141183460469231731687303715884105727.
+
 : Checks whether `(isNeg, mag)` fits the declared `fmtId` (`0` or
 : `199` arbitrary-precision `int` always fits).
 pub v/b/intFitsRange u32/fmtId b/isNeg int/mag
     if or eq /fmtId u32:0 } eq /fmtId u32:199
         return true.
-    if or eq /fmtId u32:203 } or eq /fmtId u32:205
-        or eq /fmtId u32:207 } or eq /fmtId u32:209 } eq /fmtId u32:211
+    if
+        or eq /fmtId u32:203
+            or eq /fmtId u32:205
+                or eq /fmtId u32:207
+                    or eq /fmtId u32:209 } eq /fmtId u32:211
         if and /isNeg gt /mag int:0
             return false.
         if eq /fmtId u32:203 } return le /mag int:255.
         if eq /fmtId u32:205 } return le /mag int:65535.
         if eq /fmtId u32:207 } return le /mag int:4294967295.
         if eq /fmtId u32:209 } return le /mag int:18446744073709551615.
-        return le /mag int:340282366920938463463374607431768211455.
+        return le /mag u128MaxVal.
     immu int/maxPos
-        if eq /fmtId u32:204 } int:127
-        elif eq /fmtId u32:206 } int:32767
-        elif eq /fmtId u32:208 } int:2147483647
-        elif eq /fmtId u32:210 } int:9223372036854775807
-        else } int:170141183460469231731687303715884105727.
+        if eq /fmtId u32:204
+            int:127.
+        elif eq /fmtId u32:206
+            int:32767.
+        elif eq /fmtId u32:208
+            int:2147483647.
+        elif eq /fmtId u32:210
+            int:9223372036854775807.
+        else
+            i128MaxVal.
     if /isNeg
-        match add /maxPos int:1
-            case ok int/minMag: le /mag /minMag.
-            case err error/_e: false.
+        le /mag add /maxPos int:1.
     else
         le /mag /maxPos.
 
@@ -339,13 +329,13 @@ pub v/sTokStepRes/scanSingleQuote dcs/src sCur/c0 u64/qPos b/isDcs
     let u64/i wrapAdd /qPos u64:1.
     immu u64/n len /src.
     let buf/dc/out bufNew dc: u64:16.
+    let b/closed false.
     while lt /i /n
         immu u128/u peekU /src /i.
         if eq /u u128:39
-            immu dcs/val conv dcs: bufFreeze /out.
-            immu sTokKind/k
-                if /isDcs sTokKind:dcsLit /val } sTokKind:strLit /val.
-            return okTok /src /c0 wrapAdd /i u64:1 } /k /sp /ls.
+            set /i wrapAdd /i u64:1.
+            set /closed true.
+            break.
         if eq /u u128:92
             immu u128/nx peekU /src wrapAdd /i u64:1.
             if or eq /nx u128:39 } eq /nx u128:92
@@ -359,22 +349,27 @@ pub v/sTokStepRes/scanSingleQuote dcs/src sCur/c0 u64/qPos b/isDcs
                 case none: break.
                 case some dc/ch: bufPush /out /ch.
             set /i wrapAdd /i u64:1.
-    errTok /c0 /i em3DiagKind:unterminatedString.
+    if not /closed
+        return errTok /c0 /i em3DiagKind:unterminatedString.
+    immu dcs/val conv dcs: bufFreeze /out.
+    immu sTokKind/k
+        if /isDcs sTokKind:dcsLit /val } sTokKind:strLit /val.
+    okTok /src /c0 /i /k /sp /ls.
 
 : Scans `b"..."` byte literal starting at `qPos` (`"`).
 pub v/sTokStepRes/scanBytesLit dcs/src sCur/c0 u64/qPos b/sp b/ls
     let u64/i wrapAdd /qPos u64:1.
     immu u64/n len /src.
     let buf/u8/out bufNew u8: u64:16.
+    let b/closed false.
     while lt /i /n
         immu u128/u peekU /src /i.
         if eq /u u128:34
-            return
-                okTok /src /c0 wrapAdd /i u64:1
-                    sTokKind:bytesLit bufFreeze /out
-                    /sp /ls.
+            set /i wrapAdd /i u64:1.
+            set /closed true.
+            break.
         if eq /u u128:92
-            match decodeByteEscape /src /i
+            match decodeEm3ByteEscape /src /i
                 case none:
                     return
                         errTok /c0 wrapAdd /i u64:1
@@ -390,7 +385,9 @@ pub v/sTokStepRes/scanBytesLit dcs/src sCur/c0 u64/qPos b/sp b/ls
             set /i wrapAdd /i u64:1.
         else
             return errTok /c0 /i em3DiagKind:invalidEncoding.
-    errTok /c0 /i em3DiagKind:unterminatedString.
+    if not /closed
+        return errTok /c0 /i em3DiagKind:unterminatedString.
+    okTok /src /c0 /i sTokKind:bytesLit bufFreeze /out } } /sp /ls.
 
 : Scans `dc'...'` or `dc"..."` single-character literal.
 pub v/sTokStepRes/scanDcCharLit dcs/src sCur/c0 u64/qPos b/isDouble
@@ -398,23 +395,15 @@ pub v/sTokStepRes/scanDcCharLit dcs/src sCur/c0 u64/qPos b/isDouble
     immu u128/endU if /isDouble u128:34 u128:39.
     let u64/i wrapAdd /qPos u64:1.
     let buf/dc/out bufNew dc: u64:2.
+    let b/closed false.
     while lt /i len /src
         immu u128/u peekU /src /i.
         if eq /u /endU
-            if ne len /out } u64:1
-                return
-                    errTok /c0 wrapAdd /i u64:1
-                        em3DiagKind:invalidCharLiteralCount.
-            immu dc/d
-                match get /out u64:0
-                    case some dc/c: /c.
-                    case none: dcFromU128 u128:0.
-            return
-                okTok /src /c0 wrapAdd /i u64:1
-                    sTokKind:dcLit /d
-                    /sp /ls.
+            set /i wrapAdd /i u64:1.
+            set /closed true.
+            break.
         if eq /u u128:92
-            match decodeUniformEscape /src /i
+            match decodeEm3CharEscape /src /i
                 case none:
                     return
                         errTok /c0 wrapAdd /i u64:1
@@ -427,7 +416,16 @@ pub v/sTokStepRes/scanDcCharLit dcs/src sCur/c0 u64/qPos b/isDouble
                 case none: break.
                 case some dc/ch: bufPush /out /ch.
             set /i wrapAdd /i u64:1.
-    errTok /c0 /i em3DiagKind:unterminatedString.
+    if not /closed
+        return errTok /c0 /i em3DiagKind:unterminatedString.
+    immu l/dc/chars bufFreeze /out.
+    if ne len /chars } u64:1
+        return errTok /c0 /i em3DiagKind:invalidCharLiteralCount.
+    immu dc/d
+        match get /chars u64:0
+            case some dc/c: /c.
+            case none: dcFromU128 u128:0.
+    okTok /src /c0 /i sTokKind:dcLit /d } /sp /ls.
 
 : Scans balanced expression text inside `{...}`, `$(...)`, or
 : `{!! ... !!}`, respecting nested quotes and comments.
@@ -460,10 +458,11 @@ v/option/u64/findBalancedClose dcs/src u64/startPos u128/openU
                     break.
                 else
                     set /i wrapAdd /i u64:1.
-        elif and /isRawBang
-            and eq /u u128:33
-            and eq peekU /src wrapAdd /i u64:1 } } u128:33
-            eq peekU /src wrapAdd /i u64:2 } } u128:125
+        elif
+            and /isRawBang
+                and eq /u u128:33
+                    and eq peekU /src wrapAdd /i u64:1 } } u128:33
+                        eq peekU /src wrapAdd /i u64:2 } } u128:125
             return option/u64:some /i.
         elif eq /u /openU
             set /depth wrapAdd /depth u32:1.
@@ -484,42 +483,31 @@ pub v/sTokStepRes/scanDoubleQuote dcs/src sCur/c0 u64/qPos b/isDcs
     let u64/i wrapAdd /qPos u64:1.
     immu u64/n len /src.
     let buf/sInterpPiece/pcs bufNew sInterpPiece: u64:4.
-    let buf/dc/cur bufNew dc: u64:16.
+    let l/dc/cur l/dc: }.
     let b/hasInterp false.
+    let b/closed false.
     while lt /i /n
         immu u128/u peekU /src /i.
         if eq /u u128:34
-            immu dcs/tail conv dcs: bufFreeze /cur.
-            if not /hasInterp
-                immu sTokKind/k
-                    if /isDcs sTokKind:dcsLit /tail } sTokKind:strLit /tail.
-                return okTok /src /c0 wrapAdd /i u64:1 } /k /sp /ls.
-            if gt len /tail } u64:0
-                bufPush /pcs sInterpPiece:lit /tail.
-            immu dc/kd if /isDcs /dcTypeAtomDc /dcTypeString.
-            return
-                okTok /src /c0 wrapAdd /i u64:1
-                    sTokKind:interpLit
-                        structNew sInterpTok:
-                            kindDc: /kd
-                            pieces: bufFreeze /pcs
-                        }
-                    /sp /ls.
+            set /i wrapAdd /i u64:1.
+            set /closed true.
+            break.
         if eq /u u128:92
-            match decodeUniformEscape /src /i
+            match decodeEm3CharEscape /src /i
                 case none:
                     return
                         errTok /c0 wrapAdd /i u64:1
                             em3DiagKind:invalidEscapeSequence.
                 case some escStep/es:
-                    bufPush /cur field /es ch:.
+                    set /cur concat /cur l/dc: field /es ch: } }.
                     set /i field /es nextPos:.
-        elif and eq /u u128:123
-            and eq peekU /src wrapAdd /i u64:1 } } u128:33
-            eq peekU /src wrapAdd /i u64:2 } } u128:33
+        elif
+            and eq /u u128:123
+                and eq peekU /src wrapAdd /i u64:1 } } u128:33
+                    eq peekU /src wrapAdd /i u64:2 } } u128:33
             if gt len /cur } u64:0
-                bufPush /pcs sInterpPiece:lit conv dcs: bufFreeze /cur.
-                set /cur bufNew dc: u64:16.
+                bufPush /pcs sInterpPiece:lit conv dcs: /cur.
+                set /cur l/dc: }.
             set /hasInterp true.
             immu u64/eStart wrapAdd /i u64:3.
             match findBalancedClose /src /eStart u128:123 u128:125 true
@@ -531,12 +519,13 @@ pub v/sTokStepRes/scanDoubleQuote dcs/src sCur/c0 u64/qPos b/isDcs
                             case none: conv dcs: l/dc: }.
                     bufPush /pcs sInterpPiece:rawSrc /esrc.
                     set /i wrapAdd /eEnd u64:3.
-        elif and eq /u u128:123
-            or eq peekU /src wrapAdd /i u64:1 } } u128:36
-                eq peekU /src wrapAdd /i u64:1 } } u128:38
+        elif
+            and eq /u u128:123
+                or eq peekU /src wrapAdd /i u64:1 } } u128:36
+                    eq peekU /src wrapAdd /i u64:1 } } u128:38
             if gt len /cur } u64:0
-                bufPush /pcs sInterpPiece:lit conv dcs: bufFreeze /cur.
-                set /cur bufNew dc: u64:16.
+                bufPush /pcs sInterpPiece:lit conv dcs: /cur.
+                set /cur l/dc: }.
             set /hasInterp true.
             immu u64/eStart wrapAdd /i u64:1.
             match findBalancedClose /src /eStart u128:123 u128:125 false
@@ -550,8 +539,8 @@ pub v/sTokStepRes/scanDoubleQuote dcs/src sCur/c0 u64/qPos b/isDcs
                     set /i wrapAdd /eEnd u64:1.
         elif and eq /u u128:36 } eq peekU /src wrapAdd /i u64:1 } } u128:40
             if gt len /cur } u64:0
-                bufPush /pcs sInterpPiece:lit conv dcs: bufFreeze /cur.
-                set /cur bufNew dc: u64:16.
+                bufPush /pcs sInterpPiece:lit conv dcs: /cur.
+                set /cur l/dc: }.
             set /hasInterp true.
             immu u64/eStart wrapAdd /i u64:2.
             match findBalancedClose /src /eStart u128:40 u128:41 false
@@ -566,9 +555,21 @@ pub v/sTokStepRes/scanDoubleQuote dcs/src sCur/c0 u64/qPos b/isDcs
         else
             match get /src /i
                 case none: break.
-                case some dc/ch: bufPush /cur /ch.
+                case some dc/ch: set /cur concat /cur l/dc: /ch }.
             set /i wrapAdd /i u64:1.
-    errTok /c0 /i em3DiagKind:unterminatedString.
+    if not /closed
+        return errTok /c0 /i em3DiagKind:unterminatedString.
+    immu dcs/tail conv dcs: /cur.
+    if not /hasInterp
+        immu sTokKind/k
+            if /isDcs sTokKind:dcsLit /tail } sTokKind:strLit /tail.
+        return okTok /src /c0 /i /k /sp /ls.
+    if gt len /tail } u64:0
+        bufPush /pcs sInterpPiece:lit /tail.
+    immu dc/kd if /isDcs /dcTypeAtomDc /dcTypeString.
+    immu sInterpTok/it
+        structNew sInterpTok: kindDc: /kd pieces: bufFreeze /pcs } }.
+    okTok /src /c0 /i sTokKind:interpLit /it } /sp /ls.
 
 : Scans `?>...<?`, `|?>...<?`, `@>...<?`, or `|@>...<?` template/raw
 : blocks with `{{expr}}` framed and `{!! expr !!}` raw slots.
@@ -577,27 +578,21 @@ pub v/sTokStepRes/scanTemplateBlock dcs/src sCur/c0 u64/bodyPos
     let u64/i /bodyPos.
     immu u64/n len /src.
     let buf/sInterpPiece/pcs bufNew sInterpPiece: u64:4.
-    let buf/dc/cur bufNew dc: u64:32.
+    let l/dc/cur l/dc: }.
+    let b/closed false.
     while lt /i /n
         immu u128/u peekU /src /i.
         if and eq /u u128:60 } eq peekU /src wrapAdd /i u64:1 } } u128:63
+            set /i wrapAdd /i u64:2.
+            set /closed true.
+            break.
+        if
+            and eq /u u128:123
+                and eq peekU /src wrapAdd /i u64:1 } } u128:33
+                    eq peekU /src wrapAdd /i u64:2 } } u128:33
             if gt len /cur } u64:0
-                bufPush /pcs sInterpPiece:lit conv dcs: bufFreeze /cur.
-            immu dc/kd if /isRawDc /dcTypeAtomDc /dcTypeString.
-            return
-                okTok /src /c0 wrapAdd /i u64:2
-                    sTokKind:interpLit
-                        structNew sInterpTok:
-                            kindDc: /kd
-                            pieces: bufFreeze /pcs
-                        }
-                    /sp /ls.
-        if and eq /u u128:123
-            and eq peekU /src wrapAdd /i u64:1 } } u128:33
-            eq peekU /src wrapAdd /i u64:2 } } u128:33
-            if gt len /cur } u64:0
-                bufPush /pcs sInterpPiece:lit conv dcs: bufFreeze /cur.
-                set /cur bufNew dc: u64:32.
+                bufPush /pcs sInterpPiece:lit conv dcs: /cur.
+                set /cur l/dc: }.
             immu u64/eStart wrapAdd /i u64:3.
             match findBalancedClose /src /eStart u128:123 u128:125 true
                 case none: return errTok /c0 /i em3DiagKind:unterminatedTemplate.
@@ -610,8 +605,8 @@ pub v/sTokStepRes/scanTemplateBlock dcs/src sCur/c0 u64/bodyPos
                     set /i wrapAdd /eEnd u64:3.
         elif and eq /u u128:123 } eq peekU /src wrapAdd /i u64:1 } } u128:123
             if gt len /cur } u64:0
-                bufPush /pcs sInterpPiece:lit conv dcs: bufFreeze /cur.
-                set /cur bufNew dc: u64:32.
+                bufPush /pcs sInterpPiece:lit conv dcs: /cur.
+                set /cur l/dc: }.
             immu u64/eStart wrapAdd /i u64:2.
             match findBalancedClose /src /eStart u128:123 u128:125 false
                 case none: return errTok /c0 /i em3DiagKind:unterminatedTemplate.
@@ -627,6 +622,13 @@ pub v/sTokStepRes/scanTemplateBlock dcs/src sCur/c0 u64/bodyPos
         else
             match get /src /i
                 case none: break.
-                case some dc/ch: bufPush /cur /ch.
+                case some dc/ch: set /cur concat /cur l/dc: /ch }.
             set /i wrapAdd /i u64:1.
-    errTok /c0 /i em3DiagKind:unterminatedTemplate.
+    if not /closed
+        return errTok /c0 /i em3DiagKind:unterminatedTemplate.
+    if gt len /cur } u64:0
+        bufPush /pcs sInterpPiece:lit conv dcs: /cur.
+    immu dc/kd if /isRawDc /dcTypeAtomDc /dcTypeString.
+    immu sInterpTok/it
+        structNew sInterpTok: kindDc: /kd pieces: bufFreeze /pcs } }.
+    okTok /src /c0 /i sTokKind:interpLit /it } /sp /ls.

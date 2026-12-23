@@ -159,13 +159,13 @@ pub v/b/dcsEqAsciiIgnoreCase dcs/d l/u8/pat
                 case some u8/b: /b.
         immu u128/al
             if and ge /u u128:65 } le /u u128:90
-                wrapAdd /u u128:32
+                wrapAdd /u u128:32.
             else
                 /u.
         immu u128/pl
             immu u128/pu conv u128: /pb.
             if and ge /pu u128:65 } le /pu u128:90
-                wrapAdd /pu u128:32
+                wrapAdd /pu u128:32.
             else
                 /pu.
         if ne /al /pl

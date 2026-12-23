@@ -96,18 +96,22 @@ pub enum pSlotRes:
     pSlotStep/ok.
     em3Diag/err.
 
+: Helper returning a [`pTypeRes`] diagnostic at `pos`.
+v/pTypeRes/errTypeAt l/sTok/toks u64/pos em3DiagKind/k
+    pTypeRes:err makeDiag /k field tokAt /toks /pos } span:.
+
 : Returns `toks[pos]` or synthetic EOF token.
 pub v/sTok/tokAt l/sTok/toks u64/pos
     match get /toks /pos
         case some sTok/t: /t.
-        case none: mkSTok sTokKind:eof zeroSpan true true.
+        case none: mkSTok sTokKind:eof } zeroSpan } true true.
 
 : Returns `true` iff `toks[pos]` is an `ident` matching `kw`
 : case-insensitively.
 pub v/b/isKwAt l/sTok/toks u64/pos l/u8/kw
     match field tokAt /toks /pos } kind:
         case ident dcs/nm: dcsEqAsciiIgnoreCase /nm /kw.
-        else: false.
+        else false.
 
 : Returns `true` iff `toks[pos]` is `ident` `"_"` (wildcard).
 pub v/b/isWildAt l/sTok/toks u64/pos
@@ -157,7 +161,7 @@ pub v/pTypeRes/parseType l/sTok/toks u64/pos
         match field tokAt /toks /p } kind:
             case tightPipe: true.
             case spacedPipe: true.
-            else: false
+            else false.
         set /p wrapAdd /p u64:1.
         match parseInterType /toks /p
             case err em3Diag/d: return pTypeRes:err /d.
@@ -172,7 +176,7 @@ pub v/pTypeRes/parseType l/sTok/toks u64/pos
             val:
                 mkEm3Type
                     em3TypeKind:unionParts /pl
-                    field field /first val: span:
+                    field field /first val: } span:
             pos: /p
         }.
 
@@ -190,7 +194,7 @@ v/pTypeRes/parseInterType l/sTok/toks u64/pos
             case tightAmp: true.
             case spacedAmp: true.
             case plus: true.
-            else: false
+            else false.
         set /p wrapAdd /p u64:1.
         match parsePostfixType /toks /p
             case err em3Diag/d: return pTypeRes:err /d.
@@ -205,7 +209,7 @@ v/pTypeRes/parseInterType l/sTok/toks u64/pos
             val:
                 mkEm3Type
                     em3TypeKind:interParts /pl
-                    field field /first val: span:
+                    field field /first val: } span:
             pos: /p
         }.
 
@@ -220,7 +224,7 @@ v/pTypeRes/parsePostfixType l/sTok/toks u64/pos
     while
         match field tokAt /toks /p } kind:
             case lBracket: true.
-            else: false
+            else false.
         set /p wrapAdd /p u64:1.
         match field tokAt /toks /p } kind:
             case rBracket:
@@ -235,19 +239,15 @@ v/pTypeRes/parsePostfixType l/sTok/toks u64/pos
                         case ok u64/v: /v.
                         case err error/_e:
                             return
-                                pTypeRes:err
-                                    makeDiag
-                                        em3DiagKind:invalidNumberLiteral
-                                        field tokAt /toks /p } span:.
+                                errTypeAt /toks /p
+                                    em3DiagKind:invalidNumberLiteral.
                 set /p wrapAdd /p u64:1.
                 match field tokAt /toks /p } kind:
                     case rBracket: set /p wrapAdd /p u64:1.
-                    else:
+                    else
                         return
-                            pTypeRes:err
-                                makeDiag
-                                    em3DiagKind:unclosedDelimiter
-                                    field tokAt /toks /p } span:.
+                            errTypeAt /toks /p
+                                em3DiagKind:unclosedDelimiter.
                 set /cur
                     mkEm3Type
                         em3TypeKind:fixedArray
@@ -256,7 +256,7 @@ v/pTypeRes/parsePostfixType l/sTok/toks u64/pos
                                 lenVal: /nv
                             }
                         field /cur span:.
-            else:
+            else
                 return
                     pTypeRes:err
                         makeDiag
@@ -280,7 +280,7 @@ v/pTypeRes/parseAtomType l/sTok/toks u64/pos
                                 val: mkEm3Type em3TypeKind:primDc /fmtVoid } /sp
                                 pos: wrapAdd /p u64:1
                             }.
-                else: nop.
+                else nop.
             immu pTypeStep/t0
                 match parseType /toks /p
                     case err em3Diag/d: return pTypeRes:err /d.
@@ -300,11 +300,11 @@ v/pTypeRes/parseAtomType l/sTok/toks u64/pos
                     while
                         match field tokAt /toks /p } kind:
                             case comma: true.
-                            else: false
+                            else false.
                         set /p wrapAdd /p u64:1.
                         match field tokAt /toks /p } kind:
                             case rParen: break.
-                            else: nop.
+                            else nop.
                         match parseType /toks /p
                             case err em3Diag/d: return pTypeRes:err /d.
                             case ok pTypeStep/tn:
@@ -312,21 +312,19 @@ v/pTypeRes/parseAtomType l/sTok/toks u64/pos
                                 set /p field /tn pos:.
                     match field tokAt /toks /p } kind:
                         case rParen:
+                            immu em3Type/tt
+                                mkEm3Type em3TypeKind:tupleSlots bufFreeze /slots } } /sp.
                             return
                                 pTypeRes:ok
                                     structNew pTypeStep:
-                                        val:
-                                            mkEm3Type
-                                                em3TypeKind:tupleSlots bufFreeze /slots
-                                                /sp
+                                        val: /tt
                                         pos: wrapAdd /p u64:1
                                     }.
-                        else:
+                        else
                             return
-                                pTypeRes:err
-                                    makeDiag em3DiagKind:unclosedDelimiter
-                                        field tokAt /toks /p } span:.
-                else:
+                                errTypeAt /toks /p
+                                    em3DiagKind:unclosedDelimiter.
+                else
                     return
                         pTypeRes:err
                             makeDiag em3DiagKind:unclosedDelimiter
@@ -336,7 +334,7 @@ v/pTypeRes/parseAtomType l/sTok/toks u64/pos
             match field tokAt /toks /p1 } kind:
                 case slashLt:
                     return parseGenericTypeApp /toks /nm /sp wrapAdd /p1 u64:1.
-                else: nop.
+                else nop.
             match primTypeDc /nm
                 case some dc/pd:
                     return
@@ -355,8 +353,8 @@ v/pTypeRes/parseAtomType l/sTok/toks u64/pos
                                         /sp
                                 pos: /p1
                             }.
-        else:
-            pTypeRes:err makeDiag em3DiagKind:expectedType /sp.
+        else
+            pTypeRes:err makeDiag em3DiagKind:expectedType } /sp.
 
 : Parses `Name/<T1, T2>` starting after `/<`.
 v/pTypeRes/parseGenericTypeApp l/sTok/toks dcs/nm em3Span/sp u64/pos
@@ -374,7 +372,7 @@ v/pTypeRes/parseGenericTypeApp l/sTok/toks dcs/nm em3Span/sp u64/pos
             case gt:
                 set /p wrapAdd /p u64:1.
                 set /go false.
-            else:
+            else
                 return
                     pTypeRes:err
                         makeDiag em3DiagKind:unclosedDelimiter
@@ -398,11 +396,11 @@ v/pTypeRes/parseGenericTypeApp l/sTok/toks dcs/nm em3Span/sp u64/pos
         immu em3Type/t0
             match get /al u64:0
                 case some em3Type/x: /x.
-                case none: return pTypeRes:err makeDiag em3DiagKind:expectedType /sp.
+                case none: return pTypeRes:err makeDiag em3DiagKind:expectedType } /sp.
         immu em3Type/t1
             match get /al u64:1
                 case some em3Type/x: /x.
-                case none: return pTypeRes:err makeDiag em3DiagKind:expectedType /sp.
+                case none: return pTypeRes:err makeDiag em3DiagKind:expectedType } /sp.
         return
             pTypeRes:ok
                 structNew pTypeStep:
@@ -420,11 +418,11 @@ v/pTypeRes/parseGenericTypeApp l/sTok/toks dcs/nm em3Span/sp u64/pos
         immu em3Type/t0
             match get /al u64:0
                 case some em3Type/x: /x.
-                case none: return pTypeRes:err makeDiag em3DiagKind:expectedType /sp.
+                case none: return pTypeRes:err makeDiag em3DiagKind:expectedType } /sp.
         immu em3Type/t1
             match get /al u64:1
                 case some em3Type/x: /x.
-                case none: return pTypeRes:err makeDiag em3DiagKind:expectedType /sp.
+                case none: return pTypeRes:err makeDiag em3DiagKind:expectedType } /sp.
         return
             pTypeRes:ok
                 structNew pTypeStep:
@@ -457,13 +455,13 @@ v/pTypeRes/parseFnType l/sTok/toks u64/pos
     let u64/p wrapAdd /pos u64:1.
     match field tokAt /toks /p } kind:
         case lParen: set /p wrapAdd /p u64:1.
-        else: return pTypeRes:err makeDiag em3DiagKind:unexpectedToken /sp.
+        else return pTypeRes:err makeDiag em3DiagKind:unexpectedToken } /sp.
     let buf/em3FnTypeParam/ps bufNew em3FnTypeParam: u64:4.
     while
         match field tokAt /toks /p } kind:
             case rParen: false.
             case eof: false.
-            else: true
+            else true.
         let em3Sigil/md em3Sigil:val.
         match field tokAt /toks /p } kind:
             case tightAmp:
@@ -480,20 +478,20 @@ v/pTypeRes/parseFnType l/sTok/toks u64/pos
                     set /p wrapAdd /p u64:1.
                 else
                     set /md em3Sigil:ref.
-            else: nop.
+            else nop.
         immu pTypeStep/pt
             match parseType /toks /p
                 case err em3Diag/d: return pTypeRes:err /d.
                 case ok pTypeStep/s: /s.
         bufPush /ps
-            structNew em3FnTypeParam: mode: /md ty: field /pt val: }.
+            structNew em3FnTypeParam: mode: /md ty: field /pt val: } }.
         set /p field /pt pos:.
         match field tokAt /toks /p } kind:
             case comma: set /p wrapAdd /p u64:1.
-            else: break.
+            else break.
     match field tokAt /toks /p } kind:
         case rParen: set /p wrapAdd /p u64:1.
-        else:
+        else
             return
                 pTypeRes:err
                     makeDiag em3DiagKind:unclosedDelimiter
@@ -506,8 +504,8 @@ v/pTypeRes/parseFnType l/sTok/toks u64/pos
                     case err em3Diag/d: return pTypeRes:err /d.
                     case ok pTypeStep/rs:
                         set /p field /rs pos:.
-                        field /rs val:
-            else: mkEm3Type em3TypeKind:primDc /fmtVoid } /sp.
+                        field /rs val:.
+            else mkEm3Type em3TypeKind:primDc /fmtVoid } /sp.
     immu pModsStep/ms
         match parseRoutineMods /toks /p
             case err em3Diag/d: return pTypeRes:err /d.
@@ -530,7 +528,7 @@ v/pTypeRes/parseFnType l/sTok/toks u64/pos
 pub v/pGenRes/parseGenericParams l/sTok/toks u64/pos
     match field tokAt /toks /pos } kind:
         case slashLt: nop.
-        else:
+        else
             return
                 pGenRes:ok
                     structNew pGenStep:
@@ -545,7 +543,7 @@ pub v/pGenRes/parseGenericParams l/sTok/toks u64/pos
         immu dcs/nm
             match field /tk kind:
                 case ident dcs/s: /s.
-                else:
+                else
                     return
                         pGenRes:err
                             makeDiag em3DiagKind:expectedIdentifier
@@ -560,7 +558,7 @@ pub v/pGenRes/parseGenericParams l/sTok/toks u64/pos
                     case ok pTypeStep/ts:
                         set /bd option/em3Type:some field /ts val:.
                         set /p field /ts pos:.
-            else: nop.
+            else nop.
         bufPush /out
             structNew em3GenericParam:
                 name: /nm
@@ -572,12 +570,12 @@ pub v/pGenRes/parseGenericParams l/sTok/toks u64/pos
             case gt:
                 set /p wrapAdd /p u64:1.
                 set /go false.
-            else:
+            else
                 return
                     pGenRes:err
                         makeDiag em3DiagKind:unclosedDelimiter
                             field tokAt /toks /p } span:.
-    pGenRes:ok structNew pGenStep: val: bufFreeze /out pos: /p }.
+    pGenRes:ok structNew pGenStep: val: bufFreeze /out } pos: /p }.
 
 : Parses trailing routine/fn-type modifier clauses (`throws E`,
 : `impure with ...`, `noalloc`, `conststack`, `halts`).
@@ -620,18 +618,18 @@ pub v/pModsRes/parseRoutineMods l/sTok/toks u64/pos
                     case ident dcs/_nm:
                         bufPush /cs dcFromU128 u128:1116117.
                         set /p wrapAdd /p u64:1.
-                    else:
+                    else
                         return
                             pModsRes:err
                                 makeDiag em3DiagKind:unexpectedToken
                                     field tokAt /toks /p } span:.
                 match field tokAt /toks /p } kind:
                     case comma: set /p wrapAdd /p u64:1.
-                    else: set /more false.
+                    else set /more false.
             bufPush /out em3RoutineMod:capSet bufFreeze /cs.
         else
             set /go false.
-    pModsRes:ok structNew pModsStep: val: bufFreeze /out pos: /p }.
+    pModsRes:ok structNew pModsStep: val: bufFreeze /out } pos: /p }.
 
 : Parses a sigiled binding slot (`[Type] $x | &x | &mut x | _`).
 pub v/pSlotRes/parseBindSlot l/sTok/toks u64/pos
@@ -678,7 +676,7 @@ pub v/pSlotRes/parseBindSlot l/sTok/toks u64/pos
                             }
                         pos: wrapAdd /p u64:1
                     }.
-        else:
+        else
             if isWildAt /toks /p
                 return
                     pSlotRes:ok
@@ -735,7 +733,7 @@ pub v/pSlotRes/parseBindSlot l/sTok/toks u64/pos
                         }
                     pos: wrapAdd /p u64:1
                 }.
-        else:
+        else
             if isWildAt /toks /p
                 return
                     pSlotRes:ok
@@ -749,7 +747,7 @@ pub v/pSlotRes/parseBindSlot l/sTok/toks u64/pos
                                 }
                             pos: wrapAdd /p u64:1
                         }.
-            pSlotRes:err makeDiag em3DiagKind:expectedIdentifier field /tk1 span:.
+            pSlotRes:err makeDiag em3DiagKind:expectedIdentifier } field /tk1 span:.
 
 : Parses an EM3 match pattern (`em3Pat`).
 pub v/pPatRes/parsePat l/sTok/toks u64/pos
@@ -848,7 +846,7 @@ pub v/pPatRes/parsePat l/sTok/toks u64/pos
                 return
                     pPatRes:ok
                         structNew pPatStep:
-                            val: mkEm3Pat em3PatKind:wildcard /sp
+                            val: mkEm3Pat em3PatKind:wildcard } /sp
                             pos: /p1
                         }.
             if dcsEqAsciiIgnoreCase /nm b"true"
@@ -869,12 +867,12 @@ pub v/pPatRes/parsePat l/sTok/toks u64/pos
                 return
                     pPatRes:ok
                         structNew pPatStep:
-                            val: mkEm3Pat em3PatKind:noneLit /sp
+                            val: mkEm3Pat em3PatKind:noneLit } /sp
                             pos: /p1
                         }.
             return parseNamedPat /toks /nm /sp /p1.
-        else:
-            pPatRes:err makeDiag em3DiagKind:unexpectedToken /sp.
+        else
+            pPatRes:err makeDiag em3DiagKind:unexpectedToken } /sp.
 
 : Parses `(p1, p2, ...)` tuple pattern starting after `(`.
 v/pPatRes/parseTuplePat l/sTok/toks u64/pos em3Span/sp
@@ -884,7 +882,7 @@ v/pPatRes/parseTuplePat l/sTok/toks u64/pos em3Span/sp
         match field tokAt /toks /p } kind:
             case rParen: false.
             case eof: false.
-            else: true
+            else true.
         match parsePat /toks /p
             case err em3Diag/d: return pPatRes:err /d.
             case ok pPatStep/ps1:
@@ -892,15 +890,15 @@ v/pPatRes/parseTuplePat l/sTok/toks u64/pos em3Span/sp
                 set /p field /ps1 pos:.
         match field tokAt /toks /p } kind:
             case comma: set /p wrapAdd /p u64:1.
-            else: break.
+            else break.
     match field tokAt /toks /p } kind:
         case rParen:
             pPatRes:ok
                 structNew pPatStep:
-                    val: mkEm3Pat em3PatKind:tuplePats bufFreeze /ps } /sp
+                    val: mkEm3Pat em3PatKind:tuplePats bufFreeze /ps } } /sp
                     pos: wrapAdd /p u64:1
                 }.
-        else:
+        else
             pPatRes:err
                 makeDiag em3DiagKind:unclosedDelimiter
                     field tokAt /toks /p } span:.
@@ -913,7 +911,7 @@ v/pPatRes/parseSeqPat l/sTok/toks u64/pos em3Span/sp
         match field tokAt /toks /p } kind:
             case rBracket: false.
             case eof: false.
-            else: true
+            else true.
         match field tokAt /toks /p } kind:
             case ellipsis:
                 set /p wrapAdd /p u64:1.
@@ -936,9 +934,9 @@ v/pPatRes/parseSeqPat l/sTok/toks u64/pos em3Span/sp
                                         name: /nm
                                     }.
                         set /p wrapAdd /p u64:1.
-                    else:
+                    else
                         bufPush /its em3SeqPatItem:rest option/em3PatBind:none.
-            else:
+            else
                 match parsePat /toks /p
                     case err em3Diag/d: return pPatRes:err /d.
                     case ok pPatStep/ep:
@@ -946,15 +944,15 @@ v/pPatRes/parseSeqPat l/sTok/toks u64/pos em3Span/sp
                         set /p field /ep pos:.
         match field tokAt /toks /p } kind:
             case comma: set /p wrapAdd /p u64:1.
-            else: break.
+            else break.
     match field tokAt /toks /p } kind:
         case rBracket:
             pPatRes:ok
                 structNew pPatStep:
-                    val: mkEm3Pat em3PatKind:seqPats bufFreeze /its } /sp
+                    val: mkEm3Pat em3PatKind:seqPats bufFreeze /its } } /sp
                     pos: wrapAdd /p u64:1
                 }.
-        else:
+        else
             pPatRes:err
                 makeDiag em3DiagKind:unclosedDelimiter
                     field tokAt /toks /p } span:.
@@ -971,7 +969,7 @@ v/pPatRes/parseNamedPat l/sTok/toks dcs/nm em3Span/sp u64/pos
             immu dcs/mnm
                 match field /mt kind:
                     case ident dcs/s: /s.
-                    else:
+                    else
                         return
                             pPatRes:err
                                 makeDiag em3DiagKind:expectedIdentifier
@@ -986,7 +984,7 @@ v/pPatRes/parseNamedPat l/sTok/toks dcs/nm em3Span/sp u64/pos
                         member: em3Sym:ident /mnm
                     }.
             set /sym em3Sym:absent.
-        else: nop.
+        else nop.
     match field tokAt /toks /p } kind:
         case lParen:
             set /p wrapAdd /p u64:1.
@@ -995,16 +993,16 @@ v/pPatRes/parseNamedPat l/sTok/toks dcs/nm em3Span/sp u64/pos
                 match field tokAt /toks /p } kind:
                     case rParen: false.
                     case eof: false.
-                    else: true
+                    else true.
                 let option/em3Sym/fnm option/em3Sym:none.
                 match field tokAt /toks /p } kind:
                     case ident dcs/f0:
-                        match field tokAt /toks wrapAdd /p u64:1 } kind:
+                        match field tokAt /toks wrapAdd /p u64:1 } } kind:
                             case colon:
                                 set /fnm option/em3Sym:some em3Sym:ident /f0.
                                 set /p wrapAdd /p u64:2.
-                            else: nop.
-                    else: nop.
+                            else nop.
+                    else nop.
                 match parsePat /toks /p
                     case err em3Diag/d: return pPatRes:err /d.
                     case ok pPatStep/fp:
@@ -1016,30 +1014,28 @@ v/pPatRes/parseNamedPat l/sTok/toks dcs/nm em3Span/sp u64/pos
                         set /p field /fp pos:.
                 match field tokAt /toks /p } kind:
                     case comma: set /p wrapAdd /p u64:1.
-                    else: break.
+                    else break.
             match field tokAt /toks /p } kind:
                 case rParen:
+                    immu em3CtorPatData/cp
+                        structNew em3CtorPatData:
+                            headType: option/em3Type:none
+                            headScoped: /hs
+                            headSym: /sym
+                            fields: bufFreeze /fs
+                        }.
                     return
                         pPatRes:ok
                             structNew pPatStep:
-                                val:
-                                    mkEm3Pat
-                                        em3PatKind:ctorPat
-                                            structNew em3CtorPatData:
-                                                headType: option/em3Type:none
-                                                headScoped: /hs
-                                                headSym: /sym
-                                                fields: bufFreeze /fs
-                                            }
-                                        /sp
+                                val: mkEm3Pat em3PatKind:ctorPat /cp } /sp
                                 pos: wrapAdd /p u64:1
                             }.
-                else:
+                else
                     return
                         pPatRes:err
                             makeDiag em3DiagKind:unclosedDelimiter
                                 field tokAt /toks /p } span:.
-        else:
+        else
             match /hs
                 case some em3ScopedRef/sr:
                     pPatRes:ok
@@ -1048,17 +1044,15 @@ v/pPatRes/parseNamedPat l/sTok/toks dcs/nm em3Span/sp u64/pos
                             pos: /p
                         }.
                 case none:
+                    immu em3CtorPatData/cp
+                        structNew em3CtorPatData:
+                            headType: option/em3Type:none
+                            headScoped: option/em3ScopedRef:none
+                            headSym: /sym
+                            fields: l/em3PatField: }
+                        }.
                     pPatRes:ok
                         structNew pPatStep:
-                            val:
-                                mkEm3Pat
-                                    em3PatKind:ctorPat
-                                        structNew em3CtorPatData:
-                                            headType: option/em3Type:none
-                                            headScoped: option/em3ScopedRef:none
-                                            headSym: /sym
-                                            fields: l/em3PatField: }
-                                        }
-                                    /sp
+                            val: mkEm3Pat em3PatKind:ctorPat /cp } /sp
                             pos: /p
                         }.
