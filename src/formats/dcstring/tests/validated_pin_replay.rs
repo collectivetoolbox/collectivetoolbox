@@ -1722,11 +1722,19 @@ fn test_dc_1936_pre_dcmixed3_wrapper_normalizes_yield_frame_streaming()
 
     let mut s1 = String::new();
     for (idx, &b) in frame1.iter().enumerate() {
-        let _ = writeln!(s1, "        (i32.store8 {} {b})", 512 + idx);
+        let _ = writeln!(
+            s1,
+            "        (i32.store8 {} {b})",
+            512_usize.saturating_add(idx)
+        );
     }
     let mut s2 = String::new();
     for (idx, &b) in frame2.iter().enumerate() {
-        let _ = writeln!(s2, "        (i32.store8 {} {b})", 640 + idx);
+        let _ = writeln!(
+            s2,
+            "        (i32.store8 {} {b})",
+            640_usize.saturating_add(idx)
+        );
     }
     // Cell 64 tracks phase (0 -> yield frame1 with status 1; 1 -> complete frame2 with status 0).
     let wat = format!(
