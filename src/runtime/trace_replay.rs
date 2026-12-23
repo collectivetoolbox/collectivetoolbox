@@ -1366,7 +1366,7 @@ mod tests {
     fn test_gate3_async_event_ordering_prefix_invariance_and_vertical_migration()
     -> Result<()> {
         use ctb_formats_dcstring::{
-            DcChar, DcMixedEncode, DcWasmResourceLimits, LedgerNode,
+            DcChar, DcMixedEncode, DcWasmResourceLimits, GraphNode,
         };
 
         let i32_dc = DcChar::from_u128(crate::FormatId::I32.dc_id().unwrap());
@@ -1620,7 +1620,7 @@ mod tests {
 
         let _ = (
             DcWasmResourceLimits::default(),
-            LedgerNode {
+            GraphNode {
                 id: 0,
                 tokens: Vec::new(),
                 comment: String::new(),

@@ -152,7 +152,7 @@ fn assign_and_update_standalone_converter_dc_ids(
         return Ok(StagelAllocStats::default());
     }
 
-    // Dry-run compile each unassigned standalone converter BEFORE allocating permanent ledger nodes.
+    // Dry-run compile each unassigned standalone converter BEFORE allocating permanent graph nodes.
     for (idx, cf) in unassigned.iter().enumerate() {
         let placeholder_id =
             SYSTEM_REGION_END.saturating_sub(u128::try_from(idx)?);
@@ -496,9 +496,9 @@ pub fn assign_and_update_stagel_dc_ids(
 
 /// In-memory equivalent of [`assign_and_update_stagel_dc_ids`] for unit tests.
 pub fn assign_stagel_dc_ids_in_memory(
-    mut existing_nodes: Vec<LedgerNode>,
+    mut existing_nodes: Vec<GraphNode>,
     files: &mut [DiscoveredStagelFile],
-) -> Result<(Vec<LedgerNode>, StagelAllocStats)> {
+) -> Result<(Vec<GraphNode>, StagelAllocStats)> {
     let mut total_entities_allocated = 0usize;
     let mut touched_file_indices = BTreeSet::new();
     let mut validated_current = false;
@@ -570,7 +570,7 @@ mod tests {
     use super::*;
     use crate::dc::{DC_SUPERSEDES, DC_WASM_START};
     use crate::global_graph_layout::SYSTEM_REGION_START;
-    use crate::graph_ledger::encode_statement_tokens;
+    use crate::graph_store::encode_statement_tokens;
     use crate::stagel3::ast::{RoutineDecl, TopDecl};
     use crate::stagel3::dc_tokens::{
         decode_anon_routine_from_dc_tokens_at_line, format_top_decl_to_sl3,
@@ -630,7 +630,7 @@ mod tests {
             ),
         ];
 
-        // 1. Initial auto-allocation + ledger reconciliation
+        // 1. Initial auto-allocation + graph reconciliation
         let (nodes1, alloc1, stats1) = reconcile_stagel_and_csv_in_memory(
             Vec::new(),
             &mut files,
@@ -839,7 +839,7 @@ mod tests {
             ),
         ];
 
-        // 1. Allocate permanent Dcs (two-pass struct-first) and reconcile ledger
+        // 1. Allocate permanent Dcs (two-pass struct-first) and reconcile graph
         let (nodes1, alloc1, _) = reconcile_stagel_and_csv_in_memory(
             Vec::new(),
             &mut files,

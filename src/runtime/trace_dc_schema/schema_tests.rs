@@ -1233,7 +1233,7 @@ fn test_outer_supervisor_deny_excluded_from_log_and_pure_cap_pinned_quota_layer(
 #[crate::ctb_test]
 fn test_replay_pin_authority_narrows_head_resolver_and_rejects_contradictory_pins()
 -> Result<()> {
-    use ctb_formats_dcstring::{DcShorthand, LedgerNode, SeedGraphIndex};
+    use ctb_formats_dcstring::{DcShorthand, GraphNode, SeedGraphIndex};
     use ctb_formats_dcstring::syntax::DatasetRuleResolver;
 
     let base_sg = SeedGraphIndex::shared()?;
@@ -1245,13 +1245,13 @@ fn test_replay_pin_authority_narrows_head_resolver_and_rejects_contradictory_pin
     let pin_v2 = base_wm.saturating_add(20);
 
     let mut nodes = base_sg.nodes().to_vec();
-    nodes.push(LedgerNode {
+    nodes.push(GraphNode {
         id: pin_v1,
         tokens: vec![DcShorthand::Short(260), DcShorthand::Unicode(0x31), DcShorthand::Short(261)],
         comment: String::new(),
         created_ns: None,
     });
-    nodes.push(LedgerNode {
+    nodes.push(GraphNode {
         id: pin_v2,
         tokens: vec![DcShorthand::Short(260), DcShorthand::Unicode(0x32), DcShorthand::Short(261)],
         comment: String::new(),

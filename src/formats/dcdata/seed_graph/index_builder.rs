@@ -33,7 +33,7 @@ impl SeedGraphIndex {
     /// Builds a `SeedGraphIndex` from `nodes` and a custom set of single-valued property Dcs.
     #[must_use]
     pub fn from_nodes_with_single_props(
-        nodes: Vec<LedgerNode>,
+        nodes: Vec<GraphNode>,
         single_valued_props: &HashSet<DcShorthand>,
     ) -> Self {
         let sh_supersedes = sh(DC_SUPERSEDES);
@@ -923,15 +923,15 @@ impl SeedGraphIndex {
         self.nodes.len()
     }
 
-    /// Returns a slice of all loaded `LedgerNode`s.
+    /// Returns a slice of all loaded `GraphNode`s.
     #[must_use]
-    pub fn nodes(&self) -> &[LedgerNode] {
+    pub fn nodes(&self) -> &[GraphNode] {
         &self.nodes
     }
 
-    /// Looks up a `LedgerNode` by its global node ID (`u128`).
+    /// Looks up a `GraphNode` by its global node ID (`u128`).
     #[must_use]
-    pub fn get_node(&self, id: u128) -> Option<&LedgerNode> {
+    pub fn get_node(&self, id: u128) -> Option<&GraphNode> {
         let &idx = self.node_index_by_id.get(&id)?;
         self.nodes.get(idx)
     }
@@ -1015,10 +1015,10 @@ impl SeedGraphIndex {
     }
 
     /// Resolves `id` through any active `Dc 591` (`Supersedes`) chain within this snapshot
-    /// and returns the active terminal `LedgerNode`, or `None` if `id` is unknown, retracted
+    /// and returns the active terminal `GraphNode`, or `None` if `id` is unknown, retracted
     /// (`Dc 592`), or outside the snapshot.
     #[must_use]
-    pub fn get_active_node(&self, id: u128) -> Option<&LedgerNode> {
+    pub fn get_active_node(&self, id: u128) -> Option<&GraphNode> {
         let resolved_id = self.resolve_latest_node_id(id)?;
         self.get_node(resolved_id)
     }
@@ -1216,10 +1216,10 @@ mod tests {
         DC_RANGE, DC_SEMANTIC_DECOMPOSITION,
     };
     use crate::dc_def::{BidiClass, DcDefn, GeneralCategory};
-    use crate::graph_ledger::{
+    use crate::graph_store::{
         encode_integer_value_tokens, encode_nodes_to_ctbnbdl_bytes,
         encode_statement_tokens, encode_string_value_tokens,
-        update_ledger_in_memory,
+        update_graph_in_memory,
     };
     use crate::syntax::parse_dc_syntax;
     use ctb_utilities::format_id::DC_FILE_EXTENSION;
@@ -1277,7 +1277,7 @@ mod tests {
         let scripts = BTreeSet::from([".Semantic".to_string()]);
 
         // Revision 1
-        let (nodes1, _) = update_ledger_in_memory(
+        let (nodes1, _) = update_graph_in_memory(
             Vec::new(),
             &[defn.clone()],
             &[],
@@ -1336,7 +1336,7 @@ mod tests {
 
         // Revision 2: update name to v2 (supersedes v1)
         defn.name = "Name v2".to_string();
-        let (nodes2, _) = update_ledger_in_memory(
+        let (nodes2, _) = update_graph_in_memory(
             nodes1,
             &[defn.clone()],
             &[],
@@ -1357,7 +1357,7 @@ mod tests {
         defn.is_deprecated = false;
         defn.decompositions.clear();
         let (nodes3, _) =
-            update_ledger_in_memory(nodes2, &[defn], &[], &scripts, None)?;
+            update_graph_in_memory(nodes2, &[defn], &[], &scripts, None)?;
 
         // Roundtrip through `.ctbnbdl` binary encoding and load via `from_ctbnbdl_bytes`
         let bundle_bytes = encode_nodes_to_ctbnbdl_bytes(&nodes3)?;
@@ -1418,13 +1418,13 @@ mod tests {
         let id3 = SYSTEM_REGION_START + 3;
 
         let nodes = vec![
-            LedgerNode {
+            GraphNode {
                 id: id0,
                 tokens: encode_string_value_tokens("test"),
                 comment: String::new(),
                 created_ns: None,
             },
-            LedgerNode {
+            GraphNode {
                 id: id1,
                 tokens: encode_statement_tokens(
                     sh(DC_IS_SUBTYPE_OF),
@@ -1434,7 +1434,7 @@ mod tests {
                 comment: String::new(),
                 created_ns: None,
             },
-            LedgerNode {
+            GraphNode {
                 id: id2,
                 tokens: encode_statement_tokens(
                     sh(DC_RETRACTS),
@@ -1444,7 +1444,7 @@ mod tests {
                 comment: String::new(),
                 created_ns: None,
             },
-            LedgerNode {
+            GraphNode {
                 id: id3,
                 tokens: encode_statement_tokens(
                     sh(DC_RETRACTS),
@@ -1480,7 +1480,7 @@ mod tests {
             (candidate_one, candidate_two),
             (candidate_two, candidate_one),
         ] {
-            let mut nodes = crate::graph_ledger::load_ledger_nodes_from_str(
+            let mut nodes = crate::graph_store::load_graph_nodes_from_str(
                 &format!(
                     "l{original_id}: u78\nl{candidate_one}: 587 900 901\nl{candidate_two}: 587 900 902\nl{ambiguity_id}: 348 310 275 l{first} 312 l{second} 311\nl{supersession_id}: 591 l{ambiguity_id} l{original_id}\nl{reference_id}: 588 900 l{candidate_one}\n"
                 ),
@@ -1507,7 +1507,7 @@ mod tests {
                 DcShorthand::Long(candidate_one)
             ));
 
-            nodes.extend(crate::graph_ledger::load_ledger_nodes_from_str(
+            nodes.extend(crate::graph_store::load_graph_nodes_from_str(
                 &format!("l{retraction_id}: 592 615 l{candidate_one}\n"),
                 "ambiguity-test",
             )?);
@@ -1546,7 +1546,7 @@ mod tests {
         let (active_nodes, _) =
             crate::ctbnbdl::partition_active_and_inactive_nodes_with(
                 &full_index.nodes,
-                crate::graph_ledger::default_ctbnbdl_framing_dcs(),
+                crate::graph_store::default_ctbnbdl_framing_dcs(),
             );
         let active_index = SeedGraphIndex::from_nodes(active_nodes);
 
@@ -1641,13 +1641,13 @@ mod tests {
         // 5. Verify committed journal provenance and allocated .ctbnode-incoming files across the repository.
         let repo_root = crate::updater::find_repository_root()?;
         let prov_map =
-            crate::graph_ledger::inbox::verify_repo_committed_node_provenance(
+            crate::graph_store::inbox::verify_repo_committed_node_provenance(
                 &repo_root,
             )?;
         for node_id in 8_589_952_425..=8_589_958_343 {
             assert_eq!(
                 prov_map.owner(node_id),
-                crate::graph_ledger::inbox::NodeProvenance::Csv,
+                crate::graph_store::inbox::NodeProvenance::Csv,
                 "Expected recovered/reconciled node l{node_id} to have Csv provenance"
             );
         }
@@ -1683,13 +1683,13 @@ mod tests {
         let subj2 = DcShorthand::Short(902);
 
         let nodes = vec![
-            LedgerNode {
+            GraphNode {
                 id: val_a,
                 tokens: tok_a.clone(),
                 comment: String::new(),
                 created_ns: None,
             },
-            LedgerNode {
+            GraphNode {
                 id: has_a,
                 tokens: encode_statement_tokens(
                     sh(DC_HAS_A),
@@ -1699,7 +1699,7 @@ mod tests {
                 comment: String::new(),
                 created_ns: None,
             },
-            LedgerNode {
+            GraphNode {
                 id: has_val_old,
                 tokens: encode_statement_tokens(
                     sh(DC_HAS_VALUE),
@@ -1709,13 +1709,13 @@ mod tests {
                 comment: String::new(),
                 created_ns: None,
             },
-            LedgerNode {
+            GraphNode {
                 id: val_b,
                 tokens: tok_b.clone(),
                 comment: String::new(),
                 created_ns: None,
             },
-            LedgerNode {
+            GraphNode {
                 id: has_val_new,
                 tokens: encode_statement_tokens(
                     sh(DC_HAS_VALUE),
@@ -1725,7 +1725,7 @@ mod tests {
                 comment: String::new(),
                 created_ns: None,
             },
-            LedgerNode {
+            GraphNode {
                 id: sup_stmt,
                 tokens: encode_statement_tokens(
                     sh(DC_SUPERSEDES),
@@ -1735,7 +1735,7 @@ mod tests {
                 comment: String::new(),
                 created_ns: None,
             },
-            LedgerNode {
+            GraphNode {
                 id: extra_stmt,
                 tokens: encode_statement_tokens(
                     sh(DC_IS_BASED_ON),
@@ -1745,7 +1745,7 @@ mod tests {
                 comment: String::new(),
                 created_ns: None,
             },
-            LedgerNode {
+            GraphNode {
                 id: ret_stmt,
                 tokens: encode_statement_tokens(
                     sh(DC_RETRACTS),
@@ -1755,9 +1755,9 @@ mod tests {
                 comment: String::new(),
                 created_ns: None,
             },
-            LedgerNode {
+            GraphNode {
                 id: for_each_stmt,
-                tokens: crate::graph_ledger::encode_for_each_statement_tokens(
+                tokens: crate::graph_store::encode_for_each_statement_tokens(
                     sh(DC_IS_STABLE),
                     sh(DC_THIS_ELEMENT),
                     sh(DC_BOOLEAN_TRUE),

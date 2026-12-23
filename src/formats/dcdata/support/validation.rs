@@ -84,10 +84,10 @@ pub fn validate_all_data_tables_from_repo(
 }
 
 /// Runs validation directly against live files in a repository directory, optionally
-/// checking on-disk `assets/data/graph/*.ctbnodes` synchronization (`check_ledger_sync`).
+/// checking on-disk `assets/data/graph/*.ctbnodes` synchronization (`check_graph_sync`).
 pub fn validate_all_data_tables_from_repo_with_options(
     repo_root: &Path,
-    check_ledger_sync: bool,
+    check_graph_sync: bool,
 ) -> ValidationReport {
     let mut report = ValidationReport::new();
 
@@ -267,14 +267,14 @@ pub fn validate_all_data_tables_from_repo_with_options(
         );
     }
 
-    // 8. Validate StageL 3 PSR-4 files, `: @dc` ledger bindings, and Gate 4 `.WASM` boundaries
+    // 8. Validate StageL 3 PSR-4 files, `: @dc` graph bindings, and Gate 4 `.WASM` boundaries
     crate::support::stagel_dc_alloc::validate_stagel_and_system_graph_in_repo_with_options(
         repo_root,
         &repo_root.join("src/formats/dcdata/data-src"),
         &known_dc_ids,
         &known_format_ids,
         Some(&format_registry),
-        check_ledger_sync,
+        check_graph_sync,
         &mut report,
     );
 

@@ -72,8 +72,8 @@ use crate::dc::{
 };
 use crate::sha2::{Digest, Sha256};
 
-use crate::graph_ledger::{
-    ForEachTargetSpan, LedgerNode, MAX_NODES_PER_CHUNK, SeedEntityKey,
+use crate::graph_store::{
+    ForEachTargetSpan, GraphNode, MAX_NODES_PER_CHUNK, SeedEntityKey,
     chunk_filename_for_node_id, decode_ctbnbdl_bundle,
     decode_ctbnbdl_bundle_resilient, decode_integer_value_tokens,
     decode_string_value_tokens, find_closed_delimited_span,
@@ -163,7 +163,7 @@ pub enum SystemWasmSubstituteTargetKind {
     SupervisorKernel,
     /// Standalone uncontextualized `.WASM` module decomposition on a subject Dc.
     StandaloneWasm,
-    /// Standalone unowned `.WASM` value node (`Dc 1927..Dc 1928`) directly in `LedgerNode`.
+    /// Standalone unowned `.WASM` value node (`Dc 1927..Dc 1928`) directly in `GraphNode`.
     StandaloneWasmValueNode {
         /// Global node ID of the `.WASM` value node.
         node_id: u128,
@@ -238,7 +238,7 @@ pub struct SystemWasmSubstituteTarget {
 }
 
 /// Vantage-point-agnostic runnable WebAssembly snapshot discovered across all
-/// revisions present in an arbitrary [`LedgerNode`] slice.
+/// revisions present in an arbitrary [`GraphNode`] slice.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GraphWasmSubstituteSnapshot {
     /// Discovered runnable target.
@@ -249,7 +249,7 @@ pub struct GraphWasmSubstituteSnapshot {
     pub is_head: bool,
     /// Deterministic SHA-256 hex digest of this target's semantic source + compiler closure.
     pub revision_sha256_hex: String,
-    /// Inclusive `[min_pin_node_id, max_pin_node_id]` spans within the input ledger slice
+    /// Inclusive `[min_pin_node_id, max_pin_node_id]` spans within the input graph slice
     /// during which this exact revision closure is active and untouched by subsequent code edits.
     pub active_pin_spans: Vec<(u128, u128)>,
 }
@@ -277,8 +277,8 @@ pub struct StagelRoutineGraphMeta {
 pub struct SeedGraphIndex {
     /// Monotonic process-unique identifier for fast per-snapshot memoization keys.
     pub(crate) instance_id: u64,
-    /// All loaded `LedgerNode`s in ascending ID order.
-    pub(crate) nodes: Vec<LedgerNode>,
+    /// All loaded `GraphNode`s in ascending ID order.
+    pub(crate) nodes: Vec<GraphNode>,
     /// Maps node ID (`u128`) to its index in `nodes`.
     pub(crate) node_index_by_id: HashMap<u128, usize>,
     /// Maps a superseded node ID (`old_id`) to the statement node ID (`new_id`)
@@ -378,7 +378,7 @@ pub struct SeedGraphIndex {
     pub(crate) bundled_origin_node_ids: HashSet<u128>,
     /// `true` when loaded from the runtime asset bundle (`ctoolbox.rsrc` /
     /// `system_graph_history.rsrc`), rather than constructed from an in-memory
-    /// or synthetic `LedgerNode` slice.
+    /// or synthetic `GraphNode` slice.
     pub(crate) from_asset_bundle: bool,
     /// Maps a superseded node ID (`old_id`) to the statement node ID (`supersede_stmt_id`)
     /// of the `Dc 591` `"Supersedes"` statement itself.
@@ -414,7 +414,7 @@ pub(crate) struct RawNodePostingIndex {
 }
 
 impl RawNodePostingIndex {
-    fn build(nodes: &[LedgerNode]) -> Self {
+    fn build(nodes: &[GraphNode]) -> Self {
         let mut by_exact_tokens: HashMap<Vec<DcShorthand>, Vec<u128>> =
             HashMap::with_capacity(nodes.len());
         let mut by_token: HashMap<DcShorthand, Vec<u32>> = HashMap::new();
@@ -507,7 +507,7 @@ pub fn parse_ambiguous_values_tokens(
 /// and `retracted_by` (`old_id -> retract_stmt_id`), across `nodes` in reverse chronological order.
 #[must_use]
 pub fn compute_effective_inactive_ids(
-    nodes: &[LedgerNode],
+    nodes: &[GraphNode],
 ) -> (HashSet<u128>, HashMap<u128, u128>, HashMap<u128, u128>) {
     let sh_supersedes = sh(DC_SUPERSEDES);
     let sh_retracts = sh(DC_RETRACTS);
@@ -643,7 +643,7 @@ impl SeedGraphIndex {
             }
         }
 
-        let filtered: Vec<LedgerNode> = self
+        let filtered: Vec<GraphNode> = self
             .nodes
             .iter()
             .filter(|node| node.id <= pin_id)
@@ -962,9 +962,9 @@ impl SeedGraphIndex {
     /// node lists, enforcing snapshot bounds and historical bundle completeness.
     pub fn from_active_and_history_nodes_at_most_recent(
         active_most_recent: Option<u128>,
-        active_nodes: Vec<LedgerNode>,
+        active_nodes: Vec<GraphNode>,
         history_most_recent: Option<u128>,
-        history_nodes: Vec<LedgerNode>,
+        history_nodes: Vec<GraphNode>,
         most_recent_node_id: u128,
     ) -> Result<Self> {
         Self::from_active_and_history_nodes_at_most_recent_with_recovery(
@@ -979,9 +979,9 @@ impl SeedGraphIndex {
 
     fn from_active_and_history_nodes_at_most_recent_with_recovery(
         active_most_recent: Option<u128>,
-        active_nodes: Vec<LedgerNode>,
+        active_nodes: Vec<GraphNode>,
         history_most_recent: Option<u128>,
-        history_nodes: Vec<LedgerNode>,
+        history_nodes: Vec<GraphNode>,
         most_recent_node_id: u128,
         recover_graph: bool,
     ) -> Result<Self> {
@@ -1060,7 +1060,7 @@ impl SeedGraphIndex {
 
     fn load_merged_nodes_with_history_and_recovery(
         recover_graph: bool,
-    ) -> Result<(Option<u128>, Vec<LedgerNode>)> {
+    ) -> Result<(Option<u128>, Vec<GraphNode>)> {
         let (active_most_recent, active_nodes) =
             Self::load_nodes_from_asset_dir(
                 SEED_GRAPH_ASSET_GLOB,
@@ -1087,10 +1087,10 @@ impl SeedGraphIndex {
 
     fn merge_active_and_history_nodes(
         active_most_recent: Option<u128>,
-        active_nodes: Vec<LedgerNode>,
+        active_nodes: Vec<GraphNode>,
         history_most_recent: Option<u128>,
-        history_nodes: Vec<LedgerNode>,
-    ) -> Result<(Option<u128>, Vec<LedgerNode>)> {
+        history_nodes: Vec<GraphNode>,
+    ) -> Result<(Option<u128>, Vec<GraphNode>)> {
         let bundle_most_recent = active_most_recent.max(history_most_recent);
         if history_nodes.is_empty() {
             return Ok((bundle_most_recent, active_nodes));
@@ -1126,7 +1126,7 @@ impl SeedGraphIndex {
         fallback_key: Option<&str>,
         require_non_empty: bool,
         recover_graph: bool,
-    ) -> Result<(Option<u128>, Vec<LedgerNode>)> {
+    ) -> Result<(Option<u128>, Vec<GraphNode>)> {
         let raw_paths = ctb_storage_asset_bundle::find_assets(glob_pattern)
             .with_context(|| {
                 format!(
@@ -1178,7 +1178,7 @@ impl SeedGraphIndex {
         }
         keyed_paths.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
 
-        let mut all_nodes: Vec<LedgerNode> = Vec::new();
+        let mut all_nodes: Vec<GraphNode> = Vec::new();
         let mut max_most_recent: Option<u128> = None;
         for (expected_first_id, asset_path) in keyed_paths {
             let bytes = ctb_storage_asset_bundle::get_asset(&asset_path)
@@ -1326,19 +1326,19 @@ impl SeedGraphIndex {
         Ok((index, warnings))
     }
 
-    /// Builds a `SeedGraphIndex` from an ordered list of `LedgerNode`s using the default
+    /// Builds a `SeedGraphIndex` from an ordered list of `GraphNode`s using the default
     /// single-valued property set.
     #[must_use]
-    pub fn from_nodes(nodes: Vec<LedgerNode>) -> Self {
+    pub fn from_nodes(nodes: Vec<GraphNode>) -> Self {
         let single_props = single_valued_property_set();
         Self::from_nodes_with_single_props(nodes, &single_props)
     }
 
-    /// Builds a `SeedGraphIndex` from an ordered list of host-authenticated bundled `LedgerNode`s
+    /// Builds a `SeedGraphIndex` from an ordered list of host-authenticated bundled `GraphNode`s
     /// (loaded from `ctoolbox.rsrc` / `system_graph_history.rsrc`), marking all supplied System-region
     /// nodes as having authenticated bundled origin.
     #[must_use]
-    pub fn from_bundled_nodes(nodes: Vec<LedgerNode>) -> Self {
+    pub fn from_bundled_nodes(nodes: Vec<GraphNode>) -> Self {
         let bundled_ids: HashSet<u128> = nodes
             .iter()
             .filter(|n| {
@@ -1352,10 +1352,10 @@ impl SeedGraphIndex {
     }
 
     /// Builds a `SeedGraphIndex` pinned to `most_recent_node_id` from an ordered list of
-    /// host-authenticated bundled `LedgerNode`s without marking `from_asset_bundle`.
+    /// host-authenticated bundled `GraphNode`s without marking `from_asset_bundle`.
     #[must_use]
     pub fn from_bundled_nodes_at_most_recent(
-        nodes: Vec<LedgerNode>,
+        nodes: Vec<GraphNode>,
         most_recent_node_id: u128,
     ) -> Self {
         let mut index =
@@ -1381,12 +1381,12 @@ impl SeedGraphIndex {
     /// and historical bundles.
     pub fn load_merged_nodes_from_disk_graph_dir(
         graph_dir: &Path,
-    ) -> Result<Vec<LedgerNode>> {
+    ) -> Result<Vec<GraphNode>> {
         fn read_dir_bundles(
             dir: &Path,
             require_non_empty: bool,
             recover_graph: bool,
-        ) -> Result<(Option<u128>, Vec<LedgerNode>)> {
+        ) -> Result<(Option<u128>, Vec<GraphNode>)> {
             if !dir.exists() {
                 if require_non_empty {
                     bail!(
@@ -1431,7 +1431,7 @@ impl SeedGraphIndex {
                 return Ok((None, Vec::new()));
             }
             keyed.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
-            let mut all_nodes: Vec<LedgerNode> = Vec::new();
+            let mut all_nodes: Vec<GraphNode> = Vec::new();
             let mut max_wm: Option<u128> = None;
             for (expected_first_id, path) in keyed {
                 let bytes = std::fs::read(&path).with_context(|| {
@@ -1548,8 +1548,8 @@ impl SeedGraphIndex {
     /// `extra_nodes` cannot supply bootstrap authority even if their numeric node IDs or
     /// self-asserted `Dc 635` provenance claims mimic bundled System nodes.
     pub fn from_bundled_and_extra_nodes(
-        bundled_nodes: Vec<LedgerNode>,
-        extra_nodes: Vec<LedgerNode>,
+        bundled_nodes: Vec<GraphNode>,
+        extra_nodes: Vec<GraphNode>,
     ) -> Result<Self> {
         let mut bundled_ids = HashSet::with_capacity(bundled_nodes.len());
         let bundled_most_recent = bundled_nodes.iter().map(|n| n.id).max();
@@ -1586,10 +1586,10 @@ impl SeedGraphIndex {
     /// with `node.id > most_recent_node_id`.
     #[must_use]
     pub fn from_nodes_at_most_recent(
-        nodes: Vec<LedgerNode>,
+        nodes: Vec<GraphNode>,
         most_recent_node_id: u128,
     ) -> Self {
-        let filtered: Vec<LedgerNode> = nodes
+        let filtered: Vec<GraphNode> = nodes
             .into_iter()
             .filter(|node| node.id <= most_recent_node_id)
             .collect();
@@ -1621,10 +1621,10 @@ mod tests {
         DC_RANGE, DC_SEMANTIC_DECOMPOSITION,
     };
     use crate::dc_def::{BidiClass, DcDefn, GeneralCategory};
-    use crate::graph_ledger::{
+    use crate::graph_store::{
         encode_integer_value_tokens, encode_nodes_to_ctbnbdl_bytes,
         encode_statement_tokens, encode_string_value_tokens,
-        update_ledger_in_memory,
+        update_graph_in_memory,
     };
     use crate::syntax::parse_dc_syntax;
     use ctb_utilities::format_id::DC_FILE_EXTENSION;
@@ -1753,7 +1753,7 @@ mod tests {
     #[crate::ctb_test]
     fn test_seed_graph_reader_recovers_from_corrupted_ctbnbdl_and_value_revisions()
     -> Result<()> {
-        let framing = crate::graph_ledger::default_ctbnbdl_framing_dcs();
+        let framing = crate::graph_store::default_ctbnbdl_framing_dcs();
 
         let id_old_val = SYSTEM_REGION_START;
         let id_corrupt = SYSTEM_REGION_START + 1;
@@ -1766,19 +1766,19 @@ mod tests {
         let id_sup_ba = SYSTEM_REGION_START + 8;
 
         let nodes = vec![
-            LedgerNode {
+            GraphNode {
                 id: id_old_val,
                 tokens: encode_string_value_tokens("old_value"),
                 comment: String::new(),
                 created_ns: Some(1_700_000_000_000_000_000),
             },
-            LedgerNode {
+            GraphNode {
                 id: id_corrupt,
                 tokens: encode_string_value_tokens("corrupted_middle_section"),
                 comment: String::new(),
                 created_ns: Some(1_700_000_001_000_000_000),
             },
-            LedgerNode {
+            GraphNode {
                 id: id_new_val,
                 tokens: encode_string_value_tokens("new_value"),
                 comment: String::new(),
@@ -1786,7 +1786,7 @@ mod tests {
             },
             // Reader must NOT assume pure-value immutability: even if a graph contains `591` on a value node,
             // it warns and resolves `id_old_val -> id_new_val` cleanly without crashing.
-            LedgerNode {
+            GraphNode {
                 id: id_sup_val,
                 tokens: encode_statement_tokens(
                     sh(DC_SUPERSEDES),
@@ -1797,7 +1797,7 @@ mod tests {
                 created_ns: Some(1_700_000_003_000_000_000),
             },
             // Nonsense / mojibake / dangling references must not crash reader indexing.
-            LedgerNode {
+            GraphNode {
                 id: id_junk,
                 tokens: vec![
                     DcShorthand::Short(4095),
@@ -1808,7 +1808,7 @@ mod tests {
                 created_ns: None,
             },
             // Even a 2-node supersession cycle must terminate cleanly (`None`) rather than looping.
-            LedgerNode {
+            GraphNode {
                 id: id_cyc_a,
                 tokens: encode_statement_tokens(
                     sh(DC_IS_BASED_ON),
@@ -1818,7 +1818,7 @@ mod tests {
                 comment: String::new(),
                 created_ns: None,
             },
-            LedgerNode {
+            GraphNode {
                 id: id_cyc_b,
                 tokens: encode_statement_tokens(
                     sh(DC_IS_BASED_ON),
@@ -1828,7 +1828,7 @@ mod tests {
                 comment: String::new(),
                 created_ns: None,
             },
-            LedgerNode {
+            GraphNode {
                 id: id_sup_ab,
                 tokens: encode_statement_tokens(
                     sh(DC_SUPERSEDES),
@@ -1838,7 +1838,7 @@ mod tests {
                 comment: String::new(),
                 created_ns: None,
             },
-            LedgerNode {
+            GraphNode {
                 id: id_sup_ba,
                 tokens: encode_statement_tokens(
                     sh(DC_SUPERSEDES),
@@ -1854,7 +1854,7 @@ mod tests {
         //    `--recover-graph`) MUST error on pure-value supersession or supersession cycles so
         //    inconsistencies cannot go unnoticed.
         let uncorrupted_bundle =
-            crate::graph_ledger::encode_nodes_to_ctbnbdl_bytes_with(
+            crate::graph_store::encode_nodes_to_ctbnbdl_bytes_with(
                 &nodes, framing,
             )?;
         let strict_semantic_err =
@@ -1869,7 +1869,7 @@ mod tests {
         //    and MUST quarantine `id_corrupt` while recovering all valid nodes under `--recover-graph`.
         let mut bundle = uncorrupted_bundle;
         let header_and_n0 =
-            crate::graph_ledger::encode_nodes_to_ctbnbdl_bytes_with(
+            crate::graph_store::encode_nodes_to_ctbnbdl_bytes_with(
                 std::slice::from_ref(&nodes[0]),
                 framing,
             )?;

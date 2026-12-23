@@ -54,7 +54,7 @@ pub mod support;
 pub mod syntax;
 
 pub use support::{
-    column_spec, format, graph_ledger, layout, report, shared, stagel_dc_alloc,
+    column_spec, format, graph_store, layout, report, shared, stagel_dc_alloc,
     updater, validation, wat,
 };
 

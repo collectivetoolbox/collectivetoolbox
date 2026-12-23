@@ -67,7 +67,7 @@ use crate::dc::{
 };
 use crate::dc_def::{BidiClass, DcDefn, FormatDetails, GeneralCategory};
 use crate::format_spec::{DcToken, FormatExpr, decode_dc_stream};
-use crate::graph_ledger::{NumericBoundValue, SeedEntityKey};
+use crate::graph_store::{NumericBoundValue, SeedEntityKey};
 use crate::seed_graph::SeedGraphIndex;
 use crate::support::syntax_ast::{
     ActionArg, CharTarget, DcSyntaxRule, NumberSubtypeConstraint, Quantifier,

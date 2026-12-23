@@ -1165,10 +1165,10 @@ mod tests {
         DC_RANGE, DC_SEMANTIC_DECOMPOSITION,
     };
     use crate::dc_def::{BidiClass, DcDefn, GeneralCategory};
-    use crate::graph_ledger::{
+    use crate::graph_store::{
         encode_integer_value_tokens, encode_nodes_to_ctbnbdl_bytes,
         encode_statement_tokens, encode_string_value_tokens,
-        update_ledger_in_memory,
+        update_graph_in_memory,
     };
     use crate::syntax::parse_dc_syntax;
     use ctb_utilities::format_id::DC_FILE_EXTENSION;
@@ -1347,12 +1347,12 @@ mod tests {
         );
         let full_index = SeedGraphIndex::load_with_history_from_asset_bundle()?;
         let repo_root = crate::updater::find_repository_root()?;
-        let raw_ledger_nodes = crate::graph_ledger::load_ledger_nodes_from_dir(
+        let raw_graph_nodes = crate::graph_store::load_graph_nodes_from_dir(
             &repo_root.join("assets/data/graph"),
         )?;
         assert_eq!(
             full_index.node_count(),
-            raw_ledger_nodes.len(),
+            raw_graph_nodes.len(),
             "Active + history .ctbnbdl bundles must account for 100% of nodes in assets/data/graph/*.ctbnodes"
         );
         assert!(
@@ -1380,7 +1380,7 @@ mod tests {
         // Revision 1: Dc 915 has syntax rule `:~ [atom_dc]`
         let mut defn = make_test_defn(915, "Test Op", "Test syntax rule op");
         defn.syntax = Some(parse_dc_syntax(":~ [atom_dc]")?);
-        let (nodes1, _) = update_ledger_in_memory(
+        let (nodes1, _) = update_graph_in_memory(
             Vec::new(),
             &[defn.clone()],
             &[],
@@ -1391,7 +1391,7 @@ mod tests {
 
         // Revision 2: Dc 915 syntax rule superseded by `:~ [atom_dc] [atom_dc]`
         defn.syntax = Some(parse_dc_syntax(":~ [atom_dc] [atom_dc]")?);
-        let (nodes2, _) = update_ledger_in_memory(
+        let (nodes2, _) = update_graph_in_memory(
             nodes1,
             &[defn.clone()],
             &[],
@@ -1404,7 +1404,7 @@ mod tests {
         // Revision 3: Dc 915 syntax rule retracted
         defn.syntax = None;
         let (nodes3, _) =
-            update_ledger_in_memory(nodes2, &[defn], &[], &scripts, None)?;
+            update_graph_in_memory(nodes2, &[defn], &[], &scripts, None)?;
         let t3 = nodes3.last().expect("Expected Revision 3 nodes").id;
         assert!(t3 > t2);
 
@@ -1517,13 +1517,13 @@ mod tests {
         // Gate 1: Require complete historical graph bundles when resolving historical pins.
         let prefix_id = SYSTEM_REGION_START;
         let prefix_nodes = vec![
-            LedgerNode {
+            GraphNode {
                 id: prefix_id,
                 tokens: Vec::new(),
                 comment: String::new(),
                 created_ns: None,
             },
-            LedgerNode {
+            GraphNode {
                 id: prefix_id.saturating_add(2),
                 tokens: Vec::new(),
                 comment: String::new(),
@@ -1547,7 +1547,7 @@ mod tests {
         let (part_active, part_history) =
             crate::ctbnbdl::partition_active_and_inactive_nodes_with(
                 &full_hist.nodes,
-                crate::graph_ledger::default_ctbnbdl_framing_dcs(),
+                crate::graph_store::default_ctbnbdl_framing_dcs(),
             );
         let missing_hist_err =
             SeedGraphIndex::from_active_and_history_nodes_at_most_recent(

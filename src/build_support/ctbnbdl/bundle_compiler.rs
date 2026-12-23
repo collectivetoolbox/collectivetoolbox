@@ -550,7 +550,7 @@ pub fn parse_for_each_statement_tokens_with(
     }
 }
 
-/// Partitions an ordered slice of `LedgerNode` entries into `(active_nodes, inactive_nodes)`
+/// Partitions an ordered slice of `GraphNode` entries into `(active_nodes, inactive_nodes)`
 /// preserving ascending node ID order in both output vectors.
 ///
 /// Inactive nodes include:
@@ -564,12 +564,12 @@ pub fn parse_for_each_statement_tokens_with(
 ///    and is not transitively referenced by any active statement.
 #[must_use]
 pub(crate) fn compute_active_node_ids_with(
-    nodes: &[LedgerNode],
+    nodes: &[GraphNode],
     framing: CtbnbdlFramingDcs,
 ) -> std::collections::HashSet<u128> {
     use std::collections::{HashMap, HashSet};
 
-    let mut node_by_id: HashMap<u128, &LedgerNode> =
+    let mut node_by_id: HashMap<u128, &GraphNode> =
         HashMap::with_capacity(nodes.len());
     for node in nodes {
         node_by_id.insert(node.id, node);
@@ -761,7 +761,7 @@ pub(crate) fn compute_active_node_ids_with(
 
 /// Filters `nodes` in place to keep only active nodes (avoiding cloning token vectors).
 pub fn retain_active_nodes_in_place(
-    nodes: &mut Vec<LedgerNode>,
+    nodes: &mut Vec<GraphNode>,
     framing: CtbnbdlFramingDcs,
 ) {
     let active_ids = compute_active_node_ids_with(nodes, framing);
@@ -771,9 +771,9 @@ pub fn retain_active_nodes_in_place(
 /// Partitions `nodes` into `(active_nodes, inactive_nodes)` in ascending ID order.
 #[must_use]
 pub fn partition_active_and_inactive_nodes_with(
-    nodes: &[LedgerNode],
+    nodes: &[GraphNode],
     framing: CtbnbdlFramingDcs,
-) -> (Vec<LedgerNode>, Vec<LedgerNode>) {
+) -> (Vec<GraphNode>, Vec<GraphNode>) {
     let active_ids = compute_active_node_ids_with(nodes, framing);
     let mut active_nodes = Vec::with_capacity(active_ids.len());
     let mut inactive_nodes =
@@ -893,7 +893,7 @@ pub struct CompiledGraphBundleSets {
 /// Encodes `nodes` once into canonical chained sections and packs them into `unsplit`,
 /// `split/live`, and `split/history` `.ctbnbdl` bundle sets plus the `(node_id, sha256)` list.
 pub fn encode_all_graph_bundle_sets_with_limits(
-    nodes: &[LedgerNode],
+    nodes: &[GraphNode],
     framing: CtbnbdlFramingDcs,
     max_nodes_per_bundle: usize,
     max_bytes_per_bundle: usize,
@@ -949,7 +949,7 @@ pub fn encode_all_graph_bundle_sets_with_limits(
 
 /// Compiles all `.ctbnodes` chunk files in `src_dir` into:
 /// 1. Unsplit append-friendly `.ctbnbdl` bundle files directly in `bundles_dir`
-///    (containing all `LedgerNode`s in ascending ID order without a `Dc 641` watermark header,
+///    (containing all `GraphNode`s in ascending ID order without a `Dc 641` watermark header,
 ///    with bootstrap Markdown on the first fragment),
 /// 2. Live (active) `.ctbnbdl` bundle files in `bundles_dir/split/live/` (with `Dc 641` watermark
 ///    and bootstrap Markdown on the first fragment),
@@ -969,7 +969,7 @@ pub fn compile_graph_bundles_from_ctbnodes_dir_with_limits(
     if !src_dir.is_dir() {
         return Ok((0, 0, 0));
     }
-    let nodes = load_ledger_nodes_from_dir(src_dir)?;
+    let nodes = load_graph_nodes_from_dir(src_dir)?;
     let sets = encode_all_graph_bundle_sets_with_limits(
         &nodes,
         framing,
@@ -1068,7 +1068,7 @@ pub fn compile_ctbnodes_dir_to_ctbnbdl_with_limits(
         )
     })?;
 
-    let nodes = load_ledger_nodes_from_dir(src_dir)?;
+    let nodes = load_graph_nodes_from_dir(src_dir)?;
     let most_recent_node_id = nodes.iter().map(|n| n.id).max();
     let sections = pre_encode_chained_node_sections(&nodes, framing)?;
     let active_ids = compute_active_node_ids_with(&nodes, framing);
@@ -1120,7 +1120,7 @@ pub fn compile_inactive_ctbnodes_dir_to_ctbnbdl_with_limits(
     if !src_dir.is_dir() {
         return Ok(0);
     }
-    let nodes = load_ledger_nodes_from_dir(src_dir)?;
+    let nodes = load_graph_nodes_from_dir(src_dir)?;
     let most_recent_node_id = nodes.iter().map(|n| n.id).max();
     let sections = pre_encode_chained_node_sections(&nodes, framing)?;
     let active_ids = compute_active_node_ids_with(&nodes, framing);

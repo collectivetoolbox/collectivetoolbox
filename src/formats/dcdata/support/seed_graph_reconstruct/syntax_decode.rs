@@ -26,7 +26,7 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 )]
 use crate::utilities::*;
 
-use crate::graph_ledger::is_pattern_escaped_target_dc;
+use crate::graph_store::is_pattern_escaped_target_dc;
 
 use super::*;
 

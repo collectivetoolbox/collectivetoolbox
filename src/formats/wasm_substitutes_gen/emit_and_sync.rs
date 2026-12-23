@@ -28,7 +28,7 @@ use crate::utilities::*;
 use super::*;
 
 /// Generates all per-crate `.generated.rs` files (`<crate_subdir>/<rel_path> -> source`)
-/// for an ordered [`LedgerNode`] slice.
+/// for an ordered [`GraphNode`] slice.
 ///
 /// # Errors
 /// Returns an error if `HEAD` discovery, Stage 0 `.WASM` transpilation, or
@@ -38,18 +38,18 @@ use super::*;
     reason = "Coordinates Stage 0 .WASM emission, HEAD StageL/StageR/ComputableDcDocument graph_to_rust compilation, historical test-pin delta generation, and unified registry emission in one deterministic pass"
 )]
 pub fn generate_crate_files_for_nodes(
-    nodes: &[LedgerNode],
+    nodes: &[GraphNode],
     repo_root: Option<&Path>,
     seed_without_computable_docs: bool,
     codegen_hex: &str,
 ) -> Result<(BTreeMap<String, String>, usize)> {
-    ensure!(!nodes.is_empty(), "Supplied LedgerNode slice must not be empty");
+    ensure!(!nodes.is_empty(), "Supplied GraphNode slice must not be empty");
     let mut ordered_nodes = nodes.to_vec();
     ordered_nodes.sort_by_key(|n| n.id);
     let head_id = ordered_nodes
         .last()
         .map(|n| n.id)
-        .context("Empty ordered LedgerNode slice")?;
+        .context("Empty ordered GraphNode slice")?;
 
     let all_code_events = collect_code_event_node_ids_sorted(&ordered_nodes);
     // Reason for fallback: graphs with zero code-event statements span from the first node ID.
@@ -929,12 +929,12 @@ pub fn generate_crate_files_for_nodes(
 }
 
 /// Programmatic entrypoint generating all substitute files for an arbitrary
-/// [`LedgerNode`] slice.
+/// [`GraphNode`] slice.
 ///
 /// # Errors
 /// Returns an error if discovery or transpilation fails.
 pub fn generate_substitutes_for_nodes(
-    nodes: &[LedgerNode],
+    nodes: &[GraphNode],
     _input_sha256_hex: Option<&str>,
 ) -> Result<(BTreeMap<String, String>, usize)> {
     let codegen_hex = encode_hex_lower(&codegen_fingerprint_sha256());
@@ -1134,7 +1134,7 @@ fn sync_substitutes_dir_with_nodes(
     head_watermark_id: u128,
     codegen_digest: &[u8; 32],
     opts: &GenerateOptions,
-    load_nodes: impl FnOnce() -> Result<Vec<LedgerNode>>,
+    load_nodes: impl FnOnce() -> Result<Vec<GraphNode>>,
 ) -> Result<SyncOutcome> {
     let codegen_hex = encode_hex_lower(codegen_digest);
     // Reason for fallback: SHA-256 hex digest is always 64 ASCII chars.
@@ -1333,13 +1333,13 @@ mod tests {
         let out_dir = test_dir.join("graph-substitutes");
 
         let base = 8_589_934_592u128;
-        let node_a = LedgerNode {
+        let node_a = GraphNode {
             id: base + 5,
             tokens: make_raw_wasm_tokens(0),
             comment: String::new(),
             created_ns: None,
         };
-        let node_b = LedgerNode {
+        let node_b = GraphNode {
             id: base + 105,
             tokens: make_raw_wasm_tokens(1),
             comment: String::new(),

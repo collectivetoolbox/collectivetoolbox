@@ -685,7 +685,7 @@ mod tests {
         let mut alloc_node = |tokens: Vec<DcShorthand>| -> u128 {
             let id = next_id;
             next_id += 1;
-            nodes.push(ctb_formats_dcstring::LedgerNode {
+            nodes.push(ctb_formats_dcstring::GraphNode {
                 id,
                 tokens,
                 comment: String::new(),
@@ -851,7 +851,7 @@ mod tests {
         let mut alloc_node = |tokens: Vec<DcShorthand>| -> u128 {
             let id = next_id;
             next_id += 1;
-            nodes.push(ctb_formats_dcstring::LedgerNode {
+            nodes.push(ctb_formats_dcstring::GraphNode {
                 id,
                 tokens,
                 comment: String::new(),
@@ -1182,7 +1182,7 @@ v/l/u8/step l/u8/input
         }
         assert!(pin_v1 > head_pin && pin_v2 > pin_v1);
 
-        let v1_only_nodes: Vec<ctb_formats_dcstring::LedgerNode> =
+        let v1_only_nodes: Vec<ctb_formats_dcstring::GraphNode> =
             combined_nodes
                 .iter()
                 .filter(|n| n.id <= pin_v1)

@@ -1205,7 +1205,7 @@ pub(super) fn link_parsed_modules_with_seed_graph_and_flags(
 )]
 mod tests {
     use super::*;
-    use crate::support::graph_ledger::single_valued_property_set;
+    use crate::support::graph_store::single_valued_property_set;
     use crate::support::stagel_dc_alloc::{
         DiscoveredStagelFile, ImplStage, reconcile_stagel_and_csv_in_memory,
     };

@@ -33,8 +33,8 @@ use super::*;
 /// section digest and optional `Dc 1964` (`PreviousSectionDigest`) link.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DecodedBundleNode {
-    /// Decoded graph ledger node (`id`, `tokens`, `created_ns`).
-    pub node: LedgerNode,
+    /// Decoded graph node (`id`, `tokens`, `created_ns`).
+    pub node: GraphNode,
     /// Verified 32-byte `Dc 545` SHA-256 digest of the node's `543..544` section (`None` on bare unchecksummed v1 nodes).
     pub section_digest: Option<[u8; 32]>,
     /// Recorded 32-byte `PreviousSectionDigest` inside `543..544`, if present.
@@ -181,7 +181,7 @@ pub(crate) fn parse_record_or_region_at(
     if first_tok == framing.begin_node {
         let (id, tokens) = parse_bare_node_at(payload, pos, version, framing)?;
         out_nodes.push(DecodedBundleNode {
-            node: LedgerNode {
+            node: GraphNode {
                 id,
                 tokens,
                 comment: String::new(),
@@ -345,7 +345,7 @@ pub(crate) fn parse_record_or_region_at(
         *last_leaf_digest = Some((id, actual_digest));
 
         out_nodes.push(DecodedBundleNode {
-            node: LedgerNode {
+            node: GraphNode {
                 id,
                 tokens,
                 comment: String::new(),
@@ -826,7 +826,7 @@ pub(crate) fn decode_ctbnbdl_bundle_inner(
     bytes: &[u8],
     framing: CtbnbdlFramingDcs,
     resilient: bool,
-) -> Result<(Option<u128>, Vec<LedgerNode>, Vec<String>)> {
+) -> Result<(Option<u128>, Vec<GraphNode>, Vec<String>)> {
     let (wm, decoded, warnings) =
         decode_ctbnbdl_bundle_with_digests_inner(bytes, framing, resilient)?;
     let nodes = decoded.into_iter().map(|d| d.node).collect();
@@ -835,13 +835,13 @@ pub(crate) fn decode_ctbnbdl_bundle_inner(
 
 /// Decodes a `.ctbnbdl` (`CtbNodeBundle1`, `CtbNodeBundle2`, `CtbNodeBundle3`, or `CtbNodeBundle4`) binary buffer
 /// into its optional leading `Dc 641` system block most recent node ID and its list of
-/// `LedgerNode` entries, strictly verifying every `Dc 543..544 545` section digest and
+/// `GraphNode` entries, strictly verifying every `Dc 543..544 545` section digest and
 /// contiguous `PreviousSectionDigest` link (while emitting warnings rather than failing on
 /// stray preamble noise before the first node).
 pub fn decode_ctbnbdl_bundle_with(
     bytes: &[u8],
     framing: CtbnbdlFramingDcs,
-) -> Result<(Option<u128>, Vec<LedgerNode>)> {
+) -> Result<(Option<u128>, Vec<GraphNode>)> {
     let (most_recent_node_id, nodes, _) =
         decode_ctbnbdl_bundle_inner(bytes, framing, false)?;
     Ok((most_recent_node_id, nodes))
@@ -862,17 +862,17 @@ pub fn decode_ctbnbdl_bundle_with_digests(
 pub fn decode_ctbnbdl_bundle_resilient_with(
     bytes: &[u8],
     framing: CtbnbdlFramingDcs,
-) -> Result<(Option<u128>, Vec<LedgerNode>, Vec<String>)> {
+) -> Result<(Option<u128>, Vec<GraphNode>, Vec<String>)> {
     decode_ctbnbdl_bundle_inner(bytes, framing, true)
 }
 
 /// Decodes a `.ctbnbdl` (`CtbNodeBundle1`, `CtbNodeBundle2`, `CtbNodeBundle3`, or `CtbNodeBundle4`) binary buffer
-/// back into a list of `LedgerNode` entries (with empty comments, as `.ctbnbdl` stores only the
+/// back into a list of `GraphNode` entries (with empty comments, as `.ctbnbdl` stores only the
 /// semantic Dc stream).
 pub fn decode_nodes_from_ctbnbdl_bytes_with(
     bytes: &[u8],
     framing: CtbnbdlFramingDcs,
-) -> Result<Vec<LedgerNode>> {
+) -> Result<Vec<GraphNode>> {
     let (_most_recent, nodes) = decode_ctbnbdl_bundle_with(bytes, framing)?;
     Ok(nodes)
 }
@@ -947,13 +947,13 @@ mod tests {
         // l4: 610 l1 l3 (new Has value -> l3)
         // l5: 591 l4 l2 (Supersedes l4 over l2 -> marks l2, l5, l0 inactive!)
         let nodes = vec![
-            LedgerNode {
+            GraphNode {
                 id: base,
                 tokens: vec![DcShorthand::Unicode(111)],
                 comment: String::new(),
                 created_ns: Some(1_700_000_000_000_000_001),
             },
-            LedgerNode {
+            GraphNode {
                 id: base + 1,
                 tokens: vec![
                     DcShorthand::Short(584),
@@ -963,7 +963,7 @@ mod tests {
                 comment: String::new(),
                 created_ns: Some(1_700_000_000_000_000_002),
             },
-            LedgerNode {
+            GraphNode {
                 id: base + 2,
                 tokens: vec![
                     DcShorthand::Short(610),
@@ -973,13 +973,13 @@ mod tests {
                 comment: String::new(),
                 created_ns: Some(1_700_000_000_000_000_003),
             },
-            LedgerNode {
+            GraphNode {
                 id: base + 3,
                 tokens: vec![DcShorthand::Unicode(110)],
                 comment: String::new(),
                 created_ns: Some(1_700_000_000_000_000_004),
             },
-            LedgerNode {
+            GraphNode {
                 id: base + 4,
                 tokens: vec![
                     DcShorthand::Short(610),
@@ -989,7 +989,7 @@ mod tests {
                 comment: String::new(),
                 created_ns: Some(1_700_000_000_000_000_005),
             },
-            LedgerNode {
+            GraphNode {
                 id: base + 5,
                 tokens: vec![
                     DcShorthand::Short(591),
@@ -1217,13 +1217,13 @@ mod tests {
     {
         let framing = test_framing();
         let base = SYSTEM_REGION_START;
-        let n0 = LedgerNode {
+        let n0 = GraphNode {
             id: base,
             tokens: vec![DcShorthand::Unicode(65)],
             comment: String::new(),
             created_ns: Some(100),
         };
-        let n1 = LedgerNode {
+        let n1 = GraphNode {
             id: base + 1,
             tokens: vec![DcShorthand::Unicode(66)],
             comment: String::new(),
@@ -1369,7 +1369,7 @@ mod tests {
             ];
             // Pad with 16 NULs so it would otherwise silently mimic a valid binary frame header in V3.
             direct_tokens.resize(18, DcShorthand::Unicode(0));
-            let direct_node = LedgerNode {
+            let direct_node = GraphNode {
                 id: SYSTEM_REGION_START,
                 tokens: direct_tokens,
                 comment: String::new(),
@@ -1393,7 +1393,7 @@ mod tests {
             let (_, v4_decoded) = decode_ctbnbdl_bundle_with(&v4_bytes, framing)?;
             assert_eq!(v4_decoded, vec![direct_node]);
 
-            let escaped_in_body = LedgerNode {
+            let escaped_in_body = GraphNode {
                 id: SYSTEM_REGION_START,
                 tokens: vec![
                     DcShorthand::Short(255),
@@ -1422,7 +1422,7 @@ mod tests {
         }
 
         // Adjacent literal Dc 203 followed by Dc 203 is also ambiguous in V3 and rejected.
-        let double_203 = LedgerNode {
+        let double_203 = GraphNode {
             id: SYSTEM_REGION_START,
             tokens: vec![DcShorthand::Short(203), DcShorthand::Short(203)],
             comment: String::new(),
@@ -1438,7 +1438,7 @@ mod tests {
         );
 
         // Unambiguous standalone Dc 203 (at end of node body or followed by >= 0xF4 non-encap Dc) still succeeds.
-        let valid_node = LedgerNode {
+        let valid_node = GraphNode {
             id: SYSTEM_REGION_START,
             tokens: vec![
                 DcShorthand::Short(298),

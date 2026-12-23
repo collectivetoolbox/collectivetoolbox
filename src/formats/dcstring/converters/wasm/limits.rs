@@ -1470,7 +1470,7 @@ mod tests {
 
     #[crate::ctb_test]
     fn test_gate2_bootstrap_kernel_v1_conformance_suite() -> Result<()> {
-        use ctb_formats_dcdata::graph_ledger::LedgerNode;
+        use ctb_formats_dcdata::graph_store::GraphNode;
         use ctb_formats_dcdata::seed_graph::{
             SeedGraphIndex, compute_effective_inactive_ids,
         };
@@ -1563,7 +1563,7 @@ mod tests {
         // 3. `SeedGraphIndex` active triple lifecycle (`Dc 584`, `Dc 610`, `Dc 591`, `Dc 592`)
         //    including retracted retractions and retracted supersessions.
         let base_id = 8_589_934_592_u128;
-        let n0 = LedgerNode {
+        let n0 = GraphNode {
             id: base_id,
             tokens: vec![
                 DcShorthand::Short(584),
@@ -1573,7 +1573,7 @@ mod tests {
             comment: String::new(),
             created_ns: None,
         };
-        let n1_old_val = LedgerNode {
+        let n1_old_val = GraphNode {
             id: base_id + 1,
             tokens: vec![
                 DcShorthand::Short(610),
@@ -1583,7 +1583,7 @@ mod tests {
             comment: String::new(),
             created_ns: None,
         };
-        let n2_new_val = LedgerNode {
+        let n2_new_val = GraphNode {
             id: base_id + 2,
             tokens: vec![
                 DcShorthand::Short(610),
@@ -1593,7 +1593,7 @@ mod tests {
             comment: String::new(),
             created_ns: None,
         };
-        let n3_supersede = LedgerNode {
+        let n3_supersede = GraphNode {
             id: base_id + 3,
             tokens: vec![
                 DcShorthand::Short(591),
@@ -1603,7 +1603,7 @@ mod tests {
             comment: String::new(),
             created_ns: None,
         };
-        let n4_retract_supersede = LedgerNode {
+        let n4_retract_supersede = GraphNode {
             id: base_id + 4,
             tokens: vec![
                 DcShorthand::Short(592),
@@ -1613,7 +1613,7 @@ mod tests {
             comment: String::new(),
             created_ns: None,
         };
-        let n5_retract_n0 = LedgerNode {
+        let n5_retract_n0 = GraphNode {
             id: base_id + 5,
             tokens: vec![
                 DcShorthand::Short(592),
@@ -1623,7 +1623,7 @@ mod tests {
             comment: String::new(),
             created_ns: None,
         };
-        let n6_retract_n5 = LedgerNode {
+        let n6_retract_n5 = GraphNode {
             id: base_id + 6,
             tokens: vec![
                 DcShorthand::Short(592),

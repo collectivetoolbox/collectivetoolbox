@@ -46,7 +46,7 @@ use std::sync::Arc;
 
 use ctb_formats_dcdata::DcChar;
 use ctb_formats_dcdata::DcShorthand;
-use ctb_formats_dcdata::graph_ledger::LedgerNode;
+use ctb_formats_dcdata::graph_store::GraphNode;
 use ctb_formats_dcdata::seed_graph::{
     SYSTEM_WASM_SUBSTITUTE_DISCOVERY_VERSION, SeedGraphIndex,
     SystemWasmSubstituteTarget, SystemWasmSubstituteTargetKind,
@@ -352,7 +352,7 @@ struct DescriptorRegistration {
 }
 
 fn build_snapshot_resolver(
-    ordered_nodes: &[LedgerNode],
+    ordered_nodes: &[GraphNode],
     pin_id: u128,
     is_head: bool,
 ) -> Result<Option<(Arc<SeedGraphIndex>, Arc<DatasetRuleResolver>)>> {

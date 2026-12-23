@@ -29,13 +29,13 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 use crate::utilities::*;
 
 use super::write_state::{DuplicatePolicy, SystemGraphWriteState};
-use super::{DcShorthand, LedgerNode, sh};
+use super::{DcShorthand, GraphNode, sh};
 use crate::ctbnbdl::{
     DurableTransactionOutcome, FaultInjectionPoint, JournalRecord,
-    LEDGER_JOURNAL_REL_PATH, LedgerReadGuard, PlannedLedgerItem,
-    chunk_filename_for_node_id, ensure_ledger_journal_clean,
-    execute_durable_ledger_transaction_with_planner, inspect_ledger_journal,
-    load_ledger_nodes_from_dir, sha256_bytes_hex,
+    GRAPH_JOURNAL_REL_PATH, GraphReadGuard, PlannedGraphItem,
+    chunk_filename_for_node_id, ensure_graph_journal_clean,
+    execute_durable_graph_transaction_with_planner, inspect_graph_journal,
+    load_graph_nodes_from_dir, sha256_bytes_hex,
 };
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
@@ -44,7 +44,7 @@ use std::path::Path;
 /// Highest node ID in the initial pre-journal baseline (`17,833` nodes).
 pub const PRE_JOURNAL_BASELINE_LAST_ID: u128 = 8_589_952_424;
 
-/// Provenance ownership classification of a ledger node.
+/// Provenance ownership classification of a graph node.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum NodeProvenance {
     /// Derived from or reconciled by the CSV data tables in `src/formats/dcdata/data-src/`.
@@ -88,7 +88,7 @@ pub struct NodeProvenanceEntry {
     pub allocated_file: Option<String>,
 }
 
-/// Verified provenance ownership map across the committed ledger.
+/// Verified provenance ownership map across the committed graph.
 #[derive(Debug, Clone, Default)]
 pub struct NodeProvenanceMap {
     entries: HashMap<u128, NodeProvenanceEntry>,
@@ -264,16 +264,16 @@ pub fn parse_ctbnode_incoming_file(
 /// unrecorded files in `nodes/allocated/`.
 ///
 /// Note: Here "committed entry" means a `BATCH_PENDING` + `BATCH_COMMITTED` pair in `ledger-journal.jsonl`,
-/// not a Git commit. Pending recovery (`recover_pending_ledger_journal_with_guard`) must always run
+/// not a Git commit. Pending recovery (`recover_pending_graph_journal_with_guard`) must always run
 /// before calling this function.
 pub fn load_and_validate_node_provenance(
     repo_root: &Path,
-    nodes: &[LedgerNode],
+    nodes: &[GraphNode],
     committed_pairs: &[(JournalRecord, JournalRecord)],
 ) -> Result<NodeProvenanceMap> {
     let allocated_dir =
         repo_root.join("src/formats/dcdata/data-src/nodes/allocated");
-    let mut node_by_id: HashMap<u128, &LedgerNode> =
+    let mut node_by_id: HashMap<u128, &GraphNode> =
         HashMap::with_capacity(nodes.len());
     for node in nodes {
         node_by_id.insert(node.id, node);
@@ -290,14 +290,14 @@ pub fn load_and_validate_node_provenance(
             committed.batch_id
         );
         for item in &pending.items {
-            let Some(&ledger_node) = node_by_id.get(&item.node_id) else {
+            let Some(&graph_node) = node_by_id.get(&item.node_id) else {
                 bail!(
                     "CRITICAL: Journal BATCH_COMMITTED ({}) records node l{}, which is missing from .ctbnodes!",
                     committed.batch_id,
                     item.node_id
                 );
             };
-            let actual_line = ledger_node.format_line();
+            let actual_line = graph_node.format_line();
             ensure!(
                 actual_line == item.raw_line,
                 "CRITICAL: Node l{} in .ctbnodes ({:?}) does not match BATCH_COMMITTED ({}) raw_line ({:?})",
@@ -362,7 +362,7 @@ pub fn load_and_validate_node_provenance(
                     prov
                 );
                 ensure!(
-                    parsed_incoming.tokens == ledger_node.tokens,
+                    parsed_incoming.tokens == graph_node.tokens,
                     "CRITICAL: Token body mismatch for l{} between {} and .ctbnodes",
                     item.node_id,
                     alloc_path.display()
@@ -430,7 +430,7 @@ pub fn load_and_validate_node_provenance(
         {
             ensure!(
                 map.entries.contains_key(&node.id),
-                "CRITICAL: Ledger node l{} (> l{bootstrap_last_id}) has no BATCH_COMMITTED or in-graph provenance entry!",
+                "CRITICAL: Graph node l{} (> l{bootstrap_last_id}) has no BATCH_COMMITTED or in-graph provenance entry!",
                 node.id
             );
         }
@@ -464,12 +464,12 @@ pub fn load_and_validate_node_provenance(
 pub fn verify_repo_committed_node_provenance(
     repo_root: &Path,
 ) -> Result<NodeProvenanceMap> {
-    let read_guard = LedgerReadGuard::acquire(repo_root)?;
-    ensure_ledger_journal_clean(repo_root, &read_guard)?;
+    let read_guard = GraphReadGuard::acquire(repo_root)?;
+    ensure_graph_journal_clean(repo_root, &read_guard)?;
     let graph_dir = repo_root.join("assets/data/graph");
-    let journal_path = repo_root.join(LEDGER_JOURNAL_REL_PATH);
-    let nodes = load_ledger_nodes_from_dir(&graph_dir)?;
-    let parsed = inspect_ledger_journal(&journal_path)?;
+    let journal_path = repo_root.join(GRAPH_JOURNAL_REL_PATH);
+    let nodes = load_graph_nodes_from_dir(&graph_dir)?;
+    let parsed = inspect_graph_journal(&journal_path)?;
     load_and_validate_node_provenance(
         repo_root,
         &nodes,
@@ -478,14 +478,14 @@ pub fn verify_repo_committed_node_provenance(
 }
 
 /// Prevalidates a batch of `.dcsh` inbox files `(inbox_name, inbox_sha256, content)` in memory
-/// against `existing_nodes` and `provenance_map`, returning the planned `PlannedLedgerItem`s.
+/// against `existing_nodes` and `provenance_map`, returning the planned `PlannedGraphItem`s.
 ///
 /// Any validation failure aborts before `BATCH_PENDING` is written.
 pub fn prevalidate_and_plan_inbox_items(
-    existing_nodes: &[LedgerNode],
+    existing_nodes: &[GraphNode],
     provenance_map: &NodeProvenanceMap,
     inbox_files: &[(String, String, String)],
-) -> Result<Vec<PlannedLedgerItem>> {
+) -> Result<Vec<PlannedGraphItem>> {
     prevalidate_and_plan_inbox_items_with_pinned_timestamps(
         existing_nodes,
         provenance_map,
@@ -495,17 +495,17 @@ pub fn prevalidate_and_plan_inbox_items(
 }
 
 fn prevalidate_and_plan_inbox_items_with_pinned_timestamps(
-    existing_nodes: &[LedgerNode],
+    existing_nodes: &[GraphNode],
     provenance_map: &NodeProvenanceMap,
     inbox_files: &[(String, String, String)],
     pinned_created_ns_by_id: Option<HashMap<u128, i128>>,
-) -> Result<Vec<PlannedLedgerItem>> {
+) -> Result<Vec<PlannedGraphItem>> {
     let mut write_state = SystemGraphWriteState::from_nodes_and_provenance(
         existing_nodes,
         provenance_map.clone(),
     )
     .with_pinned_creation_timestamps(pinned_created_ns_by_id);
-    let mut planned_items: Vec<PlannedLedgerItem> =
+    let mut planned_items: Vec<PlannedGraphItem> =
         Vec::with_capacity(inbox_files.len());
 
     for (inbox_name, inbox_sha256, content) in inbox_files {
@@ -533,7 +533,7 @@ fn prevalidate_and_plan_inbox_items_with_pinned_timestamps(
 }
 
 /// Processes all `.ctbnode-incoming` files in `<repo_root>/src/formats/dcdata/data-src/nodes/inbox/`
-/// inside a single durable ledger transaction under `LedgerWriteGuard` (`LOCK_EX`).
+/// inside a single durable graph transaction under `GraphWriteGuard` (`LOCK_EX`).
 pub fn process_inbox_nodes(
     repo_root: &Path,
     required_manifest_path: Option<&Path>,
@@ -557,7 +557,7 @@ pub fn process_inbox_nodes_with_fault(
     let pinned_created_ns =
         super::extract_manifest_created_ns_map(required_manifest_path)?;
     let inbox_dir = repo_root.join("src/formats/dcdata/data-src/nodes/inbox");
-    let outcome = execute_durable_ledger_transaction_with_planner(
+    let outcome = execute_durable_graph_transaction_with_planner(
         repo_root,
         "inbox_allocation",
         "inbox",
@@ -645,18 +645,18 @@ mod tests {
     };
     use super::*;
     use crate::ctbnbdl::{
-        JOURNAL_INITIALIZED_REL_PATH, LedgerWriteGuard, TransactionManifest,
+        JOURNAL_INITIALIZED_REL_PATH, GraphWriteGuard, TransactionManifest,
         compile_nodes_slice_to_ctbnbdl_with_write_guard,
-        compute_ledger_dir_sha256, compute_nodes_slice_ledger_sha256,
-        format_chunk_filename, load_ledger_nodes_from_str,
-        recover_pending_ledger_journal, sync_highwater_shadow_ledgers,
-        write_ledger_nodes_to_dir,
+        compute_graph_dir_sha256, compute_nodes_slice_graph_sha256,
+        format_chunk_filename, load_graph_nodes_from_str,
+        recover_pending_graph_journal, sync_highwater_shadow_graphs,
+        write_graph_nodes_to_dir,
     };
     use crate::dc::DC_CANONICAL_NAME;
     use crate::dc_def::DcDefn;
-    use crate::graph_ledger::{
+    use crate::graph_store::{
         encode_statement_tokens, encode_string_value_tokens,
-        update_ledger_in_memory, update_ledger_in_memory_with_provenance,
+        update_graph_in_memory, update_graph_in_memory_with_provenance,
     };
     use crate::shared::{BidiClass, GeneralCategory};
     use crate::syntax::parse_dc_syntax;
@@ -698,7 +698,7 @@ mod tests {
         }
     }
 
-    fn setup_minimal_repo_for_inbox_tests() -> Result<(TempDir, Vec<LedgerNode>)>
+    fn setup_minimal_repo_for_inbox_tests() -> Result<(TempDir, Vec<GraphNode>)>
     {
         let tmp = TempDir::new()?;
         let root = tmp.path();
@@ -749,7 +749,7 @@ mod tests {
         let sh_prog_ident = DcShorthand::Short(574);
         for &(ident, subj) in required_idents {
             let str_id = next_id;
-            nodes.push(LedgerNode {
+            nodes.push(GraphNode {
                 id: str_id,
                 tokens: encode_string_value_tokens(ident),
                 comment: format!("{ident:?}"),
@@ -758,7 +758,7 @@ mod tests {
             next_id += 1;
 
             let has_a_id = next_id;
-            nodes.push(LedgerNode {
+            nodes.push(GraphNode {
                 id: has_a_id,
                 tokens: encode_statement_tokens(
                     framing.has_a,
@@ -771,7 +771,7 @@ mod tests {
             next_id += 1;
 
             let has_val_id = next_id;
-            nodes.push(LedgerNode {
+            nodes.push(GraphNode {
                 id: has_val_id,
                 tokens: encode_statement_tokens(
                     framing.has_value,
@@ -785,9 +785,9 @@ mod tests {
         }
 
         let graph_dir = root.join("assets/data/graph");
-        let write_guard = LedgerWriteGuard::acquire(root)?;
-        write_ledger_nodes_to_dir(&graph_dir, &nodes)?;
-        sync_highwater_shadow_ledgers(root, &nodes)?;
+        let write_guard = GraphWriteGuard::acquire(root)?;
+        write_graph_nodes_to_dir(&graph_dir, &nodes)?;
+        sync_highwater_shadow_graphs(root, &nodes)?;
         let digests = compile_nodes_slice_to_ctbnbdl_with_write_guard(
             &write_guard,
             &nodes,
@@ -795,16 +795,16 @@ mod tests {
             framing,
         )?;
 
-        let sha = compute_ledger_dir_sha256(&graph_dir)?;
+        let sha = compute_graph_dir_sha256(&graph_dir)?;
         let last_id = nodes.last().unwrap().id;
         let pending = JournalRecord {
             state: "BATCH_PENDING".to_string(),
             batch_id: "bootstrap-test".to_string(),
             kind: "bootstrap_checkpoint".to_string(),
             baseline_last_id: last_id,
-            baseline_ledger_sha256: sha.clone(),
+            baseline_graph_sha256: sha.clone(),
             final_last_id: last_id,
-            final_ledger_sha256: sha.clone(),
+            final_graph_sha256: sha.clone(),
             manifest_sha256: None,
             items: Vec::new(),
             unsplit_bundles_sha256: BTreeMap::new(),
@@ -818,9 +818,9 @@ mod tests {
             batch_id: "bootstrap-test".to_string(),
             kind: "bootstrap_checkpoint".to_string(),
             baseline_last_id: last_id,
-            baseline_ledger_sha256: sha.clone(),
+            baseline_graph_sha256: sha.clone(),
             final_last_id: last_id,
-            final_ledger_sha256: sha,
+            final_graph_sha256: sha,
             manifest_sha256: None,
             items: Vec::new(),
             unsplit_bundles_sha256: digests.unsplit_bundles_sha256,
@@ -834,7 +834,7 @@ mod tests {
             serde_json::to_string(&pending)?,
             serde_json::to_string(&committed)?
         );
-        fs::write(root.join(LEDGER_JOURNAL_REL_PATH), journal_content)?;
+        fs::write(root.join(GRAPH_JOURNAL_REL_PATH), journal_content)?;
         fs::write(root.join(JOURNAL_INITIALIZED_REL_PATH), b"initialized\n")?;
 
         Ok((tmp, nodes))
@@ -1044,7 +1044,7 @@ mod tests {
         let graph_dir = root.join("assets/data/graph");
         let marker_path = root.join(JOURNAL_INITIALIZED_REL_PATH);
         let lock_path = root.join(crate::ctbnbdl::LOCK_CANARY_REL_PATH);
-        let cache_path = root.join(crate::ctbnbdl::HIGHWATER_LEDGER_REL_PATH);
+        let cache_path = root.join(crate::ctbnbdl::HIGHWATER_GRAPH_REL_PATH);
         let marker_bytes = fs::read(&marker_path)?;
         let lock_bytes = fs::read(&lock_path)?;
         assert_eq!(fs::read_dir(root.join(".git"))?.count(), 0);
@@ -1052,7 +1052,7 @@ mod tests {
 
         fs::remove_dir_all(&cache_path)?;
         fs::remove_file(&marker_path)?;
-        assert_eq!(load_ledger_nodes_from_dir(&graph_dir)?, baseline_nodes);
+        assert_eq!(load_graph_nodes_from_dir(&graph_dir)?, baseline_nodes);
         assert!(!marker_path.exists());
         assert!(!cache_path.exists());
         fs::write(&marker_path, &marker_bytes)?;
@@ -1062,9 +1062,9 @@ mod tests {
             "# @provenance: csv\nu61 u62\n",
         )?;
         assert_eq!(process_inbox_nodes(root, None, false)?.appended_count, 1);
-        let nodes = load_ledger_nodes_from_dir(&graph_dir)?;
+        let nodes = load_graph_nodes_from_dir(&graph_dir)?;
         assert_eq!(&nodes[..baseline_nodes.len()], baseline_nodes.as_slice());
-        assert_eq!(load_ledger_nodes_from_dir(&cache_path)?, nodes);
+        assert_eq!(load_graph_nodes_from_dir(&cache_path)?, nodes);
         assert_eq!(fs::read(&marker_path)?, marker_bytes);
         assert_eq!(fs::read(&lock_path)?, lock_bytes);
         assert_eq!(fs::read_dir(root.join(".git"))?.count(), 0);
@@ -1082,7 +1082,7 @@ mod tests {
                 let graph_dir = root.join("assets/data/graph");
                 let inbox_dir =
                     root.join("src/formats/dcdata/data-src/nodes/inbox");
-                let journal_path = root.join(LEDGER_JOURNAL_REL_PATH);
+                let journal_path = root.join(GRAPH_JOURNAL_REL_PATH);
                 let baseline_journal = fs::read(&journal_path)?;
                 fs::write(
                     inbox_dir.join("01_journal.ctbnode-incoming"),
@@ -1103,7 +1103,7 @@ mod tests {
                     format!("{err:#}").contains("Simulated fault injection")
                 );
                 let parsed =
-                    crate::ctbnbdl::inspect_ledger_journal(&journal_path)?;
+                    crate::ctbnbdl::inspect_graph_journal(&journal_path)?;
                 let fragment = parsed.torn_trailing_fragment.unwrap();
                 let split_at =
                     std::str::from_utf8(&fragment)?.find(character).unwrap()
@@ -1114,14 +1114,14 @@ mod tests {
                 torn_journal.extend_from_slice(torn_fragment);
                 fs::write(&journal_path, &torn_journal)?;
                 let parsed =
-                    crate::ctbnbdl::inspect_ledger_journal(&journal_path)?;
+                    crate::ctbnbdl::inspect_graph_journal(&journal_path)?;
                 assert_eq!(parsed.valid_prefix_len, baseline_journal.len());
                 assert_eq!(
                     parsed.torn_trailing_fragment.as_deref(),
                     Some(torn_fragment)
                 );
-                load_ledger_nodes_from_dir(&graph_dir).unwrap_err();
-                recover_pending_ledger_journal(root, None, false)?;
+                load_graph_nodes_from_dir(&graph_dir).unwrap_err();
+                recover_pending_graph_journal(root, None, false)?;
                 assert_eq!(fs::read(&journal_path)?, baseline_journal);
                 assert_eq!(
                     process_inbox_nodes(root, None, false)?.appended_count,
@@ -1147,7 +1147,7 @@ mod tests {
                     format!("{err:#}").contains("Simulated fault injection")
                 );
                 let pending =
-                    crate::ctbnbdl::inspect_ledger_journal(&journal_path)?
+                    crate::ctbnbdl::inspect_graph_journal(&journal_path)?
                         .open_pending
                         .unwrap();
                 let item = &pending.items[0];
@@ -1162,7 +1162,7 @@ mod tests {
                 corrupt_complete_chunk.extend_from_slice(partial_utf8);
                 corrupt_complete_chunk.push(b'\n');
                 fs::write(&chunk_path, &corrupt_complete_chunk)?;
-                let err = recover_pending_ledger_journal(root, None, false)
+                let err = recover_pending_graph_journal(root, None, false)
                     .unwrap_err();
                 assert!(
                     format!("{err:#}")
@@ -1171,9 +1171,9 @@ mod tests {
                 assert_eq!(fs::read(&chunk_path)?, corrupt_complete_chunk);
 
                 fs::write(&chunk_path, torn_chunk)?;
-                assert!(recover_pending_ledger_journal(root, None, false)?);
+                assert!(recover_pending_graph_journal(root, None, false)?);
                 assert_eq!(fs::read(&chunk_path)?, complete_chunk);
-                let nodes = load_ledger_nodes_from_dir(&graph_dir)?;
+                let nodes = load_graph_nodes_from_dir(&graph_dir)?;
                 assert_eq!(
                     &nodes[..baseline_nodes.len()],
                     baseline_nodes.as_slice()
@@ -1184,7 +1184,7 @@ mod tests {
                     "Newly appended .ctbnodes entries must not write explanation comments"
                 );
                 let parsed =
-                    crate::ctbnbdl::inspect_ledger_journal(&journal_path)?;
+                    crate::ctbnbdl::inspect_graph_journal(&journal_path)?;
                 assert!(parsed.open_pending.is_none());
                 assert!(parsed.torn_trailing_fragment.is_none());
                 verify_repo_committed_node_provenance(root)?;
@@ -1196,7 +1196,7 @@ mod tests {
                 let mut corrupt_journal = fs::read(&journal_path)?;
                 corrupt_journal.extend_from_slice(&[0xc3, b'\n']);
                 fs::write(&journal_path, &corrupt_journal)?;
-                let err = recover_pending_ledger_journal(root, None, false)
+                let err = recover_pending_graph_journal(root, None, false)
                     .unwrap_err();
                 assert!(
                     format!("{err:#}")
@@ -1255,7 +1255,7 @@ mod tests {
         )?;
         let mut final_nodes = baseline_nodes.clone();
         for item in &planned {
-            let parsed = load_ledger_nodes_from_str(
+            let parsed = load_graph_nodes_from_str(
                 &format!("{}\n", item.raw_line),
                 &item.target_chunk,
             )?;
@@ -1270,12 +1270,12 @@ mod tests {
             kind: "inbox_allocation".to_string(),
             baseline_last_id: baseline_nodes.last().unwrap().id,
             baseline_node_count: baseline_nodes.len(),
-            baseline_ledger_sha256: compute_nodes_slice_ledger_sha256(
+            baseline_graph_sha256: compute_nodes_slice_graph_sha256(
                 &baseline_nodes,
             ),
             final_last_id: final_nodes.last().unwrap().id,
             final_node_count: final_nodes.len(),
-            final_ledger_sha256: compute_nodes_slice_ledger_sha256(
+            final_graph_sha256: compute_nodes_slice_graph_sha256(
                 &final_nodes,
             ),
             pinned_input_sha256s,
@@ -1317,11 +1317,11 @@ mod tests {
         assert!(inbox_dir.join("002_b.ctbnode-incoming").is_file());
         assert!(inbox_dir.join("003_c.ctbnode-incoming").is_file());
 
-        // External gated reader (`load_ledger_nodes_from_dir`) MUST reject the open `BATCH_PENDING` journal!
-        load_ledger_nodes_from_dir(&graph_dir).unwrap_err();
+        // External gated reader (`load_graph_nodes_from_dir`) MUST reject the open `BATCH_PENDING` journal!
+        load_graph_nodes_from_dir(&graph_dir).unwrap_err();
 
         // 3. Retry the EXACT SAME `process_inbox_nodes(root, Some(&manifest_path), false)` call!
-        // It must take the Manifest-Enforced Resume Path (accepting the partially appended ledger
+        // It must take the Manifest-Enforced Resume Path (accepting the partially appended graph
         // and the already-moved `001_a.ctbnode-incoming` file without replanning or allocating new IDs) and finish!
         let resumed_outcome =
             process_inbox_nodes(root, Some(&manifest_path), false)?;
@@ -1332,7 +1332,7 @@ mod tests {
         // and external gated reader + provenance validator succeed!
         assert!(!inbox_dir.join("002_b.ctbnode-incoming").exists());
         assert!(!inbox_dir.join("003_c.ctbnode-incoming").exists());
-        let loaded = load_ledger_nodes_from_dir(&graph_dir)?;
+        let loaded = load_graph_nodes_from_dir(&graph_dir)?;
         assert_eq!(loaded.len(), final_nodes.len());
         let prov = verify_repo_committed_node_provenance(root)?;
         assert_eq!(prov.owner(planned[0].node_id), NodeProvenance::Csv);
@@ -1362,10 +1362,10 @@ mod tests {
         )
         .unwrap_err();
         assert!(format!("{err:#}").contains("Simulated fault injection"));
-        load_ledger_nodes_from_dir(&graph_dir).unwrap_err();
+        load_graph_nodes_from_dir(&graph_dir).unwrap_err();
 
         // Standalone recovery finishes the torn `BATCH_COMMITTED` record!
-        assert!(recover_pending_ledger_journal(root, None, false)?);
+        assert!(recover_pending_graph_journal(root, None, false)?);
         let prov2 = verify_repo_committed_node_provenance(root)?;
         assert_eq!(prov2.owner(next_manual_id), NodeProvenance::Manual);
         assert_eq!(
@@ -1438,7 +1438,7 @@ mod tests {
             sample_dc_defn(900, "Original name", "Original description");
         let scripts = BTreeSet::from([".Semantic".to_string()]);
 
-        let (mut nodes, _) = update_ledger_in_memory(
+        let (mut nodes, _) = update_graph_in_memory(
             Vec::new(),
             &[defn.clone()],
             &[],
@@ -1449,7 +1449,7 @@ mod tests {
         // Append a manual direct statement node (`586 c900 571` is already CSV; add `588 c900 571` as Manual)
         let manual_stmt_id =
             SYSTEM_REGION_START + u128::try_from(nodes.len()).unwrap();
-        nodes.push(LedgerNode {
+        nodes.push(GraphNode {
             id: manual_stmt_id,
             tokens: encode_statement_tokens(
                 DcShorthand::Short(588),
@@ -1470,7 +1470,7 @@ mod tests {
         });
 
         // 1. Running CSV reconciliation preserves the `Manual` statement untouched (0 retractions!)
-        let (nodes_after, stats) = update_ledger_in_memory_with_provenance(
+        let (nodes_after, stats) = update_graph_in_memory_with_provenance(
             nodes.clone(),
             prov_map.clone(),
             &[defn.clone()],
@@ -1513,7 +1513,7 @@ mod tests {
         let manual_ref_id =
             SYSTEM_REGION_START + u128::try_from(nodes.len()).unwrap();
         let mut nodes_with_ref = nodes.clone();
-        nodes_with_ref.push(LedgerNode {
+        nodes_with_ref.push(GraphNode {
             id: manual_ref_id,
             tokens: encode_statement_tokens(
                 DcShorthand::Short(588),
@@ -1534,7 +1534,7 @@ mod tests {
         // Removing `implies` from `defn` causes CSV reconciliation to try to retract `csv_implies_id`, which must fail!
         let mut defn_no_implies = defn.clone();
         defn_no_implies.implies.clear();
-        let err = update_ledger_in_memory_with_provenance(
+        let err = update_graph_in_memory_with_provenance(
             nodes_with_ref,
             prov_with_ref,
             &[defn_no_implies],
@@ -1614,7 +1614,7 @@ mod tests {
             allocated_file: None,
         });
         defn.name = "Conflicting CSV name".to_string();
-        let err = update_ledger_in_memory_with_provenance(
+        let err = update_graph_in_memory_with_provenance(
             nodes,
             prov_manual_name,
             &[defn],
@@ -1677,15 +1677,15 @@ mod tests {
         assert_eq!(newline_count, 99);
 
         // Because the 100th line is NOT `\n`-terminated and `BATCH_PENDING` is open, the chunk is NOT sealed
-        // and `recover_pending_ledger_journal` can repair the torn 100th line in place and commit!
-        assert!(recover_pending_ledger_journal(root, None, false)?);
+        // and `recover_pending_graph_journal` can repair the torn 100th line in place and commit!
+        assert!(recover_pending_graph_journal(root, None, false)?);
         let repaired_chunk = fs::read(&chunk_path)?;
         assert_eq!(repaired_chunk.last().copied(), Some(b'\n'));
         let repaired_newlines =
             repaired_chunk.iter().filter(|&&b| b == b'\n').count();
         assert_eq!(repaired_newlines, 100);
 
-        let loaded = load_ledger_nodes_from_dir(&graph_dir)?;
+        let loaded = load_graph_nodes_from_dir(&graph_dir)?;
         assert_eq!(loaded.len(), 100);
         Ok(())
     }
@@ -1694,7 +1694,7 @@ mod tests {
     fn test_in_graph_provenance_for_each_and_manual_protection() -> Result<()> {
         let mut defn = sample_dc_defn(900, "Test Dc", "Desc");
         let scripts = BTreeSet::from([".Semantic".to_string()]);
-        let (mut nodes, _) = update_ledger_in_memory(
+        let (mut nodes, _) = update_graph_in_memory(
             Vec::new(),
             &[defn.clone()],
             &[],
@@ -1714,14 +1714,14 @@ mod tests {
         // Append a manual alias via in-graph `Dc 635` (`Collective Toolbox seed graph data source`) -> `Dc 637` (`Manual entry`)
         // without using any external `NodeProvenanceMap`.
         let str_id = SYSTEM_REGION_START + u128::try_from(nodes.len()).unwrap();
-        nodes.push(LedgerNode {
+        nodes.push(GraphNode {
             id: str_id,
             tokens: encode_string_value_tokens("in-graph-manual-alias"),
             comment: "\"in-graph-manual-alias\"".to_string(),
             created_ns: None,
         });
         let has_a_id = str_id + 1;
-        nodes.push(LedgerNode {
+        nodes.push(GraphNode {
             id: has_a_id,
             tokens: encode_statement_tokens(
                 sh(DC_HAS_A),
@@ -1732,7 +1732,7 @@ mod tests {
             created_ns: None,
         });
         let has_val_id = str_id + 2;
-        nodes.push(LedgerNode {
+        nodes.push(GraphNode {
             id: has_val_id,
             tokens: encode_statement_tokens(
                 sh(DC_HAS_VALUE),
@@ -1743,9 +1743,9 @@ mod tests {
             created_ns: None,
         });
         let prov_for_each_id = str_id + 3;
-        nodes.push(LedgerNode {
+        nodes.push(GraphNode {
             id: prov_for_each_id,
-            tokens: crate::graph_ledger::encode_for_each_statement_tokens(
+            tokens: crate::graph_store::encode_for_each_statement_tokens(
                 sh(DC_HAS_A),
                 sh(crate::dc::DC_THIS_ELEMENT),
                 sh(crate::dc::DC_COLLECTIVE_TOOLBOX_SEED_GRAPH_DATA_SOURCE),
@@ -1760,7 +1760,7 @@ mod tests {
             created_ns: None,
         });
         let prov_has_val_id = str_id + 4;
-        nodes.push(LedgerNode {
+        nodes.push(GraphNode {
             id: prov_has_val_id,
             tokens: encode_statement_tokens(
                 sh(DC_HAS_VALUE),
@@ -1775,7 +1775,7 @@ mod tests {
         // while retracting the removed CSV alias (`csv-alias`).
         defn.aliases.clear();
         let (nodes_after, stats_after) =
-            update_ledger_in_memory(nodes, &[defn], &[], &scripts, None)?;
+            update_graph_in_memory(nodes, &[defn], &[], &scripts, None)?;
         assert_eq!(stats_after.nodes_retracted, 2);
         let idx2 = crate::seed_graph::SeedGraphIndex::from_nodes(nodes_after);
         assert_eq!(
@@ -1827,12 +1827,12 @@ mod tests {
             kind: "inbox_allocation".to_string(),
             baseline_last_id: baseline_nodes.last().unwrap().id,
             baseline_node_count: baseline_nodes.len(),
-            baseline_ledger_sha256: compute_nodes_slice_ledger_sha256(
+            baseline_graph_sha256: compute_nodes_slice_graph_sha256(
                 &baseline_nodes,
             ),
             final_last_id: bad_item.node_id,
             final_node_count: baseline_nodes.len() + 1,
-            final_ledger_sha256: String::new(),
+            final_graph_sha256: String::new(),
             pinned_input_sha256s: BTreeMap::new(),
             planned_items: vec![bad_item.clone()],
         };
@@ -1841,7 +1841,7 @@ mod tests {
             &bad_manifest_path,
             serde_json::to_string_pretty(&bad_manifest)?,
         )?;
-        let manifest_err = crate::graph_ledger::extract_manifest_created_ns_map(
+        let manifest_err = crate::graph_store::extract_manifest_created_ns_map(
             Some(&bad_manifest_path),
         )
         .unwrap_err();
@@ -1852,8 +1852,8 @@ mod tests {
             "Unexpected error: {manifest_err}"
         );
 
-        // 3. `execute_durable_ledger_transaction_with_planner` also rejects any timestamp-less item at the commit gate.
-        let tx_err = execute_durable_ledger_transaction_with_planner(
+        // 3. `execute_durable_graph_transaction_with_planner` also rejects any timestamp-less item at the commit gate.
+        let tx_err = execute_durable_graph_transaction_with_planner(
             root,
             "inbox_allocation",
             "inbox",
@@ -1872,19 +1872,19 @@ mod tests {
 
         // 4. `allocate_stagel_entities_in_repo` writes `# @created_ns:<ts>` for every allocated node on disk.
         let specs = vec![(
-            crate::graph_ledger::ValueSpec::Direct(sh(
+            crate::graph_store::ValueSpec::Direct(sh(
                 crate::dc::DC_TYPE_ROUTINE,
             )),
             "std/test::repo_routine".to_string(),
         )];
         let base_count = baseline_nodes.len();
         let allocated_ids =
-            crate::graph_ledger::allocate_stagel_entities_in_repo(
+            crate::graph_store::allocate_stagel_entities_in_repo(
                 root, &specs,
             )?;
         assert_eq!(allocated_ids.len(), 1);
 
-        let disk_nodes = load_ledger_nodes_from_dir(&graph_dir)?;
+        let disk_nodes = load_graph_nodes_from_dir(&graph_dir)?;
         assert!(disk_nodes.len() > base_count);
         for node in &disk_nodes[base_count..] {
             assert!(

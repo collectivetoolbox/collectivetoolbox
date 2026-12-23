@@ -319,7 +319,7 @@ pub enum Command {
         after_help = "Examples:\n  $ ctoolbox gid --s 1114408\n  dc:296\n\n  $ ctoolbox gid -i 1114408"
     )]
     Gid(ctb_formats_dcstring::cli_identifiers::GidArgs),
-    /// Render a .ctbnodes ledger file with synthesized human-readable explanation comments
+    /// Render a .ctbnodes graph file with synthesized human-readable explanation comments
     #[command(name = "explain-ctbnodes")]
     ExplainCtbnodes(ctb_formats_dcstring::cli_identifiers::ExplainCtbnodesArgs),
     /// Generate a range of numbers in various bases

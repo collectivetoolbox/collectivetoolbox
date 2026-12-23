@@ -447,30 +447,30 @@ pub(crate) fn compile_repo_stagel_into_desired_state(
     for f in &files {
         pinned_input_sha256s.insert(
             f.repo_rel_path.clone(),
-            crate::graph_ledger::sha256_bytes_hex(&f.raw_bytes),
+            crate::graph_store::sha256_bytes_hex(&f.raw_bytes),
         );
     }
     compile_stagel_files_into_desired_state(&files, desired)
 }
 
 /// Convenience helper for in-memory tests: runs StageL `: @dc` allocation + full CSV/StageL
-/// ledger reconciliation in memory.
+/// graph reconciliation in memory.
 pub fn reconcile_stagel_and_csv_in_memory(
-    existing_nodes: Vec<LedgerNode>,
+    existing_nodes: Vec<GraphNode>,
     files: &mut [DiscoveredStagelFile],
     dc_defns: &[crate::dc_def::DcDefn],
     format_defns: &[crate::dc_def::DcDefn],
     known_scripts: &BTreeSet<String>,
     named_types_bytes: Option<&[u8]>,
-) -> Result<(Vec<LedgerNode>, StagelAllocStats, LedgerUpdateStats)> {
+) -> Result<(Vec<GraphNode>, StagelAllocStats, GraphUpdateStats)> {
     let base_count = existing_nodes.len();
     let (after_alloc_nodes, alloc_stats) =
         assign_stagel_dc_ids_in_memory(existing_nodes, files)?;
     let alloc_appended = after_alloc_nodes.len().saturating_sub(base_count);
-    let (final_nodes, mut ledger_stats) =
-        crate::graph_ledger::update_ledger_in_memory_with_extra_state(
+    let (final_nodes, mut graph_stats) =
+        crate::graph_store::update_graph_in_memory_with_extra_state(
             after_alloc_nodes,
-            crate::graph_ledger::NodeProvenanceMap::default(),
+            crate::graph_store::NodeProvenanceMap::default(),
             dc_defns,
             format_defns,
             known_scripts,
@@ -481,9 +481,9 @@ pub fn reconcile_stagel_and_csv_in_memory(
                 )
             },
         )?;
-    ledger_stats.nodes_appended =
-        ledger_stats.nodes_appended.saturating_add(alloc_appended);
-    Ok((final_nodes, alloc_stats, ledger_stats))
+    graph_stats.nodes_appended =
+        graph_stats.nodes_appended.saturating_add(alloc_appended);
+    Ok((final_nodes, alloc_stats, graph_stats))
 }
 
 /// Validates Gate 4 `.WASM` System-graph boundaries and lossless StageL Token-Dc roundtrips
@@ -776,14 +776,14 @@ pub fn validate_stagel_and_system_graph_in_repo(
 }
 
 /// Validates all `.sl3` files under `data_src_dir/{stage_1_impls,impls}`, optionally
-/// verifying on-disk `repo_root/assets/data/graph/*.ctbnodes` synchronization (`check_ledger_sync`).
+/// verifying on-disk `repo_root/assets/data/graph/*.ctbnodes` synchronization (`check_graph_sync`).
 pub fn validate_stagel_and_system_graph_in_repo_with_options(
     repo_root: &Path,
     data_src_dir: &Path,
     known_dc_ids: &HashSet<u32>,
     known_format_ids: &HashSet<usize>,
     format_registry: Option<&crate::syntax::FormatValidationRegistry>,
-    check_ledger_sync: bool,
+    check_graph_sync: bool,
     report: &mut ValidationReport,
 ) {
     let files = match discover_stagel_namespace_files(data_src_dir) {
@@ -902,7 +902,7 @@ pub fn validate_stagel_and_system_graph_in_repo_with_options(
         }
     }
 
-    if !check_ledger_sync {
+    if !check_graph_sync {
         return;
     }
 
@@ -910,7 +910,7 @@ pub fn validate_stagel_and_system_graph_in_repo_with_options(
     if !graph_dir.is_dir() {
         return;
     }
-    let Ok(nodes) = load_ledger_nodes_from_dir(&graph_dir) else {
+    let Ok(nodes) = load_graph_nodes_from_dir(&graph_dir) else {
         return;
     };
     let single_props = single_valued_property_set();
@@ -934,7 +934,7 @@ pub fn validate_stagel_and_system_graph_in_repo_with_options(
                     format!(
                         "StageL entity ': @dc l{entity_id}' does not exist as an active entity node in assets/data/graph/*.ctbnodes"
                     ),
-                    Some("Run ./scripts/validate-data-tables to reconcile the System graph ledger"),
+                    Some("Run ./scripts/validate-data-tables to reconcile the System graph"),
                 );
             }
         }
@@ -957,7 +957,7 @@ pub fn validate_stagel_and_system_graph_in_repo_with_options(
                     format!(
                         "Standalone converter '@dc l{entity_id}' does not exist as an active Routine (Dc 280) entity node in assets/data/graph/*.ctbnodes"
                     ),
-                    Some("Run ./scripts/validate-data-tables to reconcile the System graph ledger"),
+                    Some("Run ./scripts/validate-data-tables to reconcile the System graph"),
                 );
             }
             if imp.stage == ImplStage::Stage0 {
@@ -988,7 +988,7 @@ mod tests {
     use super::*;
     use crate::dc::{DC_SUPERSEDES, DC_WASM_START};
     use crate::global_graph_layout::SYSTEM_REGION_START;
-    use crate::graph_ledger::encode_statement_tokens;
+    use crate::graph_store::encode_statement_tokens;
     use crate::stagel3::ast::{RoutineDecl, TopDecl};
     use crate::stagel3::dc_tokens::{
         decode_anon_routine_from_dc_tokens_at_line, format_top_decl_to_sl3,
@@ -1021,7 +1021,7 @@ mod tests {
         let has_a_id = SYSTEM_REGION_START + 2;
         let has_val_id = SYSTEM_REGION_START + 3;
         let nodes = vec![
-            LedgerNode {
+            GraphNode {
                 id: entity_id,
                 tokens: encode_statement_tokens(
                     sh(crate::dc::DC_IS_INSTANCE_OF),
@@ -1031,7 +1031,7 @@ mod tests {
                 comment: String::new(),
                 created_ns: None,
             },
-            LedgerNode {
+            GraphNode {
                 id: wasm_val_id,
                 tokens: vec![
                     sh(DC_BEGIN_WASM_PROGRAM),
@@ -1041,7 +1041,7 @@ mod tests {
                 comment: String::new(),
                 created_ns: None,
             },
-            LedgerNode {
+            GraphNode {
                 id: has_a_id,
                 tokens: encode_statement_tokens(
                     sh(crate::dc::DC_HAS_A),
@@ -1051,7 +1051,7 @@ mod tests {
                 comment: String::new(),
                 created_ns: None,
             },
-            LedgerNode {
+            GraphNode {
                 id: has_val_id,
                 tokens: encode_statement_tokens(
                     sh(crate::dc::DC_HAS_VALUE),
@@ -1256,7 +1256,7 @@ mod tests {
         assert_eq!(stats2.nodes_appended, 0);
         assert_eq!(nodes1, nodes2);
 
-        // Negative: cross-stratum `pub` collision must be rejected by ledger reconciliation.
+        // Negative: cross-stratum `pub` collision must be rejected by graph reconciliation.
         let mut col_files = vec![
             make_mem_file(
                 ImplStage::Stage1,
@@ -1279,7 +1279,7 @@ mod tests {
                 None,
             )
             .is_err(),
-            "Ledger reconciliation must reject cross-stratum pub routine collisions"
+            "Graph reconciliation must reject cross-stratum pub routine collisions"
         );
         Ok(())
     }
@@ -1472,7 +1472,7 @@ mod tests {
         let categories_dir = data_src_dir.join("categories");
         let formats_dir = categories_dir.join("formats");
         let graph_dir = repo_root.join("assets/data/graph");
-        let existing_nodes = load_ledger_nodes_from_dir(&graph_dir)?;
+        let existing_nodes = load_graph_nodes_from_dir(&graph_dir)?;
         let mut files = discover_stagel_namespace_files(&data_src_dir)?;
 
         let mut csv_report = ValidationReport::new();
@@ -1538,7 +1538,7 @@ mod tests {
             csv_report.format_report()
         );
 
-        let (reconciled_nodes, alloc_stats, ledger_stats) =
+        let (reconciled_nodes, alloc_stats, graph_stats) =
             reconcile_stagel_and_csv_in_memory(
                 existing_nodes,
                 &mut files,
@@ -1548,16 +1548,16 @@ mod tests {
                 Some(&named_types_bytes),
             )?;
         println!(
-            "In-memory full-repo reconcile: allocated {} new StageL entities across {} file(s); ledger total={} (appended={}, superseded={}, retracted={})",
+            "In-memory full-repo reconcile: allocated {} new StageL entities across {} file(s); graph total={} (appended={}, superseded={}, retracted={})",
             alloc_stats.entities_allocated,
             alloc_stats.files_updated,
-            ledger_stats.total_nodes,
-            ledger_stats.nodes_appended,
-            ledger_stats.nodes_superseded,
-            ledger_stats.nodes_retracted,
+            graph_stats.total_nodes,
+            graph_stats.nodes_appended,
+            graph_stats.nodes_superseded,
+            graph_stats.nodes_retracted,
         );
         // Verify second pass on reconciled_nodes + updated files is a 100% no-op!
-        let (_, alloc_stats2, ledger_stats2) =
+        let (_, alloc_stats2, graph_stats2) =
             reconcile_stagel_and_csv_in_memory(
                 reconciled_nodes.clone(),
                 &mut files,
@@ -1568,9 +1568,9 @@ mod tests {
             )?;
         assert_eq!(alloc_stats2.entities_allocated, 0);
         assert_eq!(alloc_stats2.files_updated, 0);
-        assert_eq!(ledger_stats2.nodes_appended, 0);
-        assert_eq!(ledger_stats2.nodes_superseded, 0);
-        assert_eq!(ledger_stats2.nodes_retracted, 0);
+        assert_eq!(graph_stats2.nodes_appended, 0);
+        assert_eq!(graph_stats2.nodes_superseded, 0);
+        assert_eq!(graph_stats2.nodes_retracted, 0);
 
         let single_props = single_valued_property_set();
         let idx = SeedGraphIndex::from_nodes_with_single_props(

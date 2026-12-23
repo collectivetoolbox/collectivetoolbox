@@ -39,8 +39,8 @@ use super::inbox::{NodeProvenance, NodeProvenanceEntry, NodeProvenanceMap};
 use super::{
     DC_COLLECTIVE_TOOLBOX_DC_CSV_SEED_DATABASE,
     DC_DISTRIBUTE_STATEMENT_OVER_EACH, DC_ENCLOSING_DOCUMENT, DC_HAS_A,
-    DC_HAS_VALUE, DC_PREFERRED, DC_RETRACTS, DC_SUPERSEDES, LedgerNode,
-    PlannedLedgerItem, current_unix_timestamp_ns, default_ctbnbdl_framing_dcs,
+    DC_HAS_VALUE, DC_PREFERRED, DC_RETRACTS, DC_SUPERSEDES, GraphNode,
+    PlannedGraphItem, current_unix_timestamp_ns, default_ctbnbdl_framing_dcs,
     encode_statement_tokens, is_relationship_verb_with,
     parse_for_each_statement_spans, parse_statement_tokens, sh,
     verify_nodes_append_only_against_baseline,
@@ -73,7 +73,7 @@ pub(crate) enum DuplicatePolicy<'a> {
 /// re-asserting previously retracted facts.
 #[derive(Debug, Clone)]
 pub(crate) struct SystemGraphWriteState {
-    pub(crate) nodes: Vec<LedgerNode>,
+    pub(crate) nodes: Vec<GraphNode>,
     pub(crate) node_index_by_id: HashMap<u128, usize>,
     pub(crate) initial_node_count: usize,
     pub(crate) had_initial_in_graph_provenance: bool,
@@ -185,11 +185,11 @@ impl SystemGraphWriteState {
         }
     }
 
-    /// Lightweight initializer from raw ledger nodes and verified provenance
+    /// Lightweight initializer from raw graph nodes and verified provenance
     /// (used by inbox prevalidation).
     #[must_use]
     pub(crate) fn from_nodes_and_provenance(
-        nodes: &[LedgerNode],
+        nodes: &[GraphNode],
         provenance_map: NodeProvenanceMap,
     ) -> Self {
         let mut node_index_by_id = HashMap::with_capacity(nodes.len());
@@ -286,7 +286,7 @@ impl SystemGraphWriteState {
 
     fn record_referrers(
         referrers_by_id: &mut HashMap<u128, Vec<u128>>,
-        node: &LedgerNode,
+        node: &GraphNode,
     ) {
         let mut seen = BTreeSet::new();
         for &tok in &node.tokens {
@@ -314,7 +314,7 @@ impl SystemGraphWriteState {
 
     fn expand_tokens_from_parts(
         tokens: &[DcShorthand],
-        nodes: &[LedgerNode],
+        nodes: &[GraphNode],
         node_index_by_id: &HashMap<u128, usize>,
         inactive_ids: &HashSet<u128>,
     ) -> Vec<DcShorthand> {
@@ -334,7 +334,7 @@ impl SystemGraphWriteState {
         reason = "Private index tuple keeps exact/expanded and active/retracted build pass cohesive"
     )]
     fn build_token_indices(
-        nodes: &[LedgerNode],
+        nodes: &[GraphNode],
         node_index_by_id: &HashMap<u128, usize>,
         inactive_ids: &HashSet<u128>,
         superseded_by: &HashMap<u128, u128>,
@@ -458,7 +458,7 @@ impl SystemGraphWriteState {
 
     /// Returns the node with `node_id`, if present.
     #[must_use]
-    pub(crate) fn get_node(&self, node_id: u128) -> Option<&LedgerNode> {
+    pub(crate) fn get_node(&self, node_id: u128) -> Option<&GraphNode> {
         let &idx = self.node_index_by_id.get(&node_id)?;
         self.nodes.get(idx)
     }
@@ -494,7 +494,7 @@ impl SystemGraphWriteState {
         }
     }
 
-    /// Convenience predicate matching `LedgerBuilder::is_manual_node`.
+    /// Convenience predicate matching `GraphBuilder::is_manual_node`.
     #[must_use]
     pub(crate) fn is_manual_node(&self, node_id: u128) -> bool {
         self.owner_of(node_id) == NodeProvenance::Manual
@@ -586,7 +586,7 @@ impl SystemGraphWriteState {
             }
             None => self.creation_timestamp_ns,
         };
-        let new_node = LedgerNode {
+        let new_node = GraphNode {
             id: next_id,
             tokens: tokens.clone(),
             comment: String::new(),
@@ -607,25 +607,25 @@ impl SystemGraphWriteState {
         Ok(next_id)
     }
 
-    /// Formats a single newly appended node in `self` into its canonical [`PlannedLedgerItem`]
-    /// using the single shared [`PlannedLedgerItem::from_new_node`] constructor.
+    /// Formats a single newly appended node in `self` into its canonical [`PlannedGraphItem`]
+    /// using the single shared [`PlannedGraphItem::from_new_node`] constructor.
     pub(crate) fn plan_appended_item(
         &self,
         node_id: u128,
         allow_duplicate_of: Vec<u128>,
         inbox_source: Option<(String, String)>,
-    ) -> Result<PlannedLedgerItem> {
+    ) -> Result<PlannedGraphItem> {
         let node = self.get_node(node_id).with_context(|| {
-            format!("Newly appended ledger node l{node_id} missing from SystemGraphWriteState")
+            format!("Newly appended graph node l{node_id} missing from SystemGraphWriteState")
         })?;
         let prov_entry = self.provenance_map.get(node_id).with_context(|| {
-            format!("Newly appended ledger node l{node_id} missing provenance entry in SystemGraphWriteState")
+            format!("Newly appended graph node l{node_id} missing provenance entry in SystemGraphWriteState")
         })?;
         let (inbox_name, inbox_sha256) = match inbox_source {
             Some((name, sha)) => (Some(name), Some(sha)),
             None => (None, None),
         };
-        PlannedLedgerItem::from_new_node(
+        PlannedGraphItem::from_new_node(
             node,
             prov_entry.provenance.as_str(),
             prov_entry.rationale.clone(),
@@ -637,13 +637,13 @@ impl SystemGraphWriteState {
     }
 
     /// Verifies `self.nodes` is strictly append-only against `baseline_nodes` and formats all
-    /// newly appended nodes into canonical [`PlannedLedgerItem`]s.
+    /// newly appended nodes into canonical [`PlannedGraphItem`]s.
     pub(crate) fn plan_all_appended_items(
         &self,
-        baseline_nodes: &[LedgerNode],
-    ) -> Result<Vec<PlannedLedgerItem>> {
+        baseline_nodes: &[GraphNode],
+    ) -> Result<Vec<PlannedGraphItem>> {
         verify_nodes_append_only_against_baseline(
-            "existing working-tree ledger",
+            "existing working-tree graph",
             baseline_nodes,
             &self.nodes,
         )?;
@@ -827,7 +827,7 @@ impl SystemGraphWriteState {
                     "{label} (l{next_id}): target 'Has a' node l{has_a_id} does not exist"
                 )
             })?;
-            let check_node_is_has_a = |n: &LedgerNode| -> bool {
+            let check_node_is_has_a = |n: &GraphNode| -> bool {
                 parse_statement_tokens(&n.tokens)
                     .is_some_and(|(v, _, o)| v == sh_has_a && o != sh_preferred)
                     || parse_for_each_statement_spans(&n.tokens).is_some_and(

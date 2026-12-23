@@ -149,7 +149,7 @@ fn main() -> ExitCode {
             .and_then(|s| s.to_str())
             .unwrap_or("step3-reconcile-csv-graph")
             .replace('_', "-");
-        match ctb_formats_dcdata::graph_ledger::plan_csv_reconciliation_manifest(
+        match ctb_formats_dcdata::graph_store::plan_csv_reconciliation_manifest(
             &repo_root,
             &manifest_id,
             &manifest_out_path,
@@ -182,7 +182,7 @@ fn main() -> ExitCode {
                 return ExitCode::FAILURE;
             }
         };
-        match ctb_formats_dcdata::graph_ledger::process_inbox_nodes(
+        match ctb_formats_dcdata::graph_store::process_inbox_nodes(
             &repo_root,
             require_manifest.as_deref(),
             dry_run,
@@ -358,13 +358,13 @@ fn main() -> ExitCode {
         }
     }
 
-    let check_ledger_pre = dry_run || require_manifest.is_some();
+    let check_graph_pre = dry_run || require_manifest.is_some();
     let report =
         ctb_formats_dcdata::validate_all_data_tables_from_repo_with_options(
             &repo_root,
-            check_ledger_pre,
+            check_graph_pre,
         );
-    if check_ledger_pre || report.has_errors() {
+    if check_graph_pre || report.has_errors() {
         println!("{}", report.format_report());
     }
 
@@ -372,9 +372,9 @@ fn main() -> ExitCode {
         return ExitCode::FAILURE;
     }
 
-    // Execute or dry-run the durable graph ledger reconciliation BEFORE mutating merged CSVs
+    // Execute or dry-run the durable graph reconciliation BEFORE mutating merged CSVs
     // or .generated.rs files so any manifest mismatch or prevalidation failure leaves zero files modified (R7-F3).
-    match ctb_formats_dcdata::graph_ledger::update_system_graph_ledger_with_options(
+    match ctb_formats_dcdata::graph_store::update_system_graph_with_options(
         &repo_root,
         require_manifest.as_deref(),
         dry_run,
@@ -382,7 +382,7 @@ fn main() -> ExitCode {
     ) {
         Ok(stats) => {
             println!(
-                "System Graph Ledger{}: {} total nodes ({} appended, {} superseded, {} retracted, {} chunk files updated).",
+                "System Graph{}: {} total nodes ({} appended, {} superseded, {} retracted, {} chunk files updated).",
                 if dry_run { " (dry-run)" } else { "" },
                 stats.total_nodes,
                 stats.nodes_appended,
@@ -392,7 +392,7 @@ fn main() -> ExitCode {
             );
         }
         Err(e) => {
-            eprintln!("Error updating System graph ledger (assets/data/graph/*.ctbnodes): {e:#}");
+            eprintln!("Error updating System graph (assets/data/graph/*.ctbnodes): {e:#}");
             return ExitCode::FAILURE;
         }
     }
@@ -401,7 +401,7 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
 
-    if !check_ledger_pre {
+    if !check_graph_pre {
         let post_report = validate_all_data_tables_from_repo(&repo_root);
         println!("{}", post_report.format_report());
         if post_report.has_errors() {

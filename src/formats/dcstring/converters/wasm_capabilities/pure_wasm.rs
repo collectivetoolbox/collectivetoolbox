@@ -587,8 +587,8 @@ mod tests {
         DC_HAS_VALUE, DC_IS_STABLE, DC_MINIMAL_SYSTEM_GRAPH_QUERY,
         DC_OPTIONAL_ABSENT, DC_WILDCARD_PATTERN,
     };
-    use ctb_formats_dcdata::graph_ledger::{
-        LedgerNode, encode_statement_tokens,
+    use ctb_formats_dcdata::graph_store::{
+        GraphNode, encode_statement_tokens,
     };
     use ctb_formats_dcdata::syntax::{
         DatasetRuleResolver, default_syntax_resolver,

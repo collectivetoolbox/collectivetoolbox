@@ -29,10 +29,10 @@ use crate::utilities::*;
 use super::*;
 
 /// Returns the sorted list of non-provenance code/statement node IDs in an
-/// already-ID-sorted `ordered` [`LedgerNode`] slice that can affect any
+/// already-ID-sorted `ordered` [`GraphNode`] slice that can affect any
 /// runnable substitute target's active closure.
 #[must_use]
-pub fn collect_code_event_node_ids_sorted(ordered: &[LedgerNode]) -> Vec<u128> {
+pub fn collect_code_event_node_ids_sorted(ordered: &[GraphNode]) -> Vec<u128> {
     let sh_wasm_begin = sh(DC_BEGIN_WASM_PROGRAM);
     let sh_stagel_begin = sh(DC_BEGIN_MODULE);
     let sh_stager_begin = sh(DC_BEGIN_STAGER_MODULE);
@@ -140,11 +140,11 @@ pub fn collect_code_event_node_ids_sorted(ordered: &[LedgerNode]) -> Vec<u128> {
 }
 
 /// Returns the first code-affecting node ID strictly greater than `after_node_id`
-/// in an already-ID-sorted `ordered` [`LedgerNode`] slice, or `None` if no
+/// in an already-ID-sorted `ordered` [`GraphNode`] slice, or `None` if no
 /// subsequent code/statement events exist.
 #[must_use]
 pub fn first_code_event_node_id_after(
-    ordered: &[LedgerNode],
+    ordered: &[GraphNode],
     after_node_id: u128,
 ) -> Option<u128> {
     let events = collect_code_event_node_ids_sorted(ordered);
@@ -153,7 +153,7 @@ pub fn first_code_event_node_id_after(
 }
 
 /// Discovers all runnable WebAssembly snapshots across an arbitrary slice of
-/// [`LedgerNode`]s without privileging `HEAD` over historical `Dc 641` revisions.
+/// [`GraphNode`]s without privileging `HEAD` over historical `Dc 641` revisions.
 ///
 /// Every revision closure present across code-touching batch watermarks in `nodes`
 /// (including superseded or retracted historical implementations as well as raw
@@ -164,7 +164,7 @@ pub fn first_code_event_node_id_after(
 /// Returns an error if `nodes` contains duplicate node IDs or if any target active
 /// at the final watermark of `nodes` fails inspection or closure hashing.
 pub fn discover_graph_wasm_substitute_snapshots(
-    nodes: &[LedgerNode],
+    nodes: &[GraphNode],
 ) -> Result<Vec<GraphWasmSubstituteSnapshot>> {
     discover_graph_wasm_substitute_snapshots_since(nodes, None)
 }
@@ -178,7 +178,7 @@ pub fn discover_graph_wasm_substitute_snapshots(
 /// Returns an error if `nodes` contains duplicate node IDs or if any target active
 /// at the final watermark of `nodes` fails inspection or closure hashing.
 pub fn discover_graph_wasm_substitute_snapshots_since(
-    nodes: &[LedgerNode],
+    nodes: &[GraphNode],
     after_watermark_node_id: Option<u128>,
 ) -> Result<Vec<GraphWasmSubstituteSnapshot>> {
     discover_graph_wasm_substitute_snapshots_filtered_since(
@@ -195,7 +195,7 @@ pub fn discover_graph_wasm_substitute_snapshots_since(
 /// Returns an error if `nodes` contains duplicate node IDs or if any matching target
 /// active at the final watermark of `nodes` fails inspection or closure hashing.
 pub fn discover_graph_wasm_substitute_snapshots_filtered_since(
-    nodes: &[LedgerNode],
+    nodes: &[GraphNode],
     after_watermark_node_id: Option<u128>,
     include_target: &(dyn Fn(&SystemWasmSubstituteTarget) -> bool + Sync),
 ) -> Result<Vec<GraphWasmSubstituteSnapshot>> {
@@ -203,13 +203,13 @@ pub fn discover_graph_wasm_substitute_snapshots_filtered_since(
         return Ok(Vec::new());
     }
 
-    let mut ordered: Vec<LedgerNode> = nodes.to_vec();
+    let mut ordered: Vec<GraphNode> = nodes.to_vec();
     ordered.sort_by_key(|n| n.id);
     for pair in ordered.windows(2) {
         if let [a, b] = pair {
             ensure!(
                 a.id < b.id,
-                "Duplicate LedgerNode ID l{} in discover_graph_wasm_substitute_snapshots",
+                "Duplicate GraphNode ID l{} in discover_graph_wasm_substitute_snapshots",
                 a.id
             );
         }
@@ -597,7 +597,7 @@ pub fn discover_graph_wasm_substitute_snapshots_filtered_since(
     }
 
     let delta_touches_set =
-        |delta: &[LedgerNode], watch: &HashSet<DcShorthand>| -> bool {
+        |delta: &[GraphNode], watch: &HashSet<DcShorthand>| -> bool {
             for n in delta {
                 if raw_wasm_val_ids.contains(&n.id)
                     && watch.contains(&DcShorthand::Long(n.id))

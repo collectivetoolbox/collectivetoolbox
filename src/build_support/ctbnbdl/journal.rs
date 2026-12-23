@@ -18,7 +18,7 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
 //! Unified durable append-only journal (`ledger-journal.jsonl`), single-inode reader/writer
-//! `flock` guards on the repository's permanent ledger lock, standalone pending-transaction
+//! `flock` guards on the repository's permanent graph lock, standalone pending-transaction
 //! recovery, and full `.ctbnbdl` bundle `(id, tokens)` verification.
 
 #[allow(
@@ -30,15 +30,15 @@ use crate::utilities::*;
 
 use super::{
     CtbnbdlFramingDcs, DecodedBundleNode, GRAPH_BUNDLES_SPLIT_HISTORY_SUBDIR,
-    GRAPH_BUNDLES_SPLIT_LIVE_SUBDIR, LedgerNode, MAX_BYTES_PER_BUNDLE,
+    GRAPH_BUNDLES_SPLIT_LIVE_SUBDIR, GraphNode, MAX_BYTES_PER_BUNDLE,
     MAX_NODES_PER_BUNDLE, MAX_NODES_PER_CHUNK, SYSTEM_REGION_START,
     bundles_dir_for_graph_dir, checksums_dir_for_graph_dir,
     chunk_rel_path_from_graph_dir, decode_ctbnbdl_bundle_with_digests,
     encode_all_graph_bundle_sets_with_limits,
     format_checksum_chunk_rel_path, format_chunk_bundle_filename,
     format_chunk_rel_path, format_ctbnodes_lines, highwater_shadow_dirs,
-    list_chunk_files, load_ledger_nodes_from_dir_raw,
-    load_ledger_nodes_from_str, load_node_checksums_from_dir,
+    list_chunk_files, load_graph_nodes_from_dir_raw,
+    load_graph_nodes_from_str, load_node_checksums_from_dir,
     parse_chunk_rel_path_start_id, partition_active_and_inactive_nodes_with,
     verify_nodes_append_only_against_baseline, write_chunk_file_append_only,
     write_ctbnbdl_bundles_to_dir, write_node_checksums_to_dir,
@@ -77,13 +77,13 @@ pub fn decode_unicode_string_tokens(tokens: &[DcShorthand]) -> Option<String> {
 }
 
 /// Resolves active `@ident(...)` short-Dc and format-Dc bindings from an in-memory slice of
-/// `.ctbnodes` [`LedgerNode`]s by bootstrapping from `"ProgrammaticIdentifier"`.
+/// `.ctbnodes` [`GraphNode`]s by bootstrapping from `"ProgrammaticIdentifier"`.
 #[allow(
     clippy::type_complexity,
     reason = "Private bootstrap tuple returns separate Short and Format identifier maps plus core revision Dcs"
 )]
 fn resolve_active_short_idents_from_nodes(
-    nodes: &[LedgerNode],
+    nodes: &[GraphNode],
 ) -> Result<(
     HashMap<String, DcShorthand>,
     HashMap<String, DcShorthand>,
@@ -245,14 +245,14 @@ fn resolve_active_short_idents_from_nodes(
     ))
 }
 
-/// Resolves the `CtbnbdlFramingDcs` from an in-memory slice of `.ctbnodes` [`LedgerNode`]s
+/// Resolves the `CtbnbdlFramingDcs` from an in-memory slice of `.ctbnodes` [`GraphNode`]s
 /// by bootstrapping from the `"ProgrammaticIdentifier"` string value node.
 ///
 /// # Errors
 /// Returns an error if `"ProgrammaticIdentifier"` or any required framing Dc identifier
 /// cannot be resolved from `nodes`.
 pub fn resolve_ctbnbdl_framing_dcs_from_nodes(
-    nodes: &[LedgerNode],
+    nodes: &[GraphNode],
 ) -> Result<CtbnbdlFramingDcs> {
     let (
         active_ident_to_short,
@@ -312,8 +312,8 @@ pub fn resolve_ctbnbdl_framing_dcs_from_nodes(
     })
 }
 
-/// Relative path from the repository root to the unified durable ledger journal.
-pub const LEDGER_JOURNAL_REL_PATH: &str =
+/// Relative path from the repository root to the unified durable graph journal.
+pub const GRAPH_JOURNAL_REL_PATH: &str =
     "src/formats/dcdata/data-src/nodes/allocated/ledger-journal.jsonl";
 
 /// Relative path from the repository root to the local post-initialization marker.
@@ -324,17 +324,17 @@ pub const JOURNAL_INITIALIZED_REL_PATH: &str =
 pub const LOCK_CANARY_REL_PATH: &str =
     "src/formats/dcdata/data-src/nodes/ledger.lock";
 
-/// Exclusive writer lock guard (`flock(LOCK_EX)`) on the permanent ledger lock.
+/// Exclusive writer lock guard (`flock(LOCK_EX)`) on the permanent graph lock.
 #[derive(Debug)]
-pub struct LedgerWriteGuard {
+pub struct GraphWriteGuard {
     repo_root: PathBuf,
     file: File,
     locked: bool,
 }
 
-/// Shared reader lock guard (`flock(LOCK_SH)`) on the permanent ledger lock.
+/// Shared reader lock guard (`flock(LOCK_SH)`) on the permanent graph lock.
 #[derive(Debug)]
-pub struct LedgerReadGuard {
+pub struct GraphReadGuard {
     repo_root: PathBuf,
     file: File,
     locked: bool,
@@ -389,8 +389,8 @@ fn open_or_create_lock_canary(repo_root: &Path) -> Result<File> {
         })
 }
 
-impl LedgerWriteGuard {
-    /// Acquires an exclusive lock on the repository's permanent ledger lock.
+impl GraphWriteGuard {
+    /// Acquires an exclusive lock on the repository's permanent graph lock.
     pub fn acquire(repo_root: &Path) -> Result<Self> {
         Self::acquire_internal(repo_root, false)
     }
@@ -432,7 +432,7 @@ impl LedgerWriteGuard {
     }
 }
 
-impl Drop for LedgerWriteGuard {
+impl Drop for GraphWriteGuard {
     fn drop(&mut self) {
         if self.locked {
             let _ = FileExt::unlock(&self.file);
@@ -440,8 +440,8 @@ impl Drop for LedgerWriteGuard {
     }
 }
 
-impl LedgerReadGuard {
-    /// Acquires a shared lock on the repository's permanent ledger lock.
+impl GraphReadGuard {
+    /// Acquires a shared lock on the repository's permanent graph lock.
     pub fn acquire(repo_root: &Path) -> Result<Self> {
         let canary_path = repo_root.join(LOCK_CANARY_REL_PATH);
         let file = open_or_create_lock_canary(repo_root)?;
@@ -473,7 +473,7 @@ impl LedgerReadGuard {
     }
 }
 
-impl Drop for LedgerReadGuard {
+impl Drop for GraphReadGuard {
     fn drop(&mut self) {
         if self.locked {
             let _ = FileExt::unlock(&self.file);
@@ -510,9 +510,9 @@ pub enum FaultInjectionPoint {
     },
 }
 
-/// A single planned node append item in a durable ledger transaction and/or manifest.
+/// A single planned node append item in a durable graph transaction and/or manifest.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct PlannedLedgerItem {
+pub struct PlannedGraphItem {
     /// Allocated global node ID (`l<node_id>`).
     pub node_id: u128,
     /// Complete formatted `.ctbnodes` line (without trailing `\n`).
@@ -548,9 +548,9 @@ pub struct PlannedLedgerItem {
     pub dcsh_content: Option<String>,
 }
 
-impl PlannedLedgerItem {
+impl PlannedGraphItem {
     fn from_node_unchecked(
-        node: &LedgerNode,
+        node: &GraphNode,
         provenance: String,
         rationale: Option<String>,
         allow_duplicate_of: Vec<u128>,
@@ -574,10 +574,10 @@ impl PlannedLedgerItem {
         }
     }
 
-    /// Formats a newly allocated [`LedgerNode`] into its canonical [`PlannedLedgerItem`],
+    /// Formats a newly allocated [`GraphNode`] into its canonical [`PlannedGraphItem`],
     /// rejecting any node missing a `@created_ns` creation timestamp.
     pub fn from_new_node(
-        node: &LedgerNode,
+        node: &GraphNode,
         provenance: impl Into<String>,
         rationale: Option<String>,
         allow_duplicate_of: Vec<u128>,
@@ -587,7 +587,7 @@ impl PlannedLedgerItem {
     ) -> Result<Self> {
         ensure!(
             node.created_ns.is_some(),
-            "CRITICAL: Planned new ledger node l{} is missing required @created_ns creation timestamp",
+            "CRITICAL: Planned new graph node l{} is missing required @created_ns creation timestamp",
             node.id
         );
         Ok(Self::from_node_unchecked(
@@ -601,7 +601,7 @@ impl PlannedLedgerItem {
         ))
     }
 
-    pub(super) fn from_recovered_csv_node(node: &LedgerNode) -> Self {
+    pub(super) fn from_recovered_csv_node(node: &GraphNode) -> Self {
         Self::from_node_unchecked(
             node,
             "csv".to_string(),
@@ -641,22 +641,24 @@ pub struct TransactionManifest {
     pub manifest_id: String,
     /// Transaction kind (`"inbox_allocation"` or `"csv_reconciliation"`).
     pub kind: String,
-    /// Highest node ID in the baseline ledger prior to this transaction.
+    /// Highest node ID in the baseline graph prior to this transaction.
     pub baseline_last_id: u128,
-    /// Total node count in the baseline ledger prior to this transaction.
+    /// Total node count in the baseline graph prior to this transaction.
     pub baseline_node_count: usize,
     /// Expected SHA-256 digest of the baseline `.ctbnodes` directory.
-    pub baseline_ledger_sha256: String,
-    /// Highest node ID in the ledger after this transaction completes.
+    #[serde(rename = "baseline_ledger_sha256")]
+    pub baseline_graph_sha256: String,
+    /// Highest node ID in the graph after this transaction completes.
     pub final_last_id: u128,
-    /// Total node count in the ledger after this transaction completes.
+    /// Total node count in the graph after this transaction completes.
     pub final_node_count: usize,
     /// Expected SHA-256 digest of the `.ctbnodes` directory after this transaction completes.
-    pub final_ledger_sha256: String,
+    #[serde(rename = "final_ledger_sha256")]
+    pub final_graph_sha256: String,
     /// Pinned SHA-256 digests of all input files (`nodes/inbox/*.dcsh` or CSV tables).
     pub pinned_input_sha256s: BTreeMap<String, String>,
     /// Ordered list of planned node allocations.
-    pub planned_items: Vec<PlannedLedgerItem>,
+    pub planned_items: Vec<PlannedGraphItem>,
 }
 
 /// A single JSONL record (`BATCH_PENDING` or `BATCH_COMMITTED`) in `ledger-journal.jsonl`.
@@ -671,17 +673,19 @@ pub struct JournalRecord {
     /// Highest node ID before this batch.
     pub baseline_last_id: u128,
     /// SHA-256 digest of `.ctbnodes` chunks before this batch.
-    pub baseline_ledger_sha256: String,
+    #[serde(rename = "baseline_ledger_sha256")]
+    pub baseline_graph_sha256: String,
     /// Highest node ID after this batch.
     pub final_last_id: u128,
     /// SHA-256 digest of `.ctbnodes` chunks after this batch.
-    pub final_ledger_sha256: String,
+    #[serde(rename = "final_ledger_sha256")]
+    pub final_graph_sha256: String,
     /// Optional SHA-256 digest of the required `TransactionManifest` bytes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub manifest_sha256: Option<String>,
     /// Planned node items (recorded in `BATCH_PENDING`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub items: Vec<PlannedLedgerItem>,
+    pub items: Vec<PlannedGraphItem>,
     /// SHA-256 digests of tracked unsplit `.ctbnbdl` bundles in `assets/data/graph-bundles/` (recorded in `BATCH_COMMITTED`).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub unsplit_bundles_sha256: BTreeMap<String, String>,
@@ -834,7 +838,7 @@ pub fn chunk_filename_for_node_id(node_id: u128) -> String {
 
 /// Computes the canonical SHA-256 digest over all `.ctbnodes` chunk files in `graph_dir`,
 /// sorted by ascending chunk start ID (`rel_path\0content\0`).
-pub fn compute_ledger_dir_sha256(graph_dir: &Path) -> Result<String> {
+pub fn compute_graph_dir_sha256(graph_dir: &Path) -> Result<String> {
     let files = list_chunk_files(graph_dir)?;
     let loaded: Vec<Result<Option<(String, Vec<u8>)>>> =
         super::parallel_indexed_map(&files, |_, path| {
@@ -866,10 +870,10 @@ pub fn compute_ledger_dir_sha256(graph_dir: &Path) -> Result<String> {
     Ok(out)
 }
 
-/// Computes the canonical `.ctbnodes` directory SHA-256 digest from an in-memory slice of `LedgerNode`s.
+/// Computes the canonical `.ctbnodes` directory SHA-256 digest from an in-memory slice of `GraphNode`s.
 #[must_use]
-pub fn compute_nodes_slice_ledger_sha256(nodes: &[LedgerNode]) -> String {
-    let chunks: Vec<&[LedgerNode]> =
+pub fn compute_nodes_slice_graph_sha256(nodes: &[GraphNode]) -> String {
+    let chunks: Vec<&[GraphNode]> =
         nodes.chunks(MAX_NODES_PER_CHUNK).collect();
     let rendered_chunks: Vec<Option<(String, String)>> =
         super::parallel_indexed_map(&chunks, |_, chunk| {
@@ -1007,15 +1011,15 @@ fn decode_bundle_dir_nodes_with_digests(
 /// 2. Exact `(node.id, node.created_ns, &node.tokens)` sequence equality for unsplit bundles, and
 /// 3. Disjoint strictly ascending node IDs, union equality, and active/inactive partition equality
 ///    for split bundles when `require_split` is `true` or `split/` exists on disk.
-pub fn verify_compiled_bundles_match_ledger(
+pub fn verify_compiled_bundles_match_graph(
     graph_dir: &Path,
-    committed_nodes: &[LedgerNode],
+    committed_nodes: &[GraphNode],
     framing: CtbnbdlFramingDcs,
     expected_digests: Option<&CompiledBundleDigests>,
     require_split: bool,
 ) -> Result<()> {
     fn project_node_id_tokens(
-        slice: &[LedgerNode],
+        slice: &[GraphNode],
     ) -> Vec<(u128, Option<i128>, &[crate::shorthand::DcShorthand])> {
         slice
             .iter()
@@ -1052,7 +1056,7 @@ pub fn verify_compiled_bundles_match_ledger(
     let committed_pairs = project_node_id_tokens(committed_nodes);
     ensure!(
         decoded_unsplit_pairs == committed_pairs,
-        "Decoded unsplit .ctbnbdl nodes ({} nodes) in {} do not match committed .ctbnodes ledger ({} nodes) by (id, created_ns, tokens)",
+        "Decoded unsplit .ctbnbdl nodes ({} nodes) in {} do not match committed .ctbnodes graph ({} nodes) by (id, created_ns, tokens)",
         decoded_unsplit_pairs.len(),
         bundles_dir.display(),
         committed_pairs.len()
@@ -1205,7 +1209,7 @@ pub fn verify_compiled_bundles_match_ledger(
 
     ensure!(
         merged_decoded == committed_pairs,
-        "Decoded active + history .ctbnbdl union ({} nodes) does not equal committed .ctbnodes ledger ({} nodes) by (id, created_ns, tokens)",
+        "Decoded active + history .ctbnbdl union ({} nodes) does not equal committed .ctbnodes graph ({} nodes) by (id, created_ns, tokens)",
         merged_decoded.len(),
         committed_pairs.len()
     );
@@ -1213,23 +1217,23 @@ pub fn verify_compiled_bundles_match_ledger(
     Ok(())
 }
 
-/// Loads `.ctbnodes` directly under an already-held `LedgerWriteGuard` without opening a second lock fd
+/// Loads `.ctbnodes` directly under an already-held `GraphWriteGuard` without opening a second lock fd
 /// or running external reader-gate checks while `BATCH_PENDING` is open.
-pub fn load_ledger_nodes_from_dir_with_write_guard(
-    _write_guard: &LedgerWriteGuard,
+pub fn load_graph_nodes_from_dir_with_write_guard(
+    _write_guard: &GraphWriteGuard,
     graph_dir: &Path,
-) -> Result<Vec<LedgerNode>> {
-    load_ledger_nodes_from_dir_raw(graph_dir)
+) -> Result<Vec<GraphNode>> {
+    load_graph_nodes_from_dir_raw(graph_dir)
 }
 
 /// Compiles `nodes` into tracked unsplit (`assets/data/graph-bundles/*.ctbnbdl`) and gitignored split
 /// (`assets/data/graph-bundles/split/{live,history}/*.ctbnbdl`) bundles under an already-held
-/// `LedgerWriteGuard` directly from the validated in-memory `nodes` slice, `fsync`s all bundle files
+/// `GraphWriteGuard` directly from the validated in-memory `nodes` slice, `fsync`s all bundle files
 /// and directories, updates `built/` staging directories if present, verifies the compiled bundles via
-/// `verify_compiled_bundles_match_ledger`, and returns [`CompiledBundleDigests`].
+/// `verify_compiled_bundles_match_graph`, and returns [`CompiledBundleDigests`].
 pub fn compile_nodes_slice_to_ctbnbdl_with_write_guard(
-    write_guard: &LedgerWriteGuard,
-    nodes: &[LedgerNode],
+    write_guard: &GraphWriteGuard,
+    nodes: &[GraphNode],
     graph_dir: &Path,
     framing: CtbnbdlFramingDcs,
 ) -> Result<CompiledBundleDigests> {
@@ -1309,7 +1313,7 @@ pub fn compile_nodes_slice_to_ctbnbdl_with_write_guard(
         active_bundles_sha256: compute_bundle_dir_sha256s(&split_live_dir)?,
         history_bundles_sha256: compute_bundle_dir_sha256s(&split_history_dir)?,
     };
-    verify_compiled_bundles_match_ledger(
+    verify_compiled_bundles_match_graph(
         graph_dir,
         nodes,
         framing,
@@ -1322,9 +1326,9 @@ pub fn compile_nodes_slice_to_ctbnbdl_with_write_guard(
 /// Parses and validates `ledger-journal.jsonl`:
 /// - Any complete (`\n`-terminated) line that fails JSON parsing or `verify_sha256()` is rejected as hard corruption.
 /// - Only an unterminated final line (not ending in `\n`) is reported in `torn_trailing_fragment`.
-pub fn inspect_ledger_journal(journal_path: &Path) -> Result<ParsedJournal> {
+pub fn inspect_graph_journal(journal_path: &Path) -> Result<ParsedJournal> {
     let raw = fs::read(journal_path).with_context(|| {
-        format!("Failed to read ledger journal {}", journal_path.display())
+        format!("Failed to read graph journal {}", journal_path.display())
     })?;
 
     let mut valid_prefix_len = 0usize;
@@ -1392,11 +1396,11 @@ pub fn inspect_ledger_journal(journal_path: &Path) -> Result<ParsedJournal> {
                     pending.batch_id == rec.batch_id
                         && pending.kind == rec.kind
                         && pending.baseline_last_id == rec.baseline_last_id
-                        && pending.baseline_ledger_sha256
-                            == rec.baseline_ledger_sha256
+                        && pending.baseline_graph_sha256
+                            == rec.baseline_graph_sha256
                         && pending.final_last_id == rec.final_last_id
-                        && pending.final_ledger_sha256
-                            == rec.final_ledger_sha256
+                        && pending.final_graph_sha256
+                            == rec.final_graph_sha256
                         && pending.manifest_sha256 == rec.manifest_sha256,
                     "CRITICAL: BATCH_COMMITTED (batch_id={}) does not match preceding BATCH_PENDING (batch_id={}) in {}",
                     rec.batch_id,
@@ -1571,7 +1575,7 @@ mod tests {
         encode_nodes_to_ctbnbdl_bundles_with_limits_and_most_recent,
     };
     use super::*;
-    use crate::ctbnbdl::load_ledger_nodes_from_dir;
+    use crate::ctbnbdl::load_graph_nodes_from_dir;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     static NEXT_TEST_DIR_ID: AtomicUsize = AtomicUsize::new(1);
@@ -1642,11 +1646,11 @@ mod tests {
         )
         .unwrap();
 
-        let all_nodes = load_ledger_nodes_from_dir_raw(
+        let all_nodes = load_graph_nodes_from_dir_raw(
             &real_root.join("assets/data/graph"),
         )
         .unwrap();
-        let baseline_nodes: Vec<LedgerNode> =
+        let baseline_nodes: Vec<GraphNode> =
             all_nodes.into_iter().take(17_833).collect();
         assert_eq!(baseline_nodes.len(), 17_833);
         assert_eq!(baseline_nodes.last().unwrap().id, 8_589_952_424);
@@ -1663,7 +1667,7 @@ mod tests {
             fs::write(chunk_path, buf).unwrap();
         }
         {
-            let write_guard = LedgerWriteGuard::acquire(root).unwrap();
+            let write_guard = GraphWriteGuard::acquire(root).unwrap();
             let framing =
                 resolve_ctbnbdl_framing_dcs_from_nodes(&baseline_nodes)
                     .unwrap();
@@ -1682,23 +1686,23 @@ mod tests {
         repo_root: &Path,
         commit_record: bool,
     ) -> Result<()> {
-        let write_guard = LedgerWriteGuard::acquire(repo_root)?;
-        let journal_path = repo_root.join(LEDGER_JOURNAL_REL_PATH);
+        let write_guard = GraphWriteGuard::acquire(repo_root)?;
+        let journal_path = repo_root.join(GRAPH_JOURNAL_REL_PATH);
         let init_marker = repo_root.join(JOURNAL_INITIALIZED_REL_PATH);
         ensure!(
             !init_marker.exists(),
-            "CRITICAL: Ledger journal {} is missing after initialization marker {} was already created!",
+            "CRITICAL: Graph journal {} is missing after initialization marker {} was already created!",
             journal_path.display(),
             init_marker.display()
         );
         let graph_dir = repo_root.join("assets/data/graph");
         let bundles_dir = bundles_dir_for_graph_dir(&graph_dir);
-        let nodes = load_ledger_nodes_from_dir_with_write_guard(
+        let nodes = load_graph_nodes_from_dir_with_write_guard(
             &write_guard,
             &graph_dir,
         )?;
         let last_id = nodes.last().map(|n| n.id).unwrap_or(0);
-        let actual_ledger_sha256 = compute_ledger_dir_sha256(&graph_dir)?;
+        let actual_graph_sha256 = compute_graph_dir_sha256(&graph_dir)?;
         let framing = resolve_ctbnbdl_framing_dcs_from_nodes(&nodes)?;
         let digests = CompiledBundleDigests {
             unsplit_bundles_sha256: compute_bundle_dir_sha256s(&bundles_dir)?,
@@ -1709,7 +1713,7 @@ mod tests {
                 &bundles_dir.join(GRAPH_BUNDLES_SPLIT_HISTORY_SUBDIR),
             )?,
         };
-        verify_compiled_bundles_match_ledger(
+        verify_compiled_bundles_match_graph(
             &graph_dir,
             &nodes,
             framing,
@@ -1722,9 +1726,9 @@ mod tests {
             batch_id: "bootstrap-a90464028".to_string(),
             kind: "bootstrap_checkpoint".to_string(),
             baseline_last_id: last_id,
-            baseline_ledger_sha256: actual_ledger_sha256.clone(),
+            baseline_graph_sha256: actual_graph_sha256.clone(),
             final_last_id: last_id,
-            final_ledger_sha256: actual_ledger_sha256.clone(),
+            final_graph_sha256: actual_graph_sha256.clone(),
             manifest_sha256: None,
             items: Vec::new(),
             unsplit_bundles_sha256: BTreeMap::new(),
@@ -1743,9 +1747,9 @@ mod tests {
             batch_id: "bootstrap-a90464028".to_string(),
             kind: "bootstrap_checkpoint".to_string(),
             baseline_last_id: last_id,
-            baseline_ledger_sha256: actual_ledger_sha256.clone(),
+            baseline_graph_sha256: actual_graph_sha256.clone(),
             final_last_id: last_id,
-            final_ledger_sha256: actual_ledger_sha256,
+            final_graph_sha256: actual_graph_sha256,
             manifest_sha256: None,
             items: Vec::new(),
             unsplit_bundles_sha256: digests.unsplit_bundles_sha256,
@@ -1764,11 +1768,11 @@ mod tests {
         let tmp = setup_checkout_fixture();
         let root = tmp.path();
         let graph_dir = root.join("assets/data/graph");
-        let journal_path = root.join(LEDGER_JOURNAL_REL_PATH);
+        let journal_path = root.join(GRAPH_JOURNAL_REL_PATH);
         let init_marker = root.join(JOURNAL_INITIALIZED_REL_PATH);
 
         // Before journal exists, gated readers must reject the uninitialized checkout (never trusting a missing journal).
-        let err = load_ledger_nodes_from_dir(&graph_dir).unwrap_err();
+        let err = load_graph_nodes_from_dir(&graph_dir).unwrap_err();
         assert!(
             err.to_string().contains("is missing"),
             "Expected missing journal error before initialization, got: {err}"
@@ -1780,7 +1784,7 @@ mod tests {
         assert!(init_marker.is_file());
 
         // Verify journal has BATCH_PENDING + BATCH_COMMITTED with items: [] and 17,833 nodes untouched.
-        let parsed = inspect_ledger_journal(&journal_path).unwrap();
+        let parsed = inspect_graph_journal(&journal_path).unwrap();
         assert!(parsed.torn_trailing_fragment.is_none());
         assert!(parsed.open_pending.is_none());
         assert_eq!(parsed.records.len(), 2);
@@ -1791,14 +1795,14 @@ mod tests {
         );
 
         // Now gated readers and dc_codegen succeed!
-        let nodes = load_ledger_nodes_from_dir(&graph_dir).unwrap();
+        let nodes = load_graph_nodes_from_dir(&graph_dir).unwrap();
         assert_eq!(nodes.len(), 17_833);
         let dc_code = crate::dc_codegen::generate_dc_code(&graph_dir).unwrap();
         assert!(dc_code.contains("pub const DC_RANGE"));
 
         // Delete ledger-journal.jsonl after initialization and verify gated readers reject!
         fs::remove_file(&journal_path).unwrap();
-        let err_reader = load_ledger_nodes_from_dir(&graph_dir).unwrap_err();
+        let err_reader = load_graph_nodes_from_dir(&graph_dir).unwrap_err();
         assert!(
             err_reader.to_string().contains("initialized_marker=true"),
             "Expected post-initialization missing journal error, got: {err_reader}"
@@ -1807,7 +1811,7 @@ mod tests {
 
 
     #[test]
-    fn test_reject_tampered_ledger_against_journal() {
+    fn test_reject_tampered_graph_against_journal() {
         let temp_dir = setup_checkout_fixture();
         let root = temp_dir.path();
         write_initial_checkpoint_for_test(root, true).unwrap();
@@ -1817,9 +1821,9 @@ mod tests {
         let mut content = fs::read_to_string(&tail_chunk).unwrap();
         content.push_str("l8589952425: 65 # tampered\n");
         fs::write(&tail_chunk, content).unwrap();
-        let read_guard = LedgerReadGuard::acquire(root).unwrap();
+        let read_guard = GraphReadGuard::acquire(root).unwrap();
         let err_tampered =
-            ensure_ledger_journal_clean(root, &read_guard).unwrap_err();
+            ensure_graph_journal_clean(root, &read_guard).unwrap_err();
         assert!(
             err_tampered
                 .to_string()
@@ -1835,7 +1839,7 @@ mod tests {
         let graph_dir = root.join("assets/data/graph");
         write_initial_checkpoint_for_test(root, true).unwrap();
 
-        let nodes = load_ledger_nodes_from_dir_raw(&graph_dir).unwrap();
+        let nodes = load_graph_nodes_from_dir_raw(&graph_dir).unwrap();
         let framing = resolve_ctbnbdl_framing_dcs_from_nodes(&nodes).unwrap();
 
         // Corrupt a single token on an interior node (keeping the highest node ID l8589952424 unchanged!)
@@ -1858,9 +1862,9 @@ mod tests {
         write_ctbnbdl_bundles_to_dir(&split_live_dir, &corrupted_bundles, true)
             .unwrap();
 
-        // Verify that both verify_compiled_bundles_match_ledger (even without expected SHA-256 map)
-        // and ensure_ledger_journal_clean reject the corrupted bundle!
-        let err_verify = verify_compiled_bundles_match_ledger(
+        // Verify that both verify_compiled_bundles_match_graph (even without expected SHA-256 map)
+        // and ensure_graph_journal_clean reject the corrupted bundle!
+        let err_verify = verify_compiled_bundles_match_graph(
             &graph_dir, &nodes, framing, None, true,
         )
         .unwrap_err();
@@ -1870,9 +1874,9 @@ mod tests {
                 .contains("do not match expected active partition")
         );
 
-        let read_guard = LedgerReadGuard::acquire(root).unwrap();
+        let read_guard = GraphReadGuard::acquire(root).unwrap();
         let err_gate =
-            ensure_ledger_journal_clean(root, &read_guard).unwrap_err();
+            ensure_graph_journal_clean(root, &read_guard).unwrap_err();
         assert!(
             err_gate.to_string().contains("bundle SHA-256 inventory")
                 || err_gate
@@ -1881,10 +1885,10 @@ mod tests {
         );
 
         // Also verify that on a fresh clone where gitignored `split/` is absent,
-        // `ensure_ledger_journal_clean` still passes by verifying tracked unsplit `graph-bundles/*.ctbnbdl`
+        // `ensure_graph_journal_clean` still passes by verifying tracked unsplit `graph-bundles/*.ctbnbdl`
         // AND catches corruption of the unsplit bundle!
         fs::remove_dir_all(bundles_dir.join("split")).unwrap();
-        ensure_ledger_journal_clean(root, &read_guard).unwrap();
+        ensure_graph_journal_clean(root, &read_guard).unwrap();
 
         let mut tampered_unsplit = nodes.clone();
         tampered_unsplit[5].tokens =
@@ -1900,7 +1904,7 @@ mod tests {
             .unwrap();
         write_ctbnbdl_bundles_to_dir(&bundles_dir, &bad_unsplit, true).unwrap();
         let err_unsplit =
-            ensure_ledger_journal_clean(root, &read_guard).unwrap_err();
+            ensure_graph_journal_clean(root, &read_guard).unwrap_err();
         assert!(
             err_unsplit.to_string().contains("Unsplit .ctbnbdl bundle")
                 || err_unsplit

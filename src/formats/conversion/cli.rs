@@ -232,7 +232,7 @@ impl From<&CharacterDescriptionArgs> for DescriptionOptions {
 }
 
 const STREAM_IO_CHUNK_BYTES: usize = 64 * 1024;
-use ctb_formats_dcdata::graph_ledger::{
+use ctb_formats_dcdata::graph_store::{
     CTBNBDL_MAGIC as CTBNBDL_MAGIC_V4, CTBNBDL_MAGIC_V1, CTBNBDL_MAGIC_V2,
     CTBNBDL_MAGIC_V3,
 };

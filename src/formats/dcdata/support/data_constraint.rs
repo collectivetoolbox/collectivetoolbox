@@ -65,12 +65,12 @@ pub enum NumberConstraintClause<'a> {
     /// A lower bound (`>=` when `exclusive == false`, `>` when `exclusive == true`).
     LowerBound {
         exclusive: bool,
-        bound: crate::graph_ledger::NumericBoundValue,
+        bound: crate::graph_store::NumericBoundValue,
     },
     /// An upper bound (`<=` when `exclusive == false`, `<` when `exclusive == true`).
     UpperBound {
         exclusive: bool,
-        bound: crate::graph_ledger::NumericBoundValue,
+        bound: crate::graph_store::NumericBoundValue,
     },
 }
 
@@ -90,28 +90,28 @@ pub fn parse_number_constraint(
         if let Some(rest) = part.strip_prefix(">=") {
             clauses.push(NumberConstraintClause::LowerBound {
                 exclusive: false,
-                bound: crate::graph_ledger::NumericBoundValue::parse_dsl_bound(
+                bound: crate::graph_store::NumericBoundValue::parse_dsl_bound(
                     rest,
                 )?,
             });
         } else if let Some(rest) = part.strip_prefix('>') {
             clauses.push(NumberConstraintClause::LowerBound {
                 exclusive: true,
-                bound: crate::graph_ledger::NumericBoundValue::parse_dsl_bound(
+                bound: crate::graph_store::NumericBoundValue::parse_dsl_bound(
                     rest,
                 )?,
             });
         } else if let Some(rest) = part.strip_prefix("<=") {
             clauses.push(NumberConstraintClause::UpperBound {
                 exclusive: false,
-                bound: crate::graph_ledger::NumericBoundValue::parse_dsl_bound(
+                bound: crate::graph_store::NumericBoundValue::parse_dsl_bound(
                     rest,
                 )?,
             });
         } else if let Some(rest) = part.strip_prefix('<') {
             clauses.push(NumberConstraintClause::UpperBound {
                 exclusive: true,
-                bound: crate::graph_ledger::NumericBoundValue::parse_dsl_bound(
+                bound: crate::graph_store::NumericBoundValue::parse_dsl_bound(
                     rest,
                 )?,
             });

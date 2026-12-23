@@ -1430,10 +1430,10 @@ mod tests {
         DC_RANGE, DC_SEMANTIC_DECOMPOSITION,
     };
     use crate::dc_def::{BidiClass, DcDefn, GeneralCategory};
-    use crate::graph_ledger::{
+    use crate::graph_store::{
         encode_integer_value_tokens, encode_nodes_to_ctbnbdl_bytes,
         encode_statement_tokens, encode_string_value_tokens,
-        update_ledger_in_memory,
+        update_graph_in_memory,
     };
     use crate::syntax::parse_dc_syntax;
     use ctb_utilities::format_id::DC_FILE_EXTENSION;
@@ -1571,13 +1571,13 @@ mod tests {
         ];
         let subj = DcShorthand::Short(1999);
         let slice = vec![
-            LedgerNode {
+            GraphNode {
                 id: base,
                 tokens: wasm_v1,
                 comment: String::new(),
                 created_ns: None,
             },
-            LedgerNode {
+            GraphNode {
                 id: base + 1,
                 tokens: encode_statement_tokens(
                     sh(DC_HAS_A),
@@ -1587,7 +1587,7 @@ mod tests {
                 comment: String::new(),
                 created_ns: None,
             },
-            LedgerNode {
+            GraphNode {
                 id: base + 2,
                 tokens: encode_statement_tokens(
                     sh(DC_HAS_VALUE),
@@ -1597,13 +1597,13 @@ mod tests {
                 comment: String::new(),
                 created_ns: None,
             },
-            LedgerNode {
+            GraphNode {
                 id: base + 100,
                 tokens: wasm_v2,
                 comment: String::new(),
                 created_ns: None,
             },
-            LedgerNode {
+            GraphNode {
                 id: base + 101,
                 tokens: encode_statement_tokens(
                     sh(DC_HAS_VALUE),
@@ -1613,7 +1613,7 @@ mod tests {
                 comment: String::new(),
                 created_ns: None,
             },
-            LedgerNode {
+            GraphNode {
                 id: base + 102,
                 tokens: encode_statement_tokens(
                     sh(DC_SUPERSEDES),
@@ -1623,7 +1623,7 @@ mod tests {
                 comment: String::new(),
                 created_ns: None,
             },
-            LedgerNode {
+            GraphNode {
                 id: base + 205,
                 tokens: raw_wasm,
                 comment: String::new(),

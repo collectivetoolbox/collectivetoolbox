@@ -17,7 +17,7 @@ You should have received a copy of the GNU Affero General Public License along
 with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-//! Build-time index over the `.ctbnodes` system graph ledger in `assets/data/graph/`.
+//! Build-time index over the `.ctbnodes` system graph in `assets/data/graph/`.
 //!
 //! Self-bootstraps its core ontology predicates from the `"ProgrammaticIdentifier"`
 //! string value node so build-time codegen (`dc_codegen`, `format_id_codegen`,
@@ -26,7 +26,7 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 //! graph without reading CSV files or hardcoding Document Character IDs.
 
 use crate::ctbnbdl::{
-    CtbnbdlFramingDcs, LedgerNode, load_ledger_nodes_from_dir,
+    CtbnbdlFramingDcs, GraphNode, load_graph_nodes_from_dir,
     parse_statement_tokens_with, retain_active_nodes_in_place,
 };
 use crate::shorthand::DcShorthand;
@@ -64,7 +64,7 @@ pub struct BuildPropertyEntry {
 #[derive(Debug, Clone)]
 pub struct BuildGraphIndex {
     framing: CtbnbdlFramingDcs,
-    active_nodes: Vec<LedgerNode>,
+    active_nodes: Vec<GraphNode>,
     strings_by_id: HashMap<u128, String>,
     ident_to_shorthand: HashMap<String, DcShorthand>,
     shorthand_to_ident: HashMap<DcShorthand, String>,
@@ -88,7 +88,7 @@ pub use crate::ctbnbdl::{
 pub fn resolve_ctbnbdl_framing_dcs_from_graph_dir(
     graph_dir: &Path,
 ) -> Result<CtbnbdlFramingDcs> {
-    let nodes = load_ledger_nodes_from_dir(graph_dir)?;
+    let nodes = load_graph_nodes_from_dir(graph_dir)?;
     resolve_ctbnbdl_framing_dcs_from_nodes(&nodes)
 }
 
@@ -98,7 +98,7 @@ impl BuildGraphIndex {
     /// # Errors
     /// Returns an error if `graph_dir` cannot be read or graph bootstrapping fails.
     pub fn from_graph_dir(graph_dir: &Path) -> Result<Self> {
-        let nodes = load_ledger_nodes_from_dir(graph_dir)?;
+        let nodes = load_graph_nodes_from_dir(graph_dir)?;
         Self::from_owned_nodes(nodes)
     }
 
@@ -116,20 +116,20 @@ impl BuildGraphIndex {
         Self::from_graph_dir(&graph_dir)
     }
 
-    /// Builds a [`BuildGraphIndex`] from an in-memory slice of [`LedgerNode`]s.
+    /// Builds a [`BuildGraphIndex`] from an in-memory slice of [`GraphNode`]s.
     ///
     /// # Errors
     /// Returns an error if framing Dc resolution fails.
-    pub fn from_nodes(nodes: &[LedgerNode]) -> Result<Self> {
+    pub fn from_nodes(nodes: &[GraphNode]) -> Result<Self> {
         Self::from_owned_nodes(nodes.to_vec())
     }
 
-    /// Builds a [`BuildGraphIndex`] by filtering an owned `Vec<LedgerNode>` in place
+    /// Builds a [`BuildGraphIndex`] by filtering an owned `Vec<GraphNode>` in place
     /// without duplicating token vectors.
     ///
     /// # Errors
     /// Returns an error if framing Dc resolution fails.
-    pub fn from_owned_nodes(mut active_nodes: Vec<LedgerNode>) -> Result<Self> {
+    pub fn from_owned_nodes(mut active_nodes: Vec<GraphNode>) -> Result<Self> {
         let framing = resolve_ctbnbdl_framing_dcs_from_nodes(&active_nodes)?;
         retain_active_nodes_in_place(&mut active_nodes, framing);
 
@@ -380,9 +380,9 @@ impl BuildGraphIndex {
         self.framing
     }
 
-    /// Returns all active [`LedgerNode`]s in ascending node ID order.
+    /// Returns all active [`GraphNode`]s in ascending node ID order.
     #[must_use]
-    pub fn active_nodes(&self) -> &[LedgerNode] {
+    pub fn active_nodes(&self) -> &[GraphNode] {
         &self.active_nodes
     }
 

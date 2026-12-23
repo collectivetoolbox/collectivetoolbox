@@ -1118,7 +1118,7 @@ pub(crate) fn maybe_hydrate_substitute_wasm_sha256_for_stagel_input(
 
 /// Lowers and assembles the uninstrumented canonical `.wasm` bytes for a
 /// discovered [`ctb_formats_dcdata::seed_graph::GraphWasmSubstituteSnapshot`]
-/// reconstructed at `snapshot.pin_node_id` from an ordered `LedgerNode` slice.
+/// reconstructed at `snapshot.pin_node_id` from an ordered `GraphNode` slice.
 ///
 /// If `snapshot.is_head` is `false` and a superseded/retracted historical draft
 /// fails compilation, logs a warning and returns `Ok(None)` rather than failing
@@ -1128,7 +1128,7 @@ pub(crate) fn maybe_hydrate_substitute_wasm_sha256_for_stagel_input(
 /// Returns an error if `snapshot.is_head` fails compilation or if reconstructing
 /// the base resolver fails.
 pub fn compile_graph_substitute_snapshot_wasm_bytes(
-    ordered_nodes: &[ctb_formats_dcdata::graph_ledger::LedgerNode],
+    ordered_nodes: &[ctb_formats_dcdata::graph_store::GraphNode],
     snapshot: &ctb_formats_dcdata::seed_graph::GraphWasmSubstituteSnapshot,
 ) -> Result<Option<Vec<u8>>> {
     let mut cache = std::collections::BTreeMap::new();
@@ -1146,7 +1146,7 @@ pub fn compile_graph_substitute_snapshot_wasm_bytes(
 /// Returns an error if `snapshot.is_head` fails compilation or if reconstructing
 /// the base resolver fails.
 pub fn compile_graph_substitute_snapshot_wasm_bytes_with_cache(
-    ordered_nodes: &[ctb_formats_dcdata::graph_ledger::LedgerNode],
+    ordered_nodes: &[ctb_formats_dcdata::graph_store::GraphNode],
     snapshot: &ctb_formats_dcdata::seed_graph::GraphWasmSubstituteSnapshot,
     resolver_cache: &mut std::collections::BTreeMap<
         u128,

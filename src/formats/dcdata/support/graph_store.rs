@@ -17,7 +17,7 @@ You should have received a copy of the GNU Affero General Public License along
 with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-//! System-block graph compiler and append-only 100-node chunk ledger.
+//! System-block graph compiler and append-only 100-node chunk store.
 //!
 //! Translates the Document Character and Format CSV database into immutable
 //! 3-token statement triples, seed classification entities, and deduplicated
@@ -49,9 +49,9 @@ pub use crate::ctbnbdl::{
     CompiledGraphBundleSets, CtbnbdlFramingDcs,
     DC_SYSTEM_BLOCK_MOST_RECENT_NODE_ID, DCMM_HEADER, DCMM_HEADER_V1,
     DCMM_HEADER_V2, DecodedBundleNode, DurableTransactionOutcome, FaultInjectionPoint,
-    ForEachTargetSpan, GRAPH_CHECKSUMS_REL_PATH, LEDGER_JOURNAL_REL_PATH,
-    LedgerNode, LedgerReadGuard, MAX_BYTES_PER_BUNDLE, MAX_NODES_PER_BUNDLE,
-    MAX_NODES_PER_CHUNK, PlannedLedgerItem, PreEncodedNodeSection,
+    ForEachTargetSpan, GRAPH_CHECKSUMS_REL_PATH, GRAPH_JOURNAL_REL_PATH,
+    GraphNode, GraphReadGuard, MAX_BYTES_PER_BUNDLE, MAX_NODES_PER_BUNDLE,
+    MAX_NODES_PER_CHUNK, PlannedGraphItem, PreEncodedNodeSection,
     TransactionManifest, checksums_dir_for_bundles_dir,
     checksums_dir_for_graph_dir, chunk_filename_for_node_id,
     compile_ctbnodes_dir_to_ctbnbdl,
@@ -59,7 +59,7 @@ pub use crate::ctbnbdl::{
     compile_ctbnodes_file_to_ctbnbdl_bytes,
     compile_inactive_ctbnodes_dir_to_ctbnbdl,
     compile_inactive_ctbnodes_dir_to_ctbnbdl_with_limits,
-    compute_nodes_slice_ledger_sha256, consume_atom_dc_with,
+    compute_nodes_slice_graph_sha256, consume_atom_dc_with,
     current_unix_timestamp_ns, decode_ctbnbdl_bundle_resilient_with,
     decode_ctbnbdl_bundle_with, decode_ctbnbdl_bundle_with_digests,
     decode_nodes_from_ctbnbdl_bytes_with,
@@ -71,23 +71,23 @@ pub use crate::ctbnbdl::{
     encode_node_definition_tokens_with,
     encode_nodes_to_ctbnbdl_bundles_with_limits,
     encode_nodes_to_ctbnbdl_bundles_with_limits_and_most_recent,
-    encode_nodes_to_ctbnbdl_bytes_with, ensure_ledger_journal_clean,
-    execute_durable_ledger_transaction_with_planner,
+    encode_nodes_to_ctbnbdl_bytes_with, ensure_graph_journal_clean,
+    execute_durable_graph_transaction_with_planner,
     format_checksum_chunk_filename, format_checksum_chunk_rel_path,
     format_chunk_bundle_filename, format_chunk_filename, format_ctbnodes_lines,
-    format_node_checksum_lines, inspect_ledger_journal,
+    format_node_checksum_lines, inspect_graph_journal,
     is_relationship_verb_with, list_checksum_chunk_files, list_chunk_files,
-    load_ledger_nodes_from_dir, load_ledger_nodes_from_file,
-    load_ledger_nodes_from_str, load_node_checksums_from_dir,
+    load_graph_nodes_from_dir, load_graph_nodes_from_file,
+    load_graph_nodes_from_str, load_node_checksums_from_dir,
     load_node_checksums_from_str, parse_checksum_chunk_filename_start_id,
     parse_chunk_bundle_filename_start_id, parse_chunk_filename_start_id,
     parse_for_each_statement_spans_with, parse_for_each_statement_tokens_with,
     parse_node_checksum_line, parse_statement_tokens_with,
     partition_active_and_inactive_nodes_with, pre_encode_chained_node_sections,
     push_atom_dc_with, resolve_ctbnbdl_framing_dcs_from_nodes,
-    sanitize_comment, sha256_bytes_hex, sync_highwater_shadow_ledgers,
+    sanitize_comment, sha256_bytes_hex, sync_highwater_shadow_graphs,
     verify_nodes_append_only_against_baseline, verify_repo_graph_append_only,
-    write_chunk_file_append_only, write_ledger_nodes_to_dir,
+    write_chunk_file_append_only, write_graph_nodes_to_dir,
     write_node_checksums_to_dir,
 };
 
@@ -212,18 +212,18 @@ pub fn default_ctbnbdl_framing_dcs() -> CtbnbdlFramingDcs {
 /// Partitions `nodes` into `(active_nodes, inactive_nodes)` using [`default_ctbnbdl_framing_dcs`].
 #[must_use]
 pub fn partition_active_and_inactive_nodes(
-    nodes: &[LedgerNode],
-) -> (Vec<LedgerNode>, Vec<LedgerNode>) {
+    nodes: &[GraphNode],
+) -> (Vec<GraphNode>, Vec<GraphNode>) {
     partition_active_and_inactive_nodes_with(
         nodes,
         default_ctbnbdl_framing_dcs(),
     )
 }
 
-/// Statistics returned by a ledger update operation.
+/// Statistics returned by a graph update operation.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct LedgerUpdateStats {
-    /// Total nodes in the ledger after the update.
+pub struct GraphUpdateStats {
+    /// Total nodes in the graph after the update.
     pub total_nodes: usize,
     /// Number of new nodes appended during this run.
     pub nodes_appended: usize,
@@ -310,7 +310,7 @@ impl SeedEntityKey {
 /// Desired compilation state derived from the CSV dataset and staged `.sl3` modules.
 #[derive(Debug, Default)]
 pub(crate) struct DesiredDatasetState {
-    /// Ordered seed entities to ensure exist in the ledger.
+    /// Ordered seed entities to ensure exist in the graph.
     pub(crate) seed_entities: BTreeSet<SeedEntityKey>,
     /// Pre-allocated System-block entity nodes (`586 615 <class_tok>`), such as StageL
     /// top-level routines and constants (`entity_id -> (class_spec, label)`).
@@ -817,24 +817,24 @@ fn build_initial_token_labels(
     map
 }
 
-/// Encodes a single `LedgerNode` (`id` + `tokens`) into its `Dc 617 .. Dc 618` token sequence:
+/// Encodes a single `GraphNode` (`id` + `tokens`) into its `Dc 617 .. Dc 618` token sequence:
 /// `617 [atom_dc: l<id>] <escaped body tokens...> 618`.
 #[must_use]
-pub fn encode_node_definition_tokens(node: &LedgerNode) -> Vec<DcShorthand> {
+pub fn encode_node_definition_tokens(node: &GraphNode) -> Vec<DcShorthand> {
     encode_node_definition_tokens_with(node, default_ctbnbdl_framing_dcs())
 }
 
-/// Compiles a slice of `LedgerNode` entries into a `.ctbnbdl` (`CtbNodeBundle`) binary buffer:
+/// Compiles a slice of `GraphNode` entries into a `.ctbnbdl` (`CtbNodeBundle`) binary buffer:
 /// 8-byte `CTBNBDL\x01` magic + 21-byte `DcMM` header + `UTF-8e-128` encoded `617 .. 618` frames.
-pub fn encode_nodes_to_ctbnbdl_bytes(nodes: &[LedgerNode]) -> Result<Vec<u8>> {
+pub fn encode_nodes_to_ctbnbdl_bytes(nodes: &[GraphNode]) -> Result<Vec<u8>> {
     encode_nodes_to_ctbnbdl_bytes_with(nodes, default_ctbnbdl_framing_dcs())
 }
 
 /// Decodes a `.ctbnbdl` (`CtbNodeBundle`) binary buffer into its optional leading `Dc 641`
-/// system block most recent node ID and its list of `LedgerNode` entries.
+/// system block most recent node ID and its list of `GraphNode` entries.
 pub fn decode_ctbnbdl_bundle(
     bytes: &[u8],
-) -> Result<(Option<u128>, Vec<LedgerNode>)> {
+) -> Result<(Option<u128>, Vec<GraphNode>)> {
     decode_ctbnbdl_bundle_with(bytes, default_ctbnbdl_framing_dcs())
 }
 
@@ -843,15 +843,15 @@ pub fn decode_ctbnbdl_bundle(
 /// nodes and returning diagnostic warning strings.
 pub fn decode_ctbnbdl_bundle_resilient(
     bytes: &[u8],
-) -> Result<(Option<u128>, Vec<LedgerNode>, Vec<String>)> {
+) -> Result<(Option<u128>, Vec<GraphNode>, Vec<String>)> {
     decode_ctbnbdl_bundle_resilient_with(bytes, default_ctbnbdl_framing_dcs())
 }
 
-/// Decodes a `.ctbnbdl` (`CtbNodeBundle`) binary buffer back into a list of `LedgerNode` entries
+/// Decodes a `.ctbnbdl` (`CtbNodeBundle`) binary buffer back into a list of `GraphNode` entries
 /// (with empty comments, as `.ctbnbdl` stores only the semantic Dc stream).
 pub fn decode_nodes_from_ctbnbdl_bytes(
     bytes: &[u8],
-) -> Result<Vec<LedgerNode>> {
+) -> Result<Vec<GraphNode>> {
     decode_nodes_from_ctbnbdl_bytes_with(bytes, default_ctbnbdl_framing_dcs())
 }
 
@@ -1019,8 +1019,8 @@ fn format_tokens_comment_with(
     parts.join(", ")
 }
 
-/// Active index of a loaded ledger, tracking value nodes, seed entities, and active statements.
-struct LedgerBuilder {
+/// Active index of a loaded graph, tracking value nodes, seed entities, and active statements.
+struct GraphBuilder {
     write_state: SystemGraphWriteState,
     appended_count: usize,
     superseded_count: usize,
@@ -1159,7 +1159,7 @@ mod tests {
             sample_dc_defn(616, "Evaluate value as atom", "Evaluate");
         let scripts = BTreeSet::from([".Semantic".to_string()]);
 
-        let (nodes1, stats1) = update_ledger_in_memory(
+        let (nodes1, stats1) = update_graph_in_memory(
             Vec::new(),
             &[defn_203.clone(), defn_255.clone(), defn_616.clone()],
             &[],
@@ -1220,7 +1220,7 @@ mod tests {
         ));
 
         // Second run must be idempotent
-        let (nodes2, stats2) = update_ledger_in_memory(
+        let (nodes2, stats2) = update_graph_in_memory(
             nodes1.clone(),
             &[defn_203, defn_255, defn_616],
             &[],
@@ -1240,14 +1240,14 @@ mod tests {
         for i in 0..205usize {
             let i_u128 = u128::try_from(i).unwrap();
             let gid = SYSTEM_REGION_START + i_u128;
-            nodes.push(LedgerNode {
+            nodes.push(GraphNode {
                 id: gid,
                 tokens: encode_integer_value_tokens(i_u128),
                 comment: format!("int {i}"),
                 created_ns: None,
             });
         }
-        let written = write_ledger_nodes_to_dir(&graph_dir, &nodes)?;
+        let written = write_graph_nodes_to_dir(&graph_dir, &nodes)?;
         assert_eq!(written, 3);
 
         let files = list_chunk_files(&graph_dir)?;
@@ -1256,14 +1256,14 @@ mod tests {
         assert!(files[1].ends_with("85899_34692.ctbnodes"));
         assert!(files[2].ends_with("85899_34792.ctbnodes"));
 
-        let reloaded = load_ledger_nodes_from_dir(&graph_dir)?;
+        let reloaded = load_graph_nodes_from_dir(&graph_dir)?;
         assert_eq!(reloaded, nodes);
         Ok(())
     }
 
     #[crate::ctb_test]
     fn test_empty_node_document_and_unwrapped_string_roundtrip() -> Result<()> {
-        let empty_node = LedgerNode {
+        let empty_node = GraphNode {
             id: SYSTEM_REGION_START,
             tokens: Vec::new(),
             comment: String::new(),
@@ -1273,7 +1273,7 @@ mod tests {
             empty_node.format_line(),
             format!("l{SYSTEM_REGION_START}: #")
         );
-        let parsed_empty = LedgerNode::parse_line(
+        let parsed_empty = GraphNode::parse_line(
             &empty_node.format_line(),
             "test.ctbnodes",
             1,
@@ -1301,7 +1301,7 @@ mod tests {
     #[crate::ctb_test]
     fn test_ctbnbdl_bundle_encode_decode_roundtrip() -> Result<()> {
         let nodes = vec![
-            LedgerNode {
+            GraphNode {
                 id: SYSTEM_REGION_START,
                 tokens: vec![
                     sh(DC_IS_INSTANCE_OF),
@@ -1311,19 +1311,19 @@ mod tests {
                 comment: "Seed entity".to_string(),
                 created_ns: None,
             },
-            LedgerNode {
+            GraphNode {
                 id: SYSTEM_REGION_START + 1,
                 tokens: encode_string_value_tokens("Range"),
                 comment: "\"Range\"".to_string(),
                 created_ns: None,
             },
-            LedgerNode {
+            GraphNode {
                 id: SYSTEM_REGION_START + 2,
                 tokens: Vec::new(),
                 comment: String::new(),
                 created_ns: None,
             },
-            LedgerNode {
+            GraphNode {
                 id: SYSTEM_REGION_START + 3,
                 tokens: vec![
                     sh(DC_HAS_A),
@@ -1472,7 +1472,7 @@ mod tests {
         let id5 = SYSTEM_REGION_START + 5;
         let id6 = SYSTEM_REGION_START + 6;
         let nodes = vec![
-            LedgerNode {
+            GraphNode {
                 id: id0,
                 tokens: vec![
                     sh(DC_IS_INSTANCE_OF),
@@ -1482,13 +1482,13 @@ mod tests {
                 comment: "Seed entity".to_string(),
                 created_ns: None,
             },
-            LedgerNode {
+            GraphNode {
                 id: id1,
                 tokens: encode_string_value_tokens("OldL"),
                 comment: "\"OldL\"".to_string(),
                 created_ns: None,
             },
-            LedgerNode {
+            GraphNode {
                 id: id2,
                 tokens: encode_statement_tokens(
                     sh(DC_HAS_A),
@@ -1498,7 +1498,7 @@ mod tests {
                 comment: "Has a".to_string(),
                 created_ns: None,
             },
-            LedgerNode {
+            GraphNode {
                 id: id3,
                 tokens: encode_statement_tokens(
                     sh(DC_HAS_VALUE),
@@ -1508,13 +1508,13 @@ mod tests {
                 comment: "Old Has value".to_string(),
                 created_ns: None,
             },
-            LedgerNode {
+            GraphNode {
                 id: id4,
                 tokens: encode_string_value_tokens("L"),
                 comment: "\"L\"".to_string(),
                 created_ns: None,
             },
-            LedgerNode {
+            GraphNode {
                 id: id5,
                 tokens: encode_statement_tokens(
                     sh(DC_HAS_VALUE),
@@ -1524,7 +1524,7 @@ mod tests {
                 comment: "New Has value".to_string(),
                 created_ns: None,
             },
-            LedgerNode {
+            GraphNode {
                 id: id6,
                 tokens: encode_statement_tokens(
                     sh(DC_SUPERSEDES),
@@ -1535,7 +1535,7 @@ mod tests {
                 created_ns: None,
             },
         ];
-        write_ledger_nodes_to_dir(&src_dir, &nodes)?;
+        write_graph_nodes_to_dir(&src_dir, &nodes)?;
 
         let (expected_active, expected_inactive) =
             partition_active_and_inactive_nodes(&nodes);
@@ -1646,8 +1646,8 @@ mod tests {
     fn test_ctbnbdl_bundle_grouping_and_size_split_alignment() -> Result<()> {
         let framing = default_ctbnbdl_framing_dcs();
         // Create 250 nodes (spanning 3 100-node `.ctbnodes` files).
-        let nodes: Vec<LedgerNode> = (0..250u128)
-            .map(|offset| LedgerNode {
+        let nodes: Vec<GraphNode> = (0..250u128)
+            .map(|offset| GraphNode {
                 id: SYSTEM_REGION_START + offset,
                 tokens: encode_string_value_tokens("node_payload_text"),
                 comment: String::new(),
@@ -1727,7 +1727,7 @@ mod tests {
         labels.insert(sh(DC_HAS_VALUE), "Has value".to_string());
         labels.insert(DcShorthand::Long(8589934942), "0".to_string());
 
-        let builder = LedgerBuilder::from_existing(
+        let builder = GraphBuilder::from_existing(
             Vec::new(),
             &single_props,
             labels.clone(),
@@ -1791,7 +1791,7 @@ mod tests {
             "Has a (At, Canonical name)".to_string(),
         );
         let nested_builder =
-            LedgerBuilder::from_existing(Vec::new(), &single_props, labels);
+            GraphBuilder::from_existing(Vec::new(), &single_props, labels);
         let nested_tokens = encode_statement_tokens(
             sh(DC_HAS_VALUE),
             DcShorthand::Long(8589937467),

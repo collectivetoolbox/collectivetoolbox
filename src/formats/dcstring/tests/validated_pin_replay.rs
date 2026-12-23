@@ -58,7 +58,7 @@ use ctb_formats_dcdata::dc::{
     DC_GLOBAL_GRAPH_SYSTEM_BLOCK_MOST_RECENT_NODE_ID, DC_RESOLVE_TO_PIN,
     DC_TYPE_STRING,
 };
-use ctb_formats_dcdata::graph_ledger::LedgerNode;
+use ctb_formats_dcdata::graph_store::GraphNode;
 use ctb_formats_dcdata::syntax::{
     DatasetRuleResolver, DcRole, SyntaxRuleResolver, default_syntax_resolver,
     syntax_resolver_at_most_recent,
@@ -797,7 +797,7 @@ fn test_nested_dc_1938_outer_pin_resolver_monotonic_ceiling_and_frozen_floor_pin
         ($tokens:expr) => {{
             let id = next_id;
             next_id = next_id.saturating_add(1);
-            nodes.push(LedgerNode {
+            nodes.push(GraphNode {
                 id,
                 tokens: $tokens,
                 comment: String::new(),

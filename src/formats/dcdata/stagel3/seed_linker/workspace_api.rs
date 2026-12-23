@@ -657,7 +657,7 @@ pub fn bundle_dc_module_for_wasm_converter(
 )]
 pub(crate) mod tests {
     use super::*;
-    use crate::support::graph_ledger::single_valued_property_set;
+    use crate::support::graph_store::single_valued_property_set;
     use crate::support::stagel_dc_alloc::{
         DiscoveredStagelFile, ImplStage, reconcile_stagel_and_csv_in_memory,
     };

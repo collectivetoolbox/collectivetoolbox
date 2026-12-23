@@ -1148,10 +1148,10 @@ fn prepare_runtime_assets(
     let history_split_dir = graph_bundles_dir
         .join(crate::ctbnbdl::GRAPH_BUNDLES_SPLIT_HISTORY_SUBDIR);
     let journal_exists = project_root
-        .join(crate::ctbnbdl::LEDGER_JOURNAL_REL_PATH)
+        .join(crate::ctbnbdl::GRAPH_JOURNAL_REL_PATH)
         .is_file();
     if journal_exists
-        && crate::ctbnbdl::recover_pending_ledger_journal(
+        && crate::ctbnbdl::recover_pending_graph_journal(
             project_root,
             None,
             true,
@@ -1160,19 +1160,19 @@ fn prepare_runtime_assets(
             "Failed to inspect .ctbnbdl bundle refresh status during asset preparation",
         )?
     {
-        crate::ctbnbdl::recover_pending_ledger_journal(
+        crate::ctbnbdl::recover_pending_graph_journal(
             project_root,
             None,
             false,
         )
         .context(
-            "Failed to refresh .ctbnbdl bundles and ledger journal during asset preparation",
+            "Failed to refresh .ctbnbdl bundles and graph journal during asset preparation",
         )?;
     }
     let bundles_already_verified = live_split_dir.is_dir()
         && history_split_dir.is_dir()
         && journal_exists
-        && crate::ctbnbdl::load_ledger_nodes_from_dir(&input_graph_dir).is_ok();
+        && crate::ctbnbdl::load_graph_nodes_from_dir(&input_graph_dir).is_ok();
     if !bundles_already_verified {
         let framing_dcs =
             crate::dc_codegen::resolve_ctbnbdl_framing_dcs(&input_graph_dir)

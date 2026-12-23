@@ -548,7 +548,7 @@ mod tests {
     #[crate::ctb_test]
     fn test_gate1_wasm_transitive_snapshot_isolation_and_supersedence()
     -> Result<()> {
-        use ctb_formats_dcdata::ctbnbdl::LedgerNode;
+        use ctb_formats_dcdata::ctbnbdl::GraphNode;
         use ctb_formats_dcdata::seed_graph::SeedGraphIndex;
         use ctb_storage_minimal::shorthand::DcShorthand;
         use std::sync::Arc;
@@ -661,31 +661,31 @@ mod tests {
         let node_supersede_v2 = 8_589_934_608_u128;
 
         let nodes = vec![
-            LedgerNode {
+            GraphNode {
                 id: node_c_v1,
                 tokens: v1_shorthands.clone(),
                 comment: String::new(),
                 created_ns: None,
             },
-            LedgerNode {
+            GraphNode {
                 id: node_b,
                 tokens: vec![DcShorthand::Long(node_c_v1)],
                 comment: String::new(),
                 created_ns: None,
             },
-            LedgerNode {
+            GraphNode {
                 id: node_a,
                 tokens: vec![DcShorthand::Long(node_b)],
                 comment: String::new(),
                 created_ns: None,
             },
-            LedgerNode {
+            GraphNode {
                 id: node_c_v2,
                 tokens: v2_shorthands,
                 comment: String::new(),
                 created_ns: None,
             },
-            LedgerNode {
+            GraphNode {
                 id: node_supersede_v1,
                 tokens: vec![
                     DcShorthand::Short(591),
@@ -695,13 +695,13 @@ mod tests {
                 comment: String::new(),
                 created_ns: None,
             },
-            LedgerNode {
+            GraphNode {
                 id: node_retracted,
                 tokens: v1_shorthands.clone(),
                 comment: String::new(),
                 created_ns: None,
             },
-            LedgerNode {
+            GraphNode {
                 id: pin_id,
                 tokens: vec![
                     DcShorthand::Short(592),
@@ -711,13 +711,13 @@ mod tests {
                 comment: String::new(),
                 created_ns: None,
             },
-            LedgerNode {
+            GraphNode {
                 id: node_c_v3,
                 tokens: v1_shorthands,
                 comment: String::new(),
                 created_ns: None,
             },
-            LedgerNode {
+            GraphNode {
                 id: node_supersede_v2,
                 tokens: vec![
                     DcShorthand::Short(591),
@@ -792,7 +792,7 @@ mod tests {
             ctb_storage_minimal::global_graph_layout::SYSTEM_REGION_START;
         let mut chain_nodes = Vec::new();
         for index in 0..4096_u128 {
-            chain_nodes.push(LedgerNode {
+            chain_nodes.push(GraphNode {
                 id: chain_start.saturating_add(index),
                 tokens: if index == 4095 {
                     vec![DcShorthand::Unicode(65)]

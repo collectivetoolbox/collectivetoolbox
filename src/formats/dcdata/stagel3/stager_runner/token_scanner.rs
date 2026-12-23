@@ -1020,7 +1020,7 @@ pub(crate) fn parse_and_scan_source_cached_with_dialect(
 ) -> Result<Arc<ScannedTokenModule>> {
     let key = (
         dialect,
-        crate::graph_ledger::sha256_bytes_hex(source.as_bytes()),
+        crate::graph_store::sha256_bytes_hex(source.as_bytes()),
     );
     if let Ok(guard) = scanned_source_cache().lock()
         && let Some(hit) = guard.get(&key)

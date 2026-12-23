@@ -18,7 +18,7 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
 //! `.ctbnodes` (`CtbNodes`, `f639`) and `.ctbnbdl` (`CtbNodeBundle`, `f640`)
-//! node ledger parsing and binary compilation.
+//! graph parsing and binary compilation.
 
 #[path = "ctbnbdl/journal.rs"]
 pub mod journal;
@@ -298,9 +298,9 @@ pub fn current_unix_timestamp_ns() -> i128 {
     }
 }
 
-/// Single node entry in the System-block `.ctbnodes` ledger.
+/// Single node entry in the System-block `.ctbnodes` graph.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LedgerNode {
+pub struct GraphNode {
     /// Global node ID in `SYSTEM_REGION_START..=SYSTEM_REGION_END`.
     pub id: u128,
     /// Ordered token sequence defining this node.
@@ -313,7 +313,7 @@ pub struct LedgerNode {
     pub created_ns: Option<i128>,
 }
 
-impl LedgerNode {
+impl GraphNode {
     /// Appends this node formatted as a single `.ctbnodes` line
     /// (`l<id>: <tokens> # [@created_ns:<ts>] <comment>`, without trailing `\n`) to `out`.
     pub fn write_formatted_line(&self, out: &mut String) {
@@ -433,9 +433,9 @@ impl LedgerNode {
     }
 }
 
-/// Formats a slice of [`LedgerNode`] entries into `.ctbnodes` text lines (each terminated by `\n`).
+/// Formats a slice of [`GraphNode`] entries into `.ctbnodes` text lines (each terminated by `\n`).
 #[must_use]
-pub fn format_ctbnodes_lines(nodes: &[LedgerNode]) -> String {
+pub fn format_ctbnodes_lines(nodes: &[GraphNode]) -> String {
     let mut out = String::with_capacity(nodes.len().saturating_mul(64));
     for node in nodes {
         node.write_formatted_line(&mut out);
@@ -654,25 +654,25 @@ pub fn list_chunk_files(graph_dir: &Path) -> Result<Vec<PathBuf>> {
     Ok(keyed_files.into_iter().map(|(_, p)| p).collect())
 }
 
-/// Loads all `LedgerNode` entries from a `.ctbnodes` text string.
-pub fn load_ledger_nodes_from_str(
+/// Loads all `GraphNode` entries from a `.ctbnodes` text string.
+pub fn load_graph_nodes_from_str(
     content: &str,
     file_label: &str,
-) -> Result<Vec<LedgerNode>> {
+) -> Result<Vec<GraphNode>> {
     let mut nodes = Vec::new();
     for (idx, line) in content.lines().enumerate() {
         if line.trim().is_empty() {
             continue;
         }
         let line_no = idx.saturating_add(1);
-        let node = LedgerNode::parse_line(line, file_label, line_no)?;
+        let node = GraphNode::parse_line(line, file_label, line_no)?;
         nodes.push(node);
     }
     Ok(nodes)
 }
 
-/// Loads all `LedgerNode` entries from a single `.ctbnodes` file.
-pub fn load_ledger_nodes_from_file(path: &Path) -> Result<Vec<LedgerNode>> {
+/// Loads all `GraphNode` entries from a single `.ctbnodes` file.
+pub fn load_graph_nodes_from_file(path: &Path) -> Result<Vec<GraphNode>> {
     // Reason for fallback: paths without a terminal filename component use the generic ".ctbnodes" diagnostic label
     let file_label = path
         .file_name()
@@ -681,7 +681,7 @@ pub fn load_ledger_nodes_from_file(path: &Path) -> Result<Vec<LedgerNode>> {
     let content = std::fs::read_to_string(path).with_context(|| {
         format!("Failed to read .ctbnodes file {}", path.display())
     })?;
-    load_ledger_nodes_from_str(&content, file_label)
+    load_graph_nodes_from_str(&content, file_label)
 }
 
 fn parallel_indexed_map<T, R, F>(items: &[T], worker_fn: F) -> Vec<R>
@@ -749,10 +749,10 @@ where
     keyed.into_iter().map(|(_, r)| r).collect()
 }
 
-fn load_ledger_nodes_from_dir_raw(graph_dir: &Path) -> Result<Vec<LedgerNode>> {
+fn load_graph_nodes_from_dir_raw(graph_dir: &Path) -> Result<Vec<GraphNode>> {
     let files = list_chunk_files(graph_dir)?;
     let num_files = files.len();
-    let chunk_results: Vec<Result<(String, Vec<LedgerNode>)>> =
+    let chunk_results: Vec<Result<(String, Vec<GraphNode>)>> =
         parallel_indexed_map(&files, |chunk_idx, path| {
             // Reason for fallback: chunk_idx * 100 easily fits in u128 on any 64-bit platform
             let chunk_start_id = SYSTEM_REGION_START.saturating_add(
@@ -767,7 +767,7 @@ fn load_ledger_nodes_from_dir_raw(graph_dir: &Path) -> Result<Vec<LedgerNode>> {
                 actual_rel == expected_rel,
                 "Expected sequential chunk file '{expected_rel}', found '{actual_rel}'"
             );
-            let file_nodes = load_ledger_nodes_from_file(path)?;
+            let file_nodes = load_graph_nodes_from_file(path)?;
             let chunk_count = file_nodes.len();
             ensure!(
                 chunk_count <= MAX_NODES_PER_CHUNK,
@@ -808,14 +808,14 @@ fn load_ledger_nodes_from_dir_raw(graph_dir: &Path) -> Result<Vec<LedgerNode>> {
 /// with the exact same `id` and `tokens`).
 pub fn verify_nodes_append_only_against_baseline(
     baseline_label: &str,
-    baseline_nodes: &[LedgerNode],
-    current_nodes: &[LedgerNode],
+    baseline_nodes: &[GraphNode],
+    current_nodes: &[GraphNode],
 ) -> Result<()> {
     // Reason for fallback: empty baseline has no last node ID
     let last_base_id = baseline_nodes.last().map_or(0, |n| n.id);
     ensure!(
         current_nodes.len() >= baseline_nodes.len(),
-        "CRITICAL: Append-only graph ledger rollback detected against {baseline_label}! \
+        "CRITICAL: Append-only graph rollback detected against {baseline_label}! \
          Working tree has {} nodes, but {baseline_label} has {} nodes (up to l{last_base_id}). \
          Graph files in assets/data/graph/ are strictly append-only and must NEVER be reverted or deleted.",
         current_nodes.len(),
@@ -832,7 +832,7 @@ pub fn verify_nodes_append_only_against_baseline(
             cur_node.id == base_node.id
                 && cur_node.tokens == base_node.tokens
                 && cur_node.created_ns == base_node.created_ns,
-            "CRITICAL: Append-only graph ledger mutation detected at node l{} against {baseline_label}! \
+            "CRITICAL: Append-only graph mutation detected at node l{} against {baseline_label}! \
              Existing node IDs, creation timestamps, and Dc statements are immutable (expected created_ns={:?} tokens {:?}, found created_ns={:?} tokens {:?}).",
             base_node.id,
             base_node.created_ns,
@@ -864,27 +864,27 @@ fn find_repo_root_for_main_graph_dir(graph_dir: &Path) -> Option<PathBuf> {
     }
 }
 
-/// Relative repository path to the reconstructible high-water ledger cache.
-pub const HIGHWATER_LEDGER_REL_PATH: &str = "built/graph-ledger/highwater";
+/// Relative repository path to the reconstructible high-water graph cache.
+pub const HIGHWATER_GRAPH_REL_PATH: &str = "built/graph-ledger/highwater";
 
 fn highwater_shadow_dirs(repo_root: &Path) -> Vec<(String, PathBuf)> {
     vec![(
         format!(
-            "reconstructible high-water ledger cache ({HIGHWATER_LEDGER_REL_PATH})"
+            "reconstructible high-water graph cache ({HIGHWATER_GRAPH_REL_PATH})"
         ),
-        repo_root.join(HIGHWATER_LEDGER_REL_PATH),
+        repo_root.join(HIGHWATER_GRAPH_REL_PATH),
     )]
 }
 
-/// Verifies `current_nodes` against both high-water shadow ledgers and `git HEAD`
+/// Verifies `current_nodes` against both high-water shadow graphs and `git HEAD`
 /// (when `.git` and `git` are available).
 pub fn verify_repo_graph_append_only(
     repo_root: &Path,
-    current_nodes: &[LedgerNode],
+    current_nodes: &[GraphNode],
 ) -> Result<()> {
     for (label, shadow_dir) in highwater_shadow_dirs(repo_root) {
         if shadow_dir.is_dir() {
-            let shadow_nodes = load_ledger_nodes_from_dir_raw(&shadow_dir)
+            let shadow_nodes = load_graph_nodes_from_dir_raw(&shadow_dir)
                 .with_context(|| {
                     format!(
                         "Failed to load {label} from {}",
@@ -1023,11 +1023,11 @@ pub fn verify_repo_graph_append_only(
                 "git cat-file --batch exited with status {status}"
             );
 
-            let parsed_chunks: Vec<Result<Vec<LedgerNode>>> =
+            let parsed_chunks: Vec<Result<Vec<GraphNode>>> =
                 parallel_indexed_map(&raw_blobs, |_, (rel, bytes)| {
                     let text = std::str::from_utf8(bytes)
                         .with_context(|| format!("Invalid UTF-8 in HEAD:{rel}"))?;
-                    load_ledger_nodes_from_str(text, rel)
+                    load_graph_nodes_from_str(text, rel)
                 });
 
             let mut head_nodes = Vec::with_capacity(
@@ -1119,9 +1119,9 @@ pub fn write_chunk_file_append_only(
 /// Writes `nodes` into 100-node chunk files (`85899_34592.ctbnodes`, ...) in `graph_dir`
 /// using strictly append-only file operations (`O_APPEND` on partial tail chunks, `O_CREAT | O_EXCL`
 /// on new chunks, and no-op on unchanged full chunks). Returns the number of files written.
-pub fn write_ledger_nodes_to_dir(
+pub fn write_graph_nodes_to_dir(
     graph_dir: &Path,
-    nodes: &[LedgerNode],
+    nodes: &[GraphNode],
 ) -> Result<usize> {
     std::fs::create_dir_all(graph_dir).with_context(|| {
         format!("Failed to create graph directory {}", graph_dir.display())
@@ -1158,10 +1158,10 @@ pub fn write_ledger_nodes_to_dir(
     Ok(files_written)
 }
 
-/// Synchronizes the append-only high-water shadow ledgers with `nodes`.
-pub fn sync_highwater_shadow_ledgers(
+/// Synchronizes the append-only high-water shadow graphs with `nodes`.
+pub fn sync_highwater_shadow_graphs(
     repo_root: &Path,
-    nodes: &[LedgerNode],
+    nodes: &[GraphNode],
 ) -> Result<()> {
     for (label, shadow_dir) in highwater_shadow_dirs(repo_root) {
         std::fs::create_dir_all(&shadow_dir).with_context(|| {
@@ -1179,7 +1179,7 @@ pub fn sync_highwater_shadow_ledgers(
                 }
             }
         }
-        write_ledger_nodes_to_dir(&shadow_dir, nodes)
+        write_graph_nodes_to_dir(&shadow_dir, nodes)
             .with_context(|| format!("Failed to update {label}"))?;
         if let Ok(updated_files) = list_chunk_files(&shadow_dir) {
             #[cfg(unix)]
@@ -1197,31 +1197,31 @@ pub fn sync_highwater_shadow_ledgers(
     Ok(())
 }
 
-/// Loads all existing `LedgerNode` entries from `.ctbnodes` chunk files in `graph_dir`.
+/// Loads all existing `GraphNode` entries from `.ctbnodes` chunk files in `graph_dir`.
 ///
 /// When `graph_dir` is `<repo_root>/assets/data/graph`, this also automatically verifies
 /// that the loaded nodes have not been rolled back or mutated relative to the high-water
-/// shadow ledgers.
-pub fn load_ledger_nodes_from_dir(graph_dir: &Path) -> Result<Vec<LedgerNode>> {
+/// shadow graphs.
+pub fn load_graph_nodes_from_dir(graph_dir: &Path) -> Result<Vec<GraphNode>> {
     if let Some(repo_root) = find_repo_root_for_main_graph_dir(graph_dir) {
-        let guard = LedgerReadGuard::acquire(&repo_root)?;
-        let (ledger_sha, nodes_arc) =
-            journal::ensure_ledger_journal_clean_and_load_committed(
+        let guard = GraphReadGuard::acquire(&repo_root)?;
+        let (graph_sha, nodes_arc) =
+            journal::ensure_graph_journal_clean_and_load_committed(
                 &repo_root, &guard,
             )?;
         for (label, shadow_dir) in highwater_shadow_dirs(&repo_root) {
             if shadow_dir.is_dir() {
                 let shadow_sha =
-                    journal::compute_ledger_dir_sha256(&shadow_dir)
+                    journal::compute_graph_dir_sha256(&shadow_dir)
                         .with_context(|| {
                             format!(
                                 "Failed to hash {label} at {}",
                                 shadow_dir.display()
                             )
                         })?;
-                if shadow_sha != ledger_sha {
+                if shadow_sha != graph_sha {
                     let shadow_nodes =
-                        load_ledger_nodes_from_dir_raw(&shadow_dir)
+                        load_graph_nodes_from_dir_raw(&shadow_dir)
                             .with_context(|| {
                                 format!(
                                     "Failed to load {label} from {}",
@@ -1241,5 +1241,5 @@ pub fn load_ledger_nodes_from_dir(graph_dir: &Path) -> Result<Vec<LedgerNode>> {
         drop(guard);
         return Ok(nodes_arc.as_ref().to_vec());
     }
-    load_ledger_nodes_from_dir_raw(graph_dir)
+    load_graph_nodes_from_dir_raw(graph_dir)
 }

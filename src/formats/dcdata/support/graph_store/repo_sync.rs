@@ -17,7 +17,7 @@ You should have received a copy of the GNU Affero General Public License along
 with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-//! In-memory and repository-backed System graph ledger reconciliation, Unicode UCD compilation, and `.ctbnodes` explanation.
+//! In-memory and repository-backed System graph reconciliation, Unicode UCD compilation, and `.ctbnodes` explanation.
 
 #[allow(
     unused_imports,
@@ -28,16 +28,16 @@ use crate::utilities::*;
 
 use super::*;
 
-/// Updates an in-memory list of `LedgerNode`s against `dc_defns`, `format_defns`,
+/// Updates an in-memory list of `GraphNode`s against `dc_defns`, `format_defns`,
 /// `known_scripts`, and `named_types_bytes`.
-pub fn update_ledger_in_memory(
-    existing_nodes: Vec<LedgerNode>,
+pub fn update_graph_in_memory(
+    existing_nodes: Vec<GraphNode>,
     dc_defns: &[DcDefn],
     format_defns: &[DcDefn],
     known_scripts: &BTreeSet<String>,
     named_types_bytes: Option<&[u8]>,
-) -> Result<(Vec<LedgerNode>, LedgerUpdateStats)> {
-    update_ledger_in_memory_with_provenance(
+) -> Result<(Vec<GraphNode>, GraphUpdateStats)> {
+    update_graph_in_memory_with_provenance(
         existing_nodes,
         NodeProvenanceMap::default(),
         dc_defns,
@@ -47,19 +47,19 @@ pub fn update_ledger_in_memory(
     )
 }
 
-/// Updates an in-memory list of `LedgerNode`s against `dc_defns`, `format_defns`,
+/// Updates an in-memory list of `GraphNode`s against `dc_defns`, `format_defns`,
 /// `known_scripts`, and `named_types_bytes`, enforcing `provenance_map` cross-ownership rules.
-pub fn update_ledger_in_memory_with_provenance(
-    existing_nodes: Vec<LedgerNode>,
+pub fn update_graph_in_memory_with_provenance(
+    existing_nodes: Vec<GraphNode>,
     provenance_map: NodeProvenanceMap,
     dc_defns: &[DcDefn],
     format_defns: &[DcDefn],
     known_scripts: &BTreeSet<String>,
     named_types_bytes: Option<&[u8]>,
-) -> Result<(Vec<LedgerNode>, LedgerUpdateStats)> {
+) -> Result<(Vec<GraphNode>, GraphUpdateStats)> {
     let single_props = single_valued_property_set();
     let initial_labels = build_initial_token_labels(dc_defns, format_defns);
-    let mut builder = LedgerBuilder::from_existing_with_provenance(
+    let mut builder = GraphBuilder::from_existing_with_provenance(
         existing_nodes,
         &single_props,
         initial_labels,
@@ -72,7 +72,7 @@ pub fn update_ledger_in_memory_with_provenance(
         named_types_bytes,
     )?;
     builder.apply_desired_state(desired)?;
-    let stats = LedgerUpdateStats {
+    let stats = GraphUpdateStats {
         total_nodes: builder.write_state.nodes.len(),
         nodes_appended: builder.appended_count,
         nodes_superseded: builder.superseded_count,
@@ -83,21 +83,21 @@ pub fn update_ledger_in_memory_with_provenance(
 }
 
 pub(crate) fn allocate_stagel_entities_in_memory(
-    existing_nodes: Vec<LedgerNode>,
+    existing_nodes: Vec<GraphNode>,
     specs: &[(ValueSpec, String)],
-) -> Result<(Vec<LedgerNode>, Vec<u128>)> {
+) -> Result<(Vec<GraphNode>, Vec<u128>)> {
     let mut builder = allocate_stagel_entities_into_builder(existing_nodes, specs)?;
     let ids = std::mem::take(&mut builder.1);
     Ok((builder.0.write_state.nodes, ids))
 }
 
 fn allocate_stagel_entities_into_builder(
-    existing_nodes: Vec<LedgerNode>,
+    existing_nodes: Vec<GraphNode>,
     specs: &[(ValueSpec, String)],
-) -> Result<(LedgerBuilder, Vec<u128>)> {
+) -> Result<(GraphBuilder, Vec<u128>)> {
     let single_props = single_valued_property_set();
     let initial_labels = build_initial_token_labels(&[], &[]);
-    let mut builder = LedgerBuilder::from_existing_with_provenance(
+    let mut builder = GraphBuilder::from_existing_with_provenance(
         existing_nodes,
         &single_props,
         initial_labels,
@@ -117,7 +117,7 @@ pub(crate) fn allocate_stagel_entities_in_repo(
     if specs.is_empty() {
         return Ok(Vec::new());
     }
-    let outcome = execute_durable_ledger_transaction_with_planner(
+    let outcome = execute_durable_graph_transaction_with_planner(
         repo_root,
         "csv_reconciliation",
         "stagel-entity-alloc",
@@ -135,7 +135,7 @@ pub(crate) fn allocate_stagel_entities_in_repo(
         },
     )?;
     outcome.planner_payload.context(
-        "Missing allocated StageL entity IDs after durable ledger transaction",
+        "Missing allocated StageL entity IDs after durable graph transaction",
     )
 }
 
@@ -154,7 +154,7 @@ pub(crate) fn extract_manifest_created_ns_map(
         })?;
     let mut map = HashMap::with_capacity(manifest.planned_items.len());
     for (idx, item) in manifest.planned_items.iter().enumerate() {
-        let node = LedgerNode::parse_line(
+        let node = GraphNode::parse_line(
             &item.raw_line,
             &item.target_chunk,
             idx.saturating_add(1),
@@ -173,10 +173,10 @@ pub(crate) fn extract_manifest_created_ns_map(
 
 #[allow(
     clippy::too_many_arguments,
-    reason = "Internal ledger planner threads optional pinned manifest timestamps and staged dataset callback cohesively"
+    reason = "Internal graph planner threads optional pinned manifest timestamps and staged dataset callback cohesively"
 )]
-fn build_updated_ledger_with_extra_state_and_pinned_timestamps(
-    existing_nodes: Vec<LedgerNode>,
+fn build_updated_graph_with_extra_state_and_pinned_timestamps(
+    existing_nodes: Vec<GraphNode>,
     provenance_map: NodeProvenanceMap,
     dc_defns: &[DcDefn],
     format_defns: &[DcDefn],
@@ -184,10 +184,10 @@ fn build_updated_ledger_with_extra_state_and_pinned_timestamps(
     named_types_bytes: Option<&[u8]>,
     pinned_created_ns_by_id: Option<HashMap<u128, i128>>,
     extra_fn: impl FnOnce(&mut DesiredDatasetState) -> Result<()>,
-) -> Result<(LedgerBuilder, LedgerUpdateStats)> {
+) -> Result<(GraphBuilder, GraphUpdateStats)> {
     let single_props = single_valued_property_set();
     let initial_labels = build_initial_token_labels(dc_defns, format_defns);
-    let mut builder = LedgerBuilder::from_existing_with_provenance(
+    let mut builder = GraphBuilder::from_existing_with_provenance(
         existing_nodes,
         &single_props,
         initial_labels,
@@ -204,7 +204,7 @@ fn build_updated_ledger_with_extra_state_and_pinned_timestamps(
     )?;
     extra_fn(&mut desired)?;
     builder.apply_desired_state(desired)?;
-    let stats = LedgerUpdateStats {
+    let stats = GraphUpdateStats {
         total_nodes: builder.write_state.nodes.len(),
         nodes_appended: builder.appended_count,
         nodes_superseded: builder.superseded_count,
@@ -214,17 +214,17 @@ fn build_updated_ledger_with_extra_state_and_pinned_timestamps(
     Ok((builder, stats))
 }
 
-pub(crate) fn update_ledger_in_memory_with_extra_state(
-    existing_nodes: Vec<LedgerNode>,
+pub(crate) fn update_graph_in_memory_with_extra_state(
+    existing_nodes: Vec<GraphNode>,
     provenance_map: NodeProvenanceMap,
     dc_defns: &[DcDefn],
     format_defns: &[DcDefn],
     known_scripts: &BTreeSet<String>,
     named_types_bytes: Option<&[u8]>,
     extra_fn: impl FnOnce(&mut DesiredDatasetState) -> Result<()>,
-) -> Result<(Vec<LedgerNode>, LedgerUpdateStats)> {
+) -> Result<(Vec<GraphNode>, GraphUpdateStats)> {
     let (builder, stats) =
-        build_updated_ledger_with_extra_state_and_pinned_timestamps(
+        build_updated_graph_with_extra_state_and_pinned_timestamps(
             existing_nodes,
             provenance_map,
             dc_defns,
@@ -383,17 +383,17 @@ fn compile_repo_unicode_general_categories_into_desired_state(
 
 pub(super) fn plan_csv_reconciliation_items_for_repo(
     repo_root: &Path,
-    existing_nodes: &[LedgerNode],
+    existing_nodes: &[GraphNode],
     _committed_pairs: &[(
         crate::ctbnbdl::JournalRecord,
         crate::ctbnbdl::JournalRecord,
     )],
     pinned_created_ns_by_id: Option<HashMap<u128, i128>>,
 ) -> Result<(
-    Vec<PlannedLedgerItem>,
+    Vec<PlannedGraphItem>,
     BTreeMap<String, String>,
-    Vec<LedgerNode>,
-    LedgerUpdateStats,
+    Vec<GraphNode>,
+    GraphUpdateStats,
 )> {
     let prov_map = NodeProvenanceMap::default();
 
@@ -504,7 +504,7 @@ pub(super) fn plan_csv_reconciliation_items_for_repo(
     })?;
 
     let (builder, stats) =
-        build_updated_ledger_with_extra_state_and_pinned_timestamps(
+        build_updated_graph_with_extra_state_and_pinned_timestamps(
             existing_nodes.to_vec(),
             prov_map,
             &dc_defns,
@@ -536,19 +536,19 @@ pub(super) fn plan_csv_reconciliation_items_for_repo(
     ))
 }
 
-/// Plans a `csv_reconciliation` transaction manifest against `repo_root` under `LedgerReadGuard`
+/// Plans a `csv_reconciliation` transaction manifest against `repo_root` under `GraphReadGuard`
 /// and writes the resulting [`TransactionManifest`] JSON to `out_path`.
 pub fn plan_csv_reconciliation_manifest(
     repo_root: &Path,
     manifest_id: &str,
     out_path: &Path,
 ) -> Result<TransactionManifest> {
-    let read_guard = LedgerReadGuard::acquire(repo_root)?;
-    ensure_ledger_journal_clean(repo_root, &read_guard)?;
+    let read_guard = GraphReadGuard::acquire(repo_root)?;
+    ensure_graph_journal_clean(repo_root, &read_guard)?;
     let graph_dir = repo_root.join("assets/data/graph");
-    let journal_path = repo_root.join(LEDGER_JOURNAL_REL_PATH);
-    let existing_nodes = load_ledger_nodes_from_dir(&graph_dir)?;
-    let parsed_journal = inspect_ledger_journal(&journal_path)?;
+    let journal_path = repo_root.join(GRAPH_JOURNAL_REL_PATH);
+    let existing_nodes = load_graph_nodes_from_dir(&graph_dir)?;
+    let parsed_journal = inspect_graph_journal(&journal_path)?;
 
     let (planned_items, pinned_input_sha256s, updated_nodes, _stats) =
         plan_csv_reconciliation_items_for_repo(
@@ -558,25 +558,25 @@ pub fn plan_csv_reconciliation_manifest(
             None,
         )?;
 
-    // Reason for fallback: empty ledger before first node has baseline_last_id == 0.
+    // Reason for fallback: empty graph before first node has baseline_last_id == 0.
     let baseline_last_id = existing_nodes.last().map_or(0, |n| n.id);
     let baseline_node_count = existing_nodes.len();
-    let baseline_ledger_sha256 =
-        compute_nodes_slice_ledger_sha256(&existing_nodes);
-    // Reason for fallback: empty ledger after reconciliation has final_last_id == baseline_last_id.
+    let baseline_graph_sha256 =
+        compute_nodes_slice_graph_sha256(&existing_nodes);
+    // Reason for fallback: empty graph after reconciliation has final_last_id == baseline_last_id.
     let final_last_id = updated_nodes.last().map_or(baseline_last_id, |n| n.id);
     let final_node_count = updated_nodes.len();
-    let final_ledger_sha256 = compute_nodes_slice_ledger_sha256(&updated_nodes);
+    let final_graph_sha256 = compute_nodes_slice_graph_sha256(&updated_nodes);
 
     let manifest = TransactionManifest {
         manifest_id: manifest_id.to_string(),
         kind: "csv_reconciliation".to_string(),
         baseline_last_id,
         baseline_node_count,
-        baseline_ledger_sha256,
+        baseline_graph_sha256,
         final_last_id,
         final_node_count,
-        final_ledger_sha256,
+        final_graph_sha256,
         pinned_input_sha256s,
         planned_items,
     };
@@ -596,24 +596,24 @@ pub fn plan_csv_reconciliation_manifest(
 }
 
 /// Loads the CSV dataset from `repo_root` and updates `assets/data/graph/*.ctbnodes`
-/// using the append-only revision ledger algorithm inside a durable journaled transaction.
-pub fn update_system_graph_ledger(
+/// using the append-only revision graph algorithm inside a durable journaled transaction.
+pub fn update_system_graph(
     repo_root: &Path,
-) -> Result<LedgerUpdateStats> {
-    update_system_graph_ledger_with_options(repo_root, None, false, None)
+) -> Result<GraphUpdateStats> {
+    update_system_graph_with_options(repo_root, None, false, None)
 }
 
-/// Same as [`update_system_graph_ledger`], with optional `required_manifest_path`,
+/// Same as [`update_system_graph`], with optional `required_manifest_path`,
 /// `dry_run`, and [`FaultInjectionPoint`].
-pub fn update_system_graph_ledger_with_options(
+pub fn update_system_graph_with_options(
     repo_root: &Path,
     required_manifest_path: Option<&Path>,
     dry_run: bool,
     fault: Option<FaultInjectionPoint>,
-) -> Result<LedgerUpdateStats> {
+) -> Result<GraphUpdateStats> {
     let pinned_created_ns =
         extract_manifest_created_ns_map(required_manifest_path)?;
-    let outcome = execute_durable_ledger_transaction_with_planner(
+    let outcome = execute_durable_graph_transaction_with_planner(
         repo_root,
         "csv_reconciliation",
         "csv-reconcile",
@@ -637,7 +637,7 @@ pub fn update_system_graph_ledger_with_options(
     }
 
     // Reason for fallback: when resuming from a pre-existing BATCH_PENDING record, planner closure is skipped and stats are populated from outcome counts.
-    let mut stats = outcome.planner_payload.unwrap_or(LedgerUpdateStats {
+    let mut stats = outcome.planner_payload.unwrap_or(GraphUpdateStats {
         total_nodes: outcome.total_nodes,
         nodes_appended: outcome.appended_count,
         nodes_superseded: 0,
@@ -689,8 +689,8 @@ fn populate_token_labels_from_seed_index(
 fn ensure_lazy_long_labels(
     tokens: &[DcShorthand],
     labels: &mut HashMap<DcShorthand, String>,
-    index_nodes_by_id: &HashMap<u128, &LedgerNode>,
-    local_nodes_by_id: &HashMap<u128, &LedgerNode>,
+    index_nodes_by_id: &HashMap<u128, &GraphNode>,
+    local_nodes_by_id: &HashMap<u128, &GraphNode>,
     visiting: &mut HashSet<u128>,
 ) {
     for &tok in tokens {
@@ -751,12 +751,12 @@ pub fn explain_ctbnodes_str(
     file_label: &str,
     graph_dir_override: Option<&Path>,
 ) -> Result<String> {
-    let parsed_input_nodes = load_ledger_nodes_from_str(content, file_label)?;
+    let parsed_input_nodes = load_graph_nodes_from_str(content, file_label)?;
     let max_input_id = parsed_input_nodes.iter().map(|n| n.id).max();
 
     let single_props = single_valued_property_set();
     let owned_dir_index = if let Some(dir) = graph_dir_override {
-        let dir_nodes = load_ledger_nodes_from_dir(dir)?;
+        let dir_nodes = load_graph_nodes_from_dir(dir)?;
         Some(
             crate::seed_graph::SeedGraphIndex::from_nodes_with_single_props(
                 dir_nodes,
@@ -779,7 +779,7 @@ pub fn explain_ctbnodes_str(
 
     let active_index = owned_dir_index.as_ref().or(shared_index.map(|v| &**v));
     let mut labels = build_initial_token_labels(&[], &[]);
-    let mut index_nodes_by_id: HashMap<u128, &LedgerNode> = HashMap::new();
+    let mut index_nodes_by_id: HashMap<u128, &GraphNode> = HashMap::new();
     if let Some(idx) = active_index {
         populate_token_labels_from_seed_index(idx, &mut labels);
         index_nodes_by_id.reserve(idx.nodes.len());
@@ -788,7 +788,7 @@ pub fn explain_ctbnodes_str(
         }
     }
 
-    let mut local_nodes_by_id: HashMap<u128, &LedgerNode> =
+    let mut local_nodes_by_id: HashMap<u128, &GraphNode> =
         HashMap::with_capacity(parsed_input_nodes.len());
     for n in &parsed_input_nodes {
         labels.remove(&DcShorthand::Long(n.id));
@@ -803,7 +803,7 @@ pub fn explain_ctbnodes_str(
             continue;
         }
         let line_no = line_idx.saturating_add(1);
-        let mut node = LedgerNode::parse_line(raw_line, file_label, line_no)?;
+        let mut node = GraphNode::parse_line(raw_line, file_label, line_no)?;
         ensure_lazy_long_labels(
             &node.tokens,
             &mut labels,
@@ -839,7 +839,7 @@ pub fn explain_ctbnodes_file(
         format!("Failed to read .ctbnodes file {}", path.display())
     })?;
     let inferred = if graph_dir_override.is_none() {
-        let parsed = load_ledger_nodes_from_str(&content, file_label)?;
+        let parsed = load_graph_nodes_from_str(&content, file_label)?;
         let max_id = parsed.iter().map(|n| n.id).max();
         let need_repo_dir =
             match (max_id, crate::seed_graph::SeedGraphIndex::shared().ok()) {
@@ -917,27 +917,27 @@ mod tests {
 
 
     #[crate::ctb_test]
-    fn test_live_system_graph_ledger_has_zero_drift() -> Result<()> {
+    fn test_live_system_graph_has_zero_drift() -> Result<()> {
         let _full_repo_guard = crate::lock_full_repo_graph_test();
         let repo_root = crate::updater::find_repository_root()?;
-        let stats = update_system_graph_ledger_with_options(
+        let stats = update_system_graph_with_options(
             &repo_root, None, true, None,
         )?;
         assert_eq!(
             stats.nodes_appended, 0,
-            "System graph ledger had pending appends; run ./scripts/validate-data-tables"
+            "System graph had pending appends; run ./scripts/validate-data-tables"
         );
         assert_eq!(
             stats.nodes_superseded, 0,
-            "System graph ledger had pending supersedes; run ./scripts/validate-data-tables"
+            "System graph had pending supersedes; run ./scripts/validate-data-tables"
         );
         assert_eq!(
             stats.nodes_retracted, 0,
-            "System graph ledger had pending retractions; run ./scripts/validate-data-tables"
+            "System graph had pending retractions; run ./scripts/validate-data-tables"
         );
         assert_eq!(
             stats.files_written, 0,
-            "System graph ledger modified chunk files during test; run ./scripts/validate-data-tables"
+            "System graph modified chunk files during test; run ./scripts/validate-data-tables"
         );
         Ok(())
     }
@@ -947,7 +947,7 @@ mod tests {
     fn test_append_only_chunk_writer_and_baseline_guards() -> Result<()> {
         let dir = tempfile::tempdir()?;
         let start_id = SYSTEM_REGION_START;
-        let base_node_1 = LedgerNode {
+        let base_node_1 = GraphNode {
             id: start_id,
             tokens: vec![
                 DcShorthand::Short(582),
@@ -958,7 +958,7 @@ mod tests {
                 .to_string(),
             created_ns: None,
         };
-        let base_node_2 = LedgerNode {
+        let base_node_2 = GraphNode {
             id: start_id.saturating_add(1),
             tokens: vec![
                 DcShorthand::Short(582),
@@ -971,7 +971,7 @@ mod tests {
         };
 
         // Initial write creates the first chunk file via O_CREAT | O_EXCL.
-        let written_1 = write_ledger_nodes_to_dir(
+        let written_1 = write_graph_nodes_to_dir(
             dir.path(),
             std::slice::from_ref(&base_node_1),
         )?;
@@ -979,21 +979,21 @@ mod tests {
 
         // Appending a second node writes only the delta suffix via O_APPEND.
         let both_nodes = vec![base_node_1.clone(), base_node_2.clone()];
-        let written_2 = write_ledger_nodes_to_dir(dir.path(), &both_nodes)?;
+        let written_2 = write_graph_nodes_to_dir(dir.path(), &both_nodes)?;
         assert_eq!(written_2, 1);
 
         // Re-writing identical nodes is a no-op.
-        let written_noop = write_ledger_nodes_to_dir(dir.path(), &both_nodes)?;
+        let written_noop = write_graph_nodes_to_dir(dir.path(), &both_nodes)?;
         assert_eq!(written_noop, 0);
 
         // Attempting to truncate back to 1 node must fail cleanly.
-        let rollback_err = write_ledger_nodes_to_dir(
+        let rollback_err = write_graph_nodes_to_dir(
             dir.path(),
             std::slice::from_ref(&base_node_1),
         );
         assert!(
             rollback_err.is_err(),
-            "Expected write_ledger_nodes_to_dir to reject rollback/truncation"
+            "Expected write_graph_nodes_to_dir to reject rollback/truncation"
         );
 
         // Attempting to alter tokens or comments of an already-written node must fail.
@@ -1003,13 +1003,13 @@ mod tests {
             DcShorthand::Short(257),
             DcShorthand::Short(1),
         ];
-        let mutate_err = write_ledger_nodes_to_dir(
+        let mutate_err = write_graph_nodes_to_dir(
             dir.path(),
             &[mutated_node_1.clone(), base_node_2.clone()],
         );
         assert!(
             mutate_err.is_err(),
-            "Expected write_ledger_nodes_to_dir to reject mutation of existing node"
+            "Expected write_graph_nodes_to_dir to reject mutation of existing node"
         );
 
         // Baseline verification passes when current is a superset of baseline, and fails on rollback or token change.
@@ -1043,13 +1043,13 @@ mod tests {
     fn test_new_ctbnodes_omit_comments_preserving_existing_and_explain_ctbnodes()
     -> Result<()> {
         let dir = tempfile::tempdir()?;
-        let legacy_node = LedgerNode {
+        let legacy_node = GraphNode {
             id: SYSTEM_REGION_START,
             tokens: encode_string_value_tokens("legacy_ident"),
             comment: "\"legacy_ident\"".to_string(),
             created_ns: Some(1_700_000_000_000_000_000),
         };
-        write_ledger_nodes_to_dir(
+        write_graph_nodes_to_dir(
             dir.path(),
             std::slice::from_ref(&legacy_node),
         )?;
@@ -1089,7 +1089,7 @@ mod tests {
             "test",
         )?;
 
-        write_ledger_nodes_to_dir(dir.path(), &ws.nodes)?;
+        write_graph_nodes_to_dir(dir.path(), &ws.nodes)?;
         let updated_chunk_text = std::fs::read_to_string(&chunk_path)?;
         assert!(
             updated_chunk_text.starts_with(&initial_chunk_text),
@@ -1134,12 +1134,12 @@ mod tests {
         let defn = sample_dc_defn(900, "Timestamped Dc", "Checks @created_ns");
         let scripts = BTreeSet::from([".Semantic".to_string()]);
         let (csv_nodes, csv_stats) =
-            update_ledger_in_memory(Vec::new(), &[defn], &[], &scripts, None)?;
+            update_graph_in_memory(Vec::new(), &[defn], &[], &scripts, None)?;
         assert!(csv_stats.nodes_appended > 0);
         for node in &csv_nodes {
             assert!(
                 node.created_ns.is_some(),
-                "update_ledger_in_memory node l{} missing created_ns",
+                "update_graph_in_memory node l{} missing created_ns",
                 node.id
             );
             assert!(
@@ -1181,7 +1181,7 @@ mod tests {
 
         let formatted_block =
             format_ctbnodes_lines(&after_stagel_nodes[base_len..]);
-        let reparsed = load_ledger_nodes_from_str(
+        let reparsed = load_graph_nodes_from_str(
             &formatted_block,
             "stagel_alloc.ctbnodes",
         )?;
@@ -1193,13 +1193,13 @@ mod tests {
             );
         }
 
-        let missing_ts_node = LedgerNode {
+        let missing_ts_node = GraphNode {
             id: SYSTEM_REGION_START,
             tokens: vec![DcShorthand::Unicode(65)],
             comment: String::new(),
             created_ns: None,
         };
-        let err = PlannedLedgerItem::from_new_node(
+        let err = PlannedGraphItem::from_new_node(
             &missing_ts_node,
             "csv",
             None,
@@ -1230,7 +1230,7 @@ mod tests {
         let defn = sample_dc_defn(900, "Test character", "Initial description");
         let scripts = BTreeSet::from([".Semantic".to_string()]);
 
-        let (nodes1, stats1) = update_ledger_in_memory_with_extra_state(
+        let (nodes1, stats1) = update_graph_in_memory_with_extra_state(
             Vec::new(),
             NodeProvenanceMap::default(),
             &[defn.clone()],
@@ -1338,7 +1338,7 @@ mod tests {
         }
 
         // Second pass must be a strict 0-append, 0-supersede, 0-retract no-op.
-        let (nodes2, stats2) = update_ledger_in_memory_with_extra_state(
+        let (nodes2, stats2) = update_graph_in_memory_with_extra_state(
             nodes1.clone(),
             NodeProvenanceMap::default(),
             &[defn],

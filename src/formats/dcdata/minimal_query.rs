@@ -1033,11 +1033,11 @@ mod tests {
             DC_RETRACTS, DC_SUPERSEDES, DC_THIS_ELEMENT, DC_TYPE_ATOM_DC,
             DC_VALUE_RANGE,
         };
-        use crate::support::graph_ledger::LedgerNode;
+        use crate::support::graph_store::GraphNode;
         use ctb_storage_minimal::global_graph_layout::SYSTEM_REGION_START;
 
         let sh = |dc: DcChar| DcShorthand::from_global_id(dc.0);
-        let mk = |offset: u128, tokens: Vec<DcShorthand>| LedgerNode {
+        let mk = |offset: u128, tokens: Vec<DcShorthand>| GraphNode {
             id: SYSTEM_REGION_START + offset,
             tokens,
             comment: String::new(),
@@ -1507,7 +1507,7 @@ mod tests {
         for fe_id in fe_ids {
             let fe_node = head_sg.get_node(fe_id).expect("Dc 638 node");
             let (verb, subj, obj, _list_ty, spans) =
-                crate::graph_ledger::parse_for_each_statement_spans(
+                crate::graph_store::parse_for_each_statement_spans(
                     &fe_node.tokens,
                 )
                 .expect("Valid Dc 638 General Category node");
@@ -1652,7 +1652,7 @@ mod tests {
     fn test_raw_query_wide_u128_node_id_and_limit_clamp() -> Result<()> {
         let wide_node_id: u128 = (1u128 << 80) | 0x42;
         let sentinel = DcShorthand::Unicode(0x0041);
-        let sg = SeedGraphIndex::from_nodes(vec![crate::graph_ledger::LedgerNode {
+        let sg = SeedGraphIndex::from_nodes(vec![crate::graph_store::GraphNode {
             id: wide_node_id,
             tokens: vec![sentinel],
             created_ns: None,

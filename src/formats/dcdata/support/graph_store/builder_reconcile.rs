@@ -17,7 +17,7 @@ You should have received a copy of the GNU Affero General Public License along
 with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-//! `LedgerBuilder` desired-state diffing, CSV ownership enforcement, entity allocation, supersession, and retraction.
+//! `GraphBuilder` desired-state diffing, CSV ownership enforcement, entity allocation, supersession, and retraction.
 
 #[allow(
     unused_imports,
@@ -28,7 +28,7 @@ use crate::utilities::*;
 
 use super::*;
 
-impl LedgerBuilder {
+impl GraphBuilder {
 
     pub(super) fn apply_desired_state(
         &mut self,
@@ -1380,11 +1380,11 @@ mod tests {
 
 
     #[crate::ctb_test]
-    fn test_ledger_initial_generation_and_idempotence() -> Result<()> {
+    fn test_graph_initial_generation_and_idempotence() -> Result<()> {
         let defn = sample_dc_defn(900, "Test character", "Initial description");
         let scripts = BTreeSet::from([".Semantic".to_string()]);
 
-        let (nodes1, stats1) = update_ledger_in_memory(
+        let (nodes1, stats1) = update_graph_in_memory(
             Vec::new(),
             &[defn.clone()],
             &[],
@@ -1397,7 +1397,7 @@ mod tests {
         assert_eq!(stats1.nodes_retracted, 0);
 
         // Second run with identical inputs must be a no-op
-        let (nodes2, stats2) = update_ledger_in_memory(
+        let (nodes2, stats2) = update_graph_in_memory(
             nodes1.clone(),
             &[defn],
             &[],
@@ -1412,12 +1412,12 @@ mod tests {
     }
 
     #[crate::ctb_test]
-    fn test_ledger_supersedes_on_single_value_property_change() -> Result<()> {
+    fn test_graph_supersedes_on_single_value_property_change() -> Result<()> {
         let mut defn =
             sample_dc_defn(900, "Original name", "Original description");
         let scripts = BTreeSet::from([".Semantic".to_string()]);
 
-        let (nodes1, _) = update_ledger_in_memory(
+        let (nodes1, _) = update_graph_in_memory(
             Vec::new(),
             &[defn.clone()],
             &[],
@@ -1428,7 +1428,7 @@ mod tests {
 
         // Modify the single-valued Canonical name (`572`)
         defn.name = "Updated name".to_string();
-        let (nodes2, stats2) = update_ledger_in_memory(
+        let (nodes2, stats2) = update_graph_in_memory(
             nodes1.clone(),
             &[defn.clone()],
             &[],
@@ -1463,7 +1463,7 @@ mod tests {
             ),
             Some("Updated name"),
         );
-        let (nodes3, stats3) = update_ledger_in_memory(
+        let (nodes3, stats3) = update_graph_in_memory(
             nodes2.clone(),
             &[defn],
             &[],
@@ -1478,12 +1478,12 @@ mod tests {
     }
 
     #[crate::ctb_test]
-    fn test_ledger_retracts_on_statement_removal() -> Result<()> {
+    fn test_graph_retracts_on_statement_removal() -> Result<()> {
         let mut defn =
             sample_dc_defn(900, "Test character", "Description text");
         let scripts = BTreeSet::from([".Semantic".to_string()]);
 
-        let (nodes1, _) = update_ledger_in_memory(
+        let (nodes1, _) = update_graph_in_memory(
             Vec::new(),
             &[defn.clone()],
             &[],
@@ -1495,7 +1495,7 @@ mod tests {
         // Remove `@implies(571)` (`587`) and informal alias (`576`)
         defn.implies.clear();
         defn.aliases.clear();
-        let (nodes2, stats2) = update_ledger_in_memory(
+        let (nodes2, stats2) = update_graph_in_memory(
             nodes1.clone(),
             &[defn.clone()],
             &[],
@@ -1535,7 +1535,7 @@ mod tests {
                 )
                 .is_empty()
         );
-        let (nodes3, stats3) = update_ledger_in_memory(
+        let (nodes3, stats3) = update_graph_in_memory(
             nodes2.clone(),
             &[defn],
             &[],
@@ -1561,13 +1561,13 @@ mod tests {
             .and_then(Path::parent)
             .context("Failed to resolve repo_root from CARGO_MANIFEST_DIR")?;
         let graph_dir = repo_root.join("assets/data/graph");
-        let full_nodes = load_ledger_nodes_from_dir(&graph_dir)?;
+        let full_nodes = load_graph_nodes_from_dir(&graph_dir)?;
         assert!(full_nodes.len() >= 23_752);
 
-        // 1. Re-running CSV reconciliation on the current ledger must be an idempotent 0-append no-op,
-        // and all 602 Dc 348 ("Ambiguous values") nodes in the committed ledger must remain active.
-        let journal_path = repo_root.join(LEDGER_JOURNAL_REL_PATH);
-        let parsed_journal = inspect_ledger_journal(&journal_path)?;
+        // 1. Re-running CSV reconciliation on the current graph must be an idempotent 0-append no-op,
+        // and all 602 Dc 348 ("Ambiguous values") nodes in the committed graph must remain active.
+        let journal_path = repo_root.join(GRAPH_JOURNAL_REL_PATH);
+        let parsed_journal = inspect_graph_journal(&journal_path)?;
         let committed_pairs = parsed_journal.committed_pairs;
         let full_nodes_len = full_nodes.len();
         let (noop_items, _, noop_updated, noop_stats) =
@@ -1602,14 +1602,14 @@ mod tests {
         assert_eq!(active_ambiguous_count, 602);
         drop(live_index);
 
-        // 2. Self-contained synthetic test: when an existing ledger contains duplicate active
+        // 2. Self-contained synthetic test: when an existing graph contains duplicate active
         // single-valued and multi-valued property statements alongside an active Dc 348
         // ("Ambiguous values") list node, general-purpose CSV reconciliation retracts the
         // duplicate statements via Dc 592 ("Retracts"), leaves the Dc 348 node untouched,
         // and is idempotent on subsequent runs.
         let defn = sample_dc_defn(900, "Test character", "Description text");
         let scripts = BTreeSet::from([".Semantic".to_string()]);
-        let (mut seeded_nodes, _) = update_ledger_in_memory(
+        let (mut seeded_nodes, _) = update_graph_in_memory(
             Vec::new(),
             std::slice::from_ref(&defn),
             &[],
@@ -1644,7 +1644,7 @@ mod tests {
         let dup_multi_has_val_id = next_id.saturating_add(3);
         let ambiguous_node_id = next_id.saturating_add(4);
 
-        seeded_nodes.push(LedgerNode {
+        seeded_nodes.push(GraphNode {
             id: dup_single_has_a_id,
             tokens: encode_statement_tokens(
                 sh(DC_HAS_A),
@@ -1654,7 +1654,7 @@ mod tests {
             comment: "Duplicate single-valued Has a".to_string(),
             created_ns: None,
         });
-        seeded_nodes.push(LedgerNode {
+        seeded_nodes.push(GraphNode {
             id: dup_single_has_val_id,
             tokens: encode_statement_tokens(
                 sh(DC_HAS_VALUE),
@@ -1664,7 +1664,7 @@ mod tests {
             comment: "Duplicate single-valued Has value".to_string(),
             created_ns: None,
         });
-        seeded_nodes.push(LedgerNode {
+        seeded_nodes.push(GraphNode {
             id: dup_multi_has_a_id,
             tokens: encode_statement_tokens(
                 sh(DC_HAS_A),
@@ -1674,7 +1674,7 @@ mod tests {
             comment: "Duplicate multi-valued Has a".to_string(),
             created_ns: None,
         });
-        seeded_nodes.push(LedgerNode {
+        seeded_nodes.push(GraphNode {
             id: dup_multi_has_val_id,
             tokens: encode_statement_tokens(
                 sh(DC_HAS_VALUE),
@@ -1684,7 +1684,7 @@ mod tests {
             comment: "Duplicate multi-valued Has value".to_string(),
             created_ns: None,
         });
-        seeded_nodes.push(LedgerNode {
+        seeded_nodes.push(GraphNode {
             id: ambiguous_node_id,
             tokens: vec![
                 DcShorthand::Short(348),
@@ -1700,7 +1700,7 @@ mod tests {
         });
 
         let pre_reconcile_len = seeded_nodes.len();
-        let (reconciled_nodes, reconciled_stats) = update_ledger_in_memory(
+        let (reconciled_nodes, reconciled_stats) = update_graph_in_memory(
             seeded_nodes,
             std::slice::from_ref(&defn),
             &[],
@@ -1746,7 +1746,7 @@ mod tests {
         );
 
         // 3. Re-running CSV reconciliation on `reconciled_nodes` must be a 0-append no-op.
-        let (re_nodes, re_stats) = update_ledger_in_memory(
+        let (re_nodes, re_stats) = update_graph_in_memory(
             reconciled_nodes.clone(),
             std::slice::from_ref(&defn),
             &[],

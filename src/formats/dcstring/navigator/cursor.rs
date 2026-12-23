@@ -1508,7 +1508,7 @@ mod tests {
     #[crate::ctb_test]
     fn test_gate1_general_wasm_stream_splicing_and_shared_task_quota()
     -> Result<()> {
-        use ctb_formats_dcdata::ctbnbdl::LedgerNode;
+        use ctb_formats_dcdata::ctbnbdl::GraphNode;
         use ctb_storage_minimal::shorthand::DcShorthand;
 
         let shared_sg = ctb_formats_dcdata::seed_graph::SeedGraphIndex::shared()?;
@@ -1570,13 +1570,13 @@ mod tests {
             .collect();
 
         let mut nodes = shared_sg.nodes().to_vec();
-        nodes.push(LedgerNode {
+        nodes.push(GraphNode {
             id: base_id,
             tokens: pair_shorthands,
             comment: String::new(),
             created_ns: None,
         });
-        nodes.push(LedgerNode {
+        nodes.push(GraphNode {
             id: base_id.saturating_add(1),
             tokens: vec![
                 DcShorthand::Short(584),
@@ -1586,7 +1586,7 @@ mod tests {
             comment: String::new(),
             created_ns: None,
         });
-        nodes.push(LedgerNode {
+        nodes.push(GraphNode {
             id: snap_id,
             tokens: vec![
                 DcShorthand::Short(610),

@@ -17,7 +17,7 @@ You should have received a copy of the GNU Affero General Public License along
 with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-//! StageL 3 `: @dc l<id>` ledger auto-allocator, System-graph Token-Dc compiler,
+//! StageL 3 `: @dc l<id>` graph auto-allocator, System-graph Token-Dc compiler,
 //! and Gate 4 `.WASM` boundary validator for `stage_1_impls/` and `impls/`.
 
 #[allow(
@@ -42,10 +42,10 @@ use crate::dc::{
     DcChar,
 };
 use crate::format_spec::FormatExpr;
-use crate::graph_ledger::{
-    DesiredDatasetState, LedgerNode, LedgerUpdateStats, ValueSpec,
+use crate::graph_store::{
+    DesiredDatasetState, GraphNode, GraphUpdateStats, ValueSpec,
     allocate_stagel_entities_in_memory, allocate_stagel_entities_in_repo,
-    load_ledger_nodes_from_dir, make_string_value_spec,
+    load_graph_nodes_from_dir, make_string_value_spec,
     single_valued_property_set,
 };
 use crate::report::ValidationReport;
@@ -358,11 +358,11 @@ fn compute_stagel_files_cache_key(
         buf.push(0);
         buf.extend_from_slice(f.repo_rel_path.as_bytes());
         buf.push(0);
-        let file_sha = crate::graph_ledger::sha256_bytes_hex(&f.raw_bytes);
+        let file_sha = crate::graph_store::sha256_bytes_hex(&f.raw_bytes);
         buf.extend_from_slice(file_sha.as_bytes());
         buf.push(b'\n');
     }
-    Ok(crate::graph_ledger::sha256_bytes_hex(&buf))
+    Ok(crate::graph_store::sha256_bytes_hex(&buf))
 }
 
 struct StagelFileShard {
@@ -1105,7 +1105,7 @@ mod tests {
     use super::*;
     use crate::dc::{DC_SUPERSEDES, DC_WASM_START};
     use crate::global_graph_layout::SYSTEM_REGION_START;
-    use crate::graph_ledger::encode_statement_tokens;
+    use crate::graph_store::encode_statement_tokens;
     use crate::stagel3::ast::{RoutineDecl, TopDecl};
     use crate::stagel3::dc_tokens::{
         decode_anon_routine_from_dc_tokens_at_line, format_top_decl_to_sl3,

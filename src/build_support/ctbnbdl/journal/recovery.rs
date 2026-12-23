@@ -32,7 +32,7 @@ use super::*;
 /// of the final chunk file when recovering an interrupted `BATCH_PENDING` transaction.
 pub(crate) fn load_nodes_from_dir_allowing_torn_tail(
     dir: &Path,
-) -> Result<(Vec<LedgerNode>, Option<(PathBuf, Vec<u8>)>)> {
+) -> Result<(Vec<GraphNode>, Option<(PathBuf, Vec<u8>)>)> {
     let files = list_chunk_files(dir)?;
     let mut all_nodes = Vec::new();
     let mut torn_tail: Option<(PathBuf, Vec<u8>)> = None;
@@ -75,7 +75,7 @@ pub(crate) fn load_nodes_from_dir_allowing_torn_tail(
                 )
             })?;
 
-        let chunk_nodes = load_ledger_nodes_from_str(
+        let chunk_nodes = load_graph_nodes_from_str(
             text_to_parse,
             &path.display().to_string(),
         )?;
@@ -89,28 +89,28 @@ pub(crate) fn verify_and_extract_baseline_for_pending(
     dir: &Path,
     label: &str,
     pending: &JournalRecord,
-) -> Result<(Vec<LedgerNode>, usize)> {
+) -> Result<(Vec<GraphNode>, usize)> {
     let (disk_nodes, torn_tail) = load_nodes_from_dir_allowing_torn_tail(dir)?;
     let baseline_count = disk_nodes
         .iter()
         .take_while(|n| n.id <= pending.baseline_last_id)
         .count();
-    let baseline_nodes: Vec<LedgerNode> = disk_nodes
+    let baseline_nodes: Vec<GraphNode> = disk_nodes
         .get(..baseline_count)
         .unwrap_or_default()
         .to_vec();
-    let appended_nodes: &[LedgerNode] =
+    let appended_nodes: &[GraphNode] =
         disk_nodes.get(baseline_count..).unwrap_or_default();
 
     let actual_baseline_sha =
-        compute_nodes_slice_ledger_sha256(&baseline_nodes);
+        compute_nodes_slice_graph_sha256(&baseline_nodes);
     ensure!(
-        actual_baseline_sha == pending.baseline_ledger_sha256,
-        "CRITICAL: {label} ({}) baseline prefix (<= l{}) SHA-256 {} does not match BATCH_PENDING.baseline_ledger_sha256 {}",
+        actual_baseline_sha == pending.baseline_graph_sha256,
+        "CRITICAL: {label} ({}) baseline prefix (<= l{}) SHA-256 {} does not match BATCH_PENDING.baseline_graph_sha256 {}",
         dir.display(),
         pending.baseline_last_id,
         actual_baseline_sha,
-        pending.baseline_ledger_sha256
+        pending.baseline_graph_sha256
     );
 
     ensure!(
@@ -163,17 +163,17 @@ pub(crate) fn verify_and_extract_baseline_for_pending(
 }
 
 pub(crate) fn parse_planned_items_to_nodes(
-    items: &[PlannedLedgerItem],
-) -> Result<Vec<LedgerNode>> {
+    items: &[PlannedGraphItem],
+) -> Result<Vec<GraphNode>> {
     let mut out = Vec::with_capacity(items.len());
     for item in items {
-        let parsed = load_ledger_nodes_from_str(
+        let parsed = load_graph_nodes_from_str(
             &format!("{}\n", item.raw_line),
             &item.target_chunk,
         )?;
         let Some(node) = parsed.into_iter().next() else {
             bail!(
-                "Planned item for l{} produced no LedgerNode from raw_line {:?}",
+                "Planned item for l{} produced no GraphNode from raw_line {:?}",
                 item.node_id,
                 item.raw_line
             );
@@ -189,13 +189,13 @@ pub(crate) fn parse_planned_items_to_nodes(
     Ok(out)
 }
 
-pub(crate) fn append_single_node_to_ledger_dir(
+pub(crate) fn append_single_node_to_graph_dir(
     dir: &Path,
-    all_nodes_through_current: &[LedgerNode],
+    all_nodes_through_current: &[GraphNode],
     torn_bytes_to_keep: Option<usize>,
 ) -> Result<PathBuf> {
     let Some(last_node) = all_nodes_through_current.last() else {
-        bail!("append_single_node_to_ledger_dir called with empty node slice");
+        bail!("append_single_node_to_graph_dir called with empty node slice");
     };
     let chunk_rel = chunk_filename_for_node_id(last_node.id);
     let Some(chunk_start_id) = parse_chunk_rel_path_start_id(&chunk_rel) else {
@@ -278,9 +278,9 @@ pub(crate) fn reprotect_shadow_chunks(shadow_dir: &Path) {
 /// `last_committed.final_last_id` and, if so, verifies all four recovery invariants
 /// before synthesizing the missing `BATCH_PENDING` record:
 /// 1. The `.ctbnodes` prefix `<= last_committed.final_last_id` matches both
-///    `last_committed.final_last_id` and `last_committed.final_ledger_sha256`.
+///    `last_committed.final_last_id` and `last_committed.final_graph_sha256`.
 /// 2. The appended `.ctbnodes` suffix has no torn line and strictly contiguous IDs.
-/// 3. At least one non-empty high-water shadow ledger (`built/graph-ledger/highwater`)
+/// 3. At least one non-empty high-water shadow graph (`built/graph-ledger/highwater`)
 ///    corroborates the exact full `.ctbnodes` sequence line-for-line.
 /// 4. Every appended node ID is covered by an in-graph
 ///    `CollectiveToolboxDcCsvSeedDatabase` provenance pair within the appended suffix.
@@ -332,17 +332,17 @@ pub(crate) fn try_synthesize_pending_for_verified_csv_tail(
         Some(node) => node.id,
         None => 0,
     };
-    let actual_baseline_sha = compute_nodes_slice_ledger_sha256(baseline_nodes);
+    let actual_baseline_sha = compute_nodes_slice_graph_sha256(baseline_nodes);
     ensure!(
         actual_baseline_last_id == last_committed.final_last_id
-            && actual_baseline_sha == last_committed.final_ledger_sha256,
+            && actual_baseline_sha == last_committed.final_graph_sha256,
         "CRITICAL: {} prefix (<= l{}, sha256={}) does not match latest BATCH_COMMITTED ({}, final_last_id=l{}, sha256={}); refusing automatic journal recovery",
         graph_dir.display(),
         actual_baseline_last_id,
         actual_baseline_sha,
         last_committed.batch_id,
         last_committed.final_last_id,
-        last_committed.final_ledger_sha256
+        last_committed.final_graph_sha256
     );
 
     let mut expected_id = last_committed
@@ -365,7 +365,7 @@ pub(crate) fn try_synthesize_pending_for_verified_csv_tail(
     let mut corroborated_by_shadow = false;
     for (label, shadow_dir) in highwater_shadow_dirs(repo_root) {
         if shadow_dir.is_dir() && !list_chunk_files(&shadow_dir)?.is_empty() {
-            let shadow_nodes = load_ledger_nodes_from_dir_raw(&shadow_dir)
+            let shadow_nodes = load_graph_nodes_from_dir_raw(&shadow_dir)
                 .with_context(|| {
                     format!(
                         "Failed to load {label} from {}",
@@ -384,7 +384,7 @@ pub(crate) fn try_synthesize_pending_for_verified_csv_tail(
     }
     ensure!(
         corroborated_by_shadow,
-        "CRITICAL: {} has {} node(s) beyond latest BATCH_COMMITTED (l{}..=l{}), but high-water shadow ledger does not corroborate the appended tail; refusing automatic journal recovery",
+        "CRITICAL: {} has {} node(s) beyond latest BATCH_COMMITTED (l{}..=l{}), but high-water shadow graph does not corroborate the appended tail; refusing automatic journal recovery",
         graph_dir.display(),
         appended_nodes.len(),
         last_committed.final_last_id.saturating_add(1),
@@ -534,10 +534,10 @@ pub(crate) fn try_synthesize_pending_for_verified_csv_tail(
     }
 
     let final_last_id = last_disk_node.id;
-    let final_ledger_sha256 = compute_nodes_slice_ledger_sha256(&disk_nodes);
-    let items: Vec<PlannedLedgerItem> = appended_nodes
+    let final_graph_sha256 = compute_nodes_slice_graph_sha256(&disk_nodes);
+    let items: Vec<PlannedGraphItem> = appended_nodes
         .iter()
-        .map(PlannedLedgerItem::from_recovered_csv_node)
+        .map(PlannedGraphItem::from_recovered_csv_node)
         .collect();
 
     Ok(Some(JournalRecord {
@@ -548,9 +548,9 @@ pub(crate) fn try_synthesize_pending_for_verified_csv_tail(
         ),
         kind: "csv_reconciliation".to_string(),
         baseline_last_id: last_committed.final_last_id,
-        baseline_ledger_sha256: last_committed.final_ledger_sha256.clone(),
+        baseline_graph_sha256: last_committed.final_graph_sha256.clone(),
         final_last_id,
-        final_ledger_sha256,
+        final_graph_sha256,
         manifest_sha256: None,
         items,
         unsplit_bundles_sha256: BTreeMap::new(),
@@ -561,8 +561,8 @@ pub(crate) fn try_synthesize_pending_for_verified_csv_tail(
 }
 
 /// Synthesizes a zero-item `bundle_format_refresh` `BATCH_PENDING` record when `.ctbnodes`
-/// matches `last_committed` (`final_last_id` and `final_ledger_sha256`), high-water shadow
-/// ledgers corroborate `.ctbnodes`, and the canonical `.ctbnbdl` encoding or layout produced by
+/// matches `last_committed` (`final_last_id` and `final_graph_sha256`), high-water shadow
+/// graphs corroborate `.ctbnodes`, and the canonical `.ctbnbdl` encoding or layout produced by
 /// the current compiler differs from `last_committed`'s recorded bundle digests or on-disk
 /// `assets/data/graph-bundles/` files.
 pub(crate) fn try_synthesize_pending_for_bundle_format_refresh(
@@ -580,12 +580,12 @@ pub(crate) fn try_synthesize_pending_for_bundle_format_refresh(
     if !graph_dir.is_dir() {
         return Ok(None);
     }
-    let actual_ledger_sha = compute_ledger_dir_sha256(&graph_dir)?;
-    if actual_ledger_sha != last_committed.final_ledger_sha256 {
+    let actual_graph_sha = compute_graph_dir_sha256(&graph_dir)?;
+    if actual_graph_sha != last_committed.final_graph_sha256 {
         return Ok(None);
     }
-    let disk_nodes = load_ledger_nodes_from_dir_raw(&graph_dir)?;
-    // Reason for fallback: empty ledger has last_id == 0.
+    let disk_nodes = load_graph_nodes_from_dir_raw(&graph_dir)?;
+    // Reason for fallback: empty graph has last_id == 0.
     let actual_last_id = disk_nodes.last().map_or(0, |n| n.id);
     if actual_last_id != last_committed.final_last_id {
         return Ok(None);
@@ -593,7 +593,7 @@ pub(crate) fn try_synthesize_pending_for_bundle_format_refresh(
 
     for (label, shadow_dir) in highwater_shadow_dirs(repo_root) {
         if shadow_dir.is_dir() && !list_chunk_files(&shadow_dir)?.is_empty() {
-            let shadow_nodes = load_ledger_nodes_from_dir_raw(&shadow_dir)?;
+            let shadow_nodes = load_graph_nodes_from_dir_raw(&shadow_dir)?;
             verify_nodes_append_only_against_baseline(
                 &label,
                 &shadow_nodes,
@@ -657,9 +657,9 @@ pub(crate) fn try_synthesize_pending_for_bundle_format_refresh(
         ),
         kind: "bundle_format_refresh".to_string(),
         baseline_last_id: last_committed.final_last_id,
-        baseline_ledger_sha256: last_committed.final_ledger_sha256.clone(),
+        baseline_graph_sha256: last_committed.final_graph_sha256.clone(),
         final_last_id: last_committed.final_last_id,
-        final_ledger_sha256: last_committed.final_ledger_sha256.clone(),
+        final_graph_sha256: last_committed.final_graph_sha256.clone(),
         manifest_sha256: None,
         items: Vec::new(),
         unsplit_bundles_sha256: BTreeMap::new(),
@@ -673,14 +673,14 @@ pub(crate) fn try_synthesize_pending_for_bundle_format_refresh(
 /// verified CSV-provenanced `.ctbnodes` tail ahead of `ledger-journal.jsonl`.
 ///
 /// This function lives in `ctb_build_support` so it can be built and invoked via
-/// `ctb-lint recover-ledger-journal` even when `ctb-formats-dcdata/build.rs` is blocked by an
+/// `ctb-lint recover-graph-journal` even when `ctb-formats-dcdata/build.rs` is blocked by an
 /// uncommitted `BATCH_PENDING` transaction.
-pub fn recover_pending_ledger_journal(
+pub fn recover_pending_graph_journal(
     repo_root: &Path,
     required_manifest_path: Option<&Path>,
     dry_run: bool,
 ) -> Result<bool> {
-    let write_guard = LedgerWriteGuard::acquire_internal(repo_root, dry_run)?;
+    let write_guard = GraphWriteGuard::acquire_internal(repo_root, dry_run)?;
     let loaded_manifest = if let Some(mpath) = required_manifest_path {
         let bytes = fs::read(mpath).with_context(|| {
             format!("Failed to read manifest {}", mpath.display())
@@ -695,7 +695,7 @@ pub fn recover_pending_ledger_journal(
         None
     };
     let manifest_ref = loaded_manifest.as_ref().map(|(m, s)| (m, s.as_str()));
-    recover_pending_ledger_journal_with_guard(
+    recover_pending_graph_journal_with_guard(
         &write_guard,
         repo_root,
         manifest_ref,
@@ -704,26 +704,26 @@ pub fn recover_pending_ledger_journal(
     )
 }
 
-/// Internal recovery implementation operating under an already-held [`LedgerWriteGuard`].
-pub fn recover_pending_ledger_journal_with_guard(
-    write_guard: &LedgerWriteGuard,
+/// Internal recovery implementation operating under an already-held [`GraphWriteGuard`].
+pub fn recover_pending_graph_journal_with_guard(
+    write_guard: &GraphWriteGuard,
     repo_root: &Path,
     required_manifest: Option<(&TransactionManifest, &str)>,
     dry_run: bool,
     fault: Option<FaultInjectionPoint>,
 ) -> Result<bool> {
-    let journal_path = repo_root.join(LEDGER_JOURNAL_REL_PATH);
+    let journal_path = repo_root.join(GRAPH_JOURNAL_REL_PATH);
     if !journal_path.exists() {
         return Ok(false);
     }
 
-    let mut parsed = inspect_ledger_journal(&journal_path)?;
+    let mut parsed = inspect_graph_journal(&journal_path)?;
     if parsed.torn_trailing_fragment.is_some() {
         if dry_run {
             return Ok(true);
         }
         repair_torn_journal_suffix(&journal_path, parsed.valid_prefix_len)?;
-        parsed = inspect_ledger_journal(&journal_path)?;
+        parsed = inspect_graph_journal(&journal_path)?;
     }
 
     if parsed.open_pending.is_none() {
@@ -738,7 +738,7 @@ pub fn recover_pending_ledger_journal_with_guard(
                 return Ok(true);
             }
             append_journal_record(&journal_path, &synth_pending, fault)?;
-            parsed = inspect_ledger_journal(&journal_path)?;
+            parsed = inspect_graph_journal(&journal_path)?;
         } else if let Some(refresh_pending) =
             try_synthesize_pending_for_bundle_format_refresh(
                 repo_root,
@@ -750,7 +750,7 @@ pub fn recover_pending_ledger_journal_with_guard(
                 return Ok(true);
             }
             append_journal_record(&journal_path, &refresh_pending, fault)?;
-            parsed = inspect_ledger_journal(&journal_path)?;
+            parsed = inspect_graph_journal(&journal_path)?;
         }
     }
 
@@ -765,23 +765,23 @@ pub fn recover_pending_ledger_journal_with_guard(
             pending.manifest_sha256,
             manifest_sha
         );
-        let pending_norm: Vec<PlannedLedgerItem> = pending
+        let pending_norm: Vec<PlannedGraphItem> = pending
             .items
             .iter()
-            .map(PlannedLedgerItem::normalized_for_journal)
+            .map(PlannedGraphItem::normalized_for_journal)
             .collect();
-        let manifest_norm: Vec<PlannedLedgerItem> = manifest
+        let manifest_norm: Vec<PlannedGraphItem> = manifest
             .planned_items
             .iter()
-            .map(PlannedLedgerItem::normalized_for_journal)
+            .map(PlannedGraphItem::normalized_for_journal)
             .collect();
         ensure!(
             pending.kind == manifest.kind
                 && pending.baseline_last_id == manifest.baseline_last_id
-                && pending.baseline_ledger_sha256
-                    == manifest.baseline_ledger_sha256
+                && pending.baseline_graph_sha256
+                    == manifest.baseline_graph_sha256
                 && pending.final_last_id == manifest.final_last_id
-                && pending.final_ledger_sha256 == manifest.final_ledger_sha256
+                && pending.final_graph_sha256 == manifest.final_graph_sha256
                 && pending_norm == manifest_norm,
             "CRITICAL: Open BATCH_PENDING contents do not match required manifest {}",
             manifest.manifest_id
@@ -796,7 +796,7 @@ pub fn recover_pending_ledger_journal_with_guard(
     let (baseline_nodes, primary_appended_count) =
         verify_and_extract_baseline_for_pending(
             &graph_dir,
-            "primary ledger",
+            "primary graph",
             &pending,
         )?;
 
@@ -882,7 +882,7 @@ pub fn recover_pending_ledger_journal_with_guard(
 
         let primary_chunk =
             if idx >= primary_appended_count || torn_keep.is_some() {
-                append_single_node_to_ledger_dir(
+                append_single_node_to_graph_dir(
                     &graph_dir,
                     &progressive_nodes,
                     torn_keep,
@@ -914,7 +914,7 @@ pub fn recover_pending_ledger_journal_with_guard(
                     shadow_dir,
                     &item.target_chunk,
                 );
-                append_single_node_to_ledger_dir(
+                append_single_node_to_graph_dir(
                     shadow_dir,
                     &progressive_nodes,
                     None,
@@ -1009,13 +1009,13 @@ pub fn recover_pending_ledger_journal_with_guard(
     fsync_dir(&inbox_dir)?;
     fsync_dir(&allocated_dir)?;
 
-    let actual_final_sha = compute_ledger_dir_sha256(&graph_dir)?;
+    let actual_final_sha = compute_graph_dir_sha256(&graph_dir)?;
     ensure!(
-        actual_final_sha == pending.final_ledger_sha256,
-        "CRITICAL: Final ledger SHA-256 {} after completing batch {} does not match expected {}",
+        actual_final_sha == pending.final_graph_sha256,
+        "CRITICAL: Final graph SHA-256 {} after completing batch {} does not match expected {}",
         actual_final_sha,
         pending.batch_id,
-        pending.final_ledger_sha256
+        pending.final_graph_sha256
     );
     let actual_last_id = progressive_nodes.last().map_or(0, |n| n.id);
     ensure!(
@@ -1039,9 +1039,9 @@ pub fn recover_pending_ledger_journal_with_guard(
         batch_id: pending.batch_id,
         kind: pending.kind,
         baseline_last_id: pending.baseline_last_id,
-        baseline_ledger_sha256: pending.baseline_ledger_sha256,
+        baseline_graph_sha256: pending.baseline_graph_sha256,
         final_last_id: pending.final_last_id,
-        final_ledger_sha256: pending.final_ledger_sha256,
+        final_graph_sha256: pending.final_graph_sha256,
         manifest_sha256: pending.manifest_sha256,
         items: Vec::new(),
         unsplit_bundles_sha256: bundle_digests.unsplit_bundles_sha256,
@@ -1051,7 +1051,7 @@ pub fn recover_pending_ledger_journal_with_guard(
     };
     append_journal_record(&journal_path, &committed, fault)?;
     stamp_journal_initialized_marker(repo_root)?;
-    let _ = compact_closed_ledger_chunks_with_guard(write_guard, repo_root)?;
+    let _ = compact_closed_graph_chunks_with_guard(write_guard, repo_root)?;
     Ok(true)
 }
 
@@ -1069,7 +1069,7 @@ pub fn recover_pending_ledger_journal_with_guard(
 mod tests {
     use crate::ctbnbdl::encode_nodes_to_ctbnbdl_bundles_with_limits;
     use super::*;
-    use crate::ctbnbdl::load_ledger_nodes_from_dir;
+    use crate::ctbnbdl::load_graph_nodes_from_dir;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     static NEXT_TEST_DIR_ID: AtomicUsize = AtomicUsize::new(1);
@@ -1140,11 +1140,11 @@ mod tests {
         )
         .unwrap();
 
-        let all_nodes = load_ledger_nodes_from_dir_raw(
+        let all_nodes = load_graph_nodes_from_dir_raw(
             &real_root.join("assets/data/graph"),
         )
         .unwrap();
-        let baseline_nodes: Vec<LedgerNode> =
+        let baseline_nodes: Vec<GraphNode> =
             all_nodes.into_iter().take(17_833).collect();
         assert_eq!(baseline_nodes.len(), 17_833);
         assert_eq!(baseline_nodes.last().unwrap().id, 8_589_952_424);
@@ -1161,7 +1161,7 @@ mod tests {
             fs::write(chunk_path, buf).unwrap();
         }
         {
-            let write_guard = LedgerWriteGuard::acquire(root).unwrap();
+            let write_guard = GraphWriteGuard::acquire(root).unwrap();
             let framing =
                 resolve_ctbnbdl_framing_dcs_from_nodes(&baseline_nodes)
                     .unwrap();
@@ -1180,23 +1180,23 @@ mod tests {
         repo_root: &Path,
         commit_record: bool,
     ) -> Result<()> {
-        let write_guard = LedgerWriteGuard::acquire(repo_root)?;
-        let journal_path = repo_root.join(LEDGER_JOURNAL_REL_PATH);
+        let write_guard = GraphWriteGuard::acquire(repo_root)?;
+        let journal_path = repo_root.join(GRAPH_JOURNAL_REL_PATH);
         let init_marker = repo_root.join(JOURNAL_INITIALIZED_REL_PATH);
         ensure!(
             !init_marker.exists(),
-            "CRITICAL: Ledger journal {} is missing after initialization marker {} was already created!",
+            "CRITICAL: Graph journal {} is missing after initialization marker {} was already created!",
             journal_path.display(),
             init_marker.display()
         );
         let graph_dir = repo_root.join("assets/data/graph");
         let bundles_dir = bundles_dir_for_graph_dir(&graph_dir);
-        let nodes = load_ledger_nodes_from_dir_with_write_guard(
+        let nodes = load_graph_nodes_from_dir_with_write_guard(
             &write_guard,
             &graph_dir,
         )?;
         let last_id = nodes.last().map(|n| n.id).unwrap_or(0);
-        let actual_ledger_sha256 = compute_ledger_dir_sha256(&graph_dir)?;
+        let actual_graph_sha256 = compute_graph_dir_sha256(&graph_dir)?;
         let framing = resolve_ctbnbdl_framing_dcs_from_nodes(&nodes)?;
         let digests = CompiledBundleDigests {
             unsplit_bundles_sha256: compute_bundle_dir_sha256s(&bundles_dir)?,
@@ -1207,7 +1207,7 @@ mod tests {
                 &bundles_dir.join(GRAPH_BUNDLES_SPLIT_HISTORY_SUBDIR),
             )?,
         };
-        verify_compiled_bundles_match_ledger(
+        verify_compiled_bundles_match_graph(
             &graph_dir,
             &nodes,
             framing,
@@ -1220,9 +1220,9 @@ mod tests {
             batch_id: "bootstrap-a90464028".to_string(),
             kind: "bootstrap_checkpoint".to_string(),
             baseline_last_id: last_id,
-            baseline_ledger_sha256: actual_ledger_sha256.clone(),
+            baseline_graph_sha256: actual_graph_sha256.clone(),
             final_last_id: last_id,
-            final_ledger_sha256: actual_ledger_sha256.clone(),
+            final_graph_sha256: actual_graph_sha256.clone(),
             manifest_sha256: None,
             items: Vec::new(),
             unsplit_bundles_sha256: BTreeMap::new(),
@@ -1241,9 +1241,9 @@ mod tests {
             batch_id: "bootstrap-a90464028".to_string(),
             kind: "bootstrap_checkpoint".to_string(),
             baseline_last_id: last_id,
-            baseline_ledger_sha256: actual_ledger_sha256.clone(),
+            baseline_graph_sha256: actual_graph_sha256.clone(),
             final_last_id: last_id,
-            final_ledger_sha256: actual_ledger_sha256,
+            final_graph_sha256: actual_graph_sha256,
             manifest_sha256: None,
             items: Vec::new(),
             unsplit_bundles_sha256: digests.unsplit_bundles_sha256,
@@ -1278,9 +1278,9 @@ mod tests {
             "Expected dc_codegen to be blocked while BATCH_PENDING is open, got: {blocked_err}"
         );
 
-        // Recover using standalone ctb_build_support::recover_pending_ledger_journal (no validate_data_tables needed).
+        // Recover using standalone ctb_build_support::recover_pending_graph_journal (no validate_data_tables needed).
         let recovered =
-            recover_pending_ledger_journal(root, None, false).unwrap();
+            recover_pending_graph_journal(root, None, false).unwrap();
         assert!(recovered);
 
         // Now dc_codegen succeeds!
@@ -1309,17 +1309,17 @@ mod tests {
         )
         .unwrap();
 
-        let all_nodes = load_ledger_nodes_from_dir_raw(
+        let all_nodes = load_graph_nodes_from_dir_raw(
             &real_root.join("assets/data/graph"),
         )
         .unwrap();
         // Take first 42_100 nodes so all CSV provenance Dcs (including 638 DistributeStatementOverEach) are defined.
-        let baseline_nodes: Vec<LedgerNode> =
+        let baseline_nodes: Vec<GraphNode> =
             all_nodes.into_iter().take(42_100).collect();
         let last_base_id = baseline_nodes.last().unwrap().id;
 
         let graph_dst = root.join("assets/data/graph");
-        let shadow_dst = root.join(crate::ctbnbdl::HIGHWATER_LEDGER_REL_PATH);
+        let shadow_dst = root.join(crate::ctbnbdl::HIGHWATER_GRAPH_REL_PATH);
         fs::create_dir_all(&graph_dst).unwrap();
         fs::create_dir_all(&shadow_dst).unwrap();
         for chunk in baseline_nodes.chunks(100) {
@@ -1329,7 +1329,7 @@ mod tests {
             fs::write(shadow_dst.join(&chunk_rel), &buf).unwrap();
         }
         {
-            let write_guard = LedgerWriteGuard::acquire(root).unwrap();
+            let write_guard = GraphWriteGuard::acquire(root).unwrap();
             let framing =
                 resolve_ctbnbdl_framing_dcs_from_nodes(&baseline_nodes)
                     .unwrap();
@@ -1344,7 +1344,7 @@ mod tests {
         write_initial_checkpoint_for_test(root, true).unwrap();
 
         // Snapshot journal + bundles before appending a verified CSV batch to .ctbnodes + highwater.
-        let journal_path = root.join(LEDGER_JOURNAL_REL_PATH);
+        let journal_path = root.join(GRAPH_JOURNAL_REL_PATH);
         let saved_journal = fs::read(&journal_path).unwrap();
 
         let (idents, _, _, _, sh_enclosing_doc) =
@@ -1353,7 +1353,7 @@ mod tests {
         let n2 = last_base_id + 2;
         let n3 = last_base_id + 3;
         let mut extended_nodes = baseline_nodes.clone();
-        extended_nodes.push(LedgerNode {
+        extended_nodes.push(GraphNode {
             id: n1,
             tokens: vec![
                 idents["IsInstanceOf"],
@@ -1363,7 +1363,7 @@ mod tests {
             comment: "test routine entity".to_string(),
             created_ns: None,
         });
-        extended_nodes.push(LedgerNode {
+        extended_nodes.push(GraphNode {
             id: n2,
             tokens: vec![
                 idents["DistributeStatementOverEach"],
@@ -1378,7 +1378,7 @@ mod tests {
             comment: "for each provenance".to_string(),
             created_ns: None,
         });
-        extended_nodes.push(LedgerNode {
+        extended_nodes.push(GraphNode {
             id: n3,
             tokens: vec![
                 idents["HasValue"],
@@ -1402,20 +1402,20 @@ mod tests {
         // Keep stale journal at `last_base_id`: gated reader must block, dry_run must detect, and recovery must succeed.
         fs::write(&journal_path, &saved_journal).unwrap();
         {
-            let rg = LedgerReadGuard::acquire(root).unwrap();
-            assert!(ensure_ledger_journal_clean(root, &rg).is_err());
+            let rg = GraphReadGuard::acquire(root).unwrap();
+            assert!(ensure_graph_journal_clean(root, &rg).is_err());
         }
-        assert!(recover_pending_ledger_journal(root, None, true).unwrap());
-        assert!(recover_pending_ledger_journal(root, None, false).unwrap());
+        assert!(recover_pending_graph_journal(root, None, true).unwrap());
+        assert!(recover_pending_graph_journal(root, None, false).unwrap());
         {
-            let rg = LedgerReadGuard::acquire(root).unwrap();
-            ensure_ledger_journal_clean(root, &rg).unwrap();
+            let rg = GraphReadGuard::acquire(root).unwrap();
+            ensure_graph_journal_clean(root, &rg).unwrap();
         }
 
         // Now append an unprovenanced node `n4` (even with matching highwater!) and verify recovery refuses!
         let saved_journal_after_n3 = fs::read(&journal_path).unwrap();
         let n4 = n3 + 1;
-        extended_nodes.push(LedgerNode {
+        extended_nodes.push(GraphNode {
             id: n4,
             tokens: vec![DcShorthand::Unicode(65)],
             comment: "unprovenanced".to_string(),
@@ -1440,7 +1440,7 @@ mod tests {
         }
         fs::write(&journal_path, &saved_journal_after_n3).unwrap();
         let err_unprov =
-            recover_pending_ledger_journal(root, None, false).unwrap_err();
+            recover_pending_graph_journal(root, None, false).unwrap_err();
         assert!(
             err_unprov
                 .to_string()

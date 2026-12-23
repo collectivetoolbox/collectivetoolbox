@@ -1176,8 +1176,8 @@ mod tests {
         DC_HAS_VALUE, DC_IS_STABLE, DC_MINIMAL_SYSTEM_GRAPH_QUERY,
         DC_OPTIONAL_ABSENT, DC_WILDCARD_PATTERN,
     };
-    use ctb_formats_dcdata::graph_ledger::{
-        LedgerNode, encode_statement_tokens,
+    use ctb_formats_dcdata::graph_store::{
+        GraphNode, encode_statement_tokens,
     };
     use ctb_formats_dcdata::syntax::{
         DatasetRuleResolver, default_syntax_resolver,
@@ -1241,13 +1241,13 @@ mod tests {
             DcShorthand::Unicode(0x58),
             DcShorthand::Short(261),
         ];
-        nodes.push(LedgerNode {
+        nodes.push(GraphNode {
             id: val1,
             tokens: tok1.clone(),
             comment: String::new(),
             created_ns: None,
         });
-        nodes.push(LedgerNode {
+        nodes.push(GraphNode {
             id: has_a,
             tokens: encode_statement_tokens(
                 sh(DC_HAS_A),
@@ -1257,7 +1257,7 @@ mod tests {
             comment: String::new(),
             created_ns: None,
         });
-        nodes.push(LedgerNode {
+        nodes.push(GraphNode {
             id: has_val,
             tokens: encode_statement_tokens(
                 sh(DC_HAS_VALUE),
@@ -1267,7 +1267,7 @@ mod tests {
             comment: String::new(),
             created_ns: None,
         });
-        nodes.push(LedgerNode {
+        nodes.push(GraphNode {
             id: val2,
             tokens: encode_statement_tokens(
                 sh(DC_IS_STABLE),
@@ -1277,7 +1277,7 @@ mod tests {
             comment: String::new(),
             created_ns: None,
         });
-        nodes.push(LedgerNode {
+        nodes.push(GraphNode {
             id: has_val2,
             tokens: vec![],
             comment: String::new(),

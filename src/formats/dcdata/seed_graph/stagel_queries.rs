@@ -1562,10 +1562,10 @@ mod tests {
         DC_RANGE, DC_SEMANTIC_DECOMPOSITION,
     };
     use crate::dc_def::{BidiClass, DcDefn, GeneralCategory};
-    use crate::graph_ledger::{
+    use crate::graph_store::{
         encode_integer_value_tokens, encode_nodes_to_ctbnbdl_bytes,
         encode_statement_tokens, encode_string_value_tokens,
-        update_ledger_in_memory,
+        update_graph_in_memory,
     };
     use crate::syntax::parse_dc_syntax;
     use ctb_utilities::format_id::DC_FILE_EXTENSION;
@@ -1616,7 +1616,7 @@ mod tests {
         let cyc_id = SYSTEM_REGION_START + 4;
 
         let nodes = vec![
-            LedgerNode {
+            GraphNode {
                 id: str_id,
                 tokens: vec![
                     sh(DC_BEGIN_LITERAL),
@@ -1626,7 +1626,7 @@ mod tests {
                 comment: "\"a\"".to_string(),
                 created_ns: None,
             },
-            LedgerNode {
+            GraphNode {
                 id: sl_cmt_id,
                 tokens: vec![
                     sh(DC_BEGIN_SINGLE_LINE_COMMENT),
@@ -1636,7 +1636,7 @@ mod tests {
                 comment: "// c".to_string(),
                 created_ns: None,
             },
-            LedgerNode {
+            GraphNode {
                 id: blk_cmt_id,
                 tokens: vec![
                     sh(DC_BEGIN_BLOCK_COMMENT_NEW_LINE),
@@ -1646,7 +1646,7 @@ mod tests {
                 comment: "/* b */".to_string(),
                 created_ns: None,
             },
-            LedgerNode {
+            GraphNode {
                 id: ident_id,
                 tokens: vec![
                     sh(DC_BEGIN_IDENTIFIER),
@@ -1656,7 +1656,7 @@ mod tests {
                 comment: "x".to_string(),
                 created_ns: None,
             },
-            LedgerNode {
+            GraphNode {
                 id: cyc_id,
                 tokens: vec![
                     sh(DC_BEGIN_IDENTIFIER),
@@ -1730,7 +1730,7 @@ mod tests {
         let bare_hello_id = SYSTEM_REGION_START + 10;
         let bare_delim_id = SYSTEM_REGION_START + 11;
         let nodes_bare = vec![
-            LedgerNode {
+            GraphNode {
                 id: bare_hello_id,
                 tokens: vec![
                     DcShorthand::Unicode(0x48),
@@ -1739,7 +1739,7 @@ mod tests {
                 comment: "\"Hi\"".to_string(),
                 created_ns: None,
             },
-            LedgerNode {
+            GraphNode {
                 id: bare_delim_id,
                 tokens: vec![
                     DcShorthand::Unicode(0x61),

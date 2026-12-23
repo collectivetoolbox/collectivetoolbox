@@ -17,7 +17,7 @@ You should have received a copy of the GNU Affero General Public License along
 with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-//! `LedgerBuilder` initialization, statement emission, embedded literal/comment/identifier interning, and syntax rule token encoding.
+//! `GraphBuilder` initialization, statement emission, embedded literal/comment/identifier interning, and syntax rule token encoding.
 
 #[allow(
     unused_imports,
@@ -28,11 +28,11 @@ use crate::utilities::*;
 
 use super::*;
 
-impl LedgerBuilder {
-    /// Initializes a `LedgerBuilder` from existing ledger nodes with default (`Csv`) provenance.
+impl GraphBuilder {
+    /// Initializes a `GraphBuilder` from existing graph nodes with default (`Csv`) provenance.
     #[cfg(test)]
     pub(super) fn from_existing(
-        existing: Vec<LedgerNode>,
+        existing: Vec<GraphNode>,
         single_valued_props: &HashSet<DcShorthand>,
         initial_token_labels: HashMap<DcShorthand, String>,
     ) -> Self {
@@ -44,10 +44,10 @@ impl LedgerBuilder {
         )
     }
 
-    /// Initializes a `LedgerBuilder` from existing ledger nodes and indexes all active statements
+    /// Initializes a `GraphBuilder` from existing graph nodes and indexes all active statements
     /// via `SeedGraphIndex::from_nodes_with_single_props`.
     pub(super) fn from_existing_with_provenance(
-        existing: Vec<LedgerNode>,
+        existing: Vec<GraphNode>,
         single_valued_props: &HashSet<DcShorthand>,
         initial_token_labels: HashMap<DcShorthand, String>,
         provenance_map: NodeProvenanceMap,
@@ -179,7 +179,7 @@ impl LedgerBuilder {
         }
     }
 
-    pub(super) fn get_node(&self, node_id: u128) -> Option<&LedgerNode> {
+    pub(super) fn get_node(&self, node_id: u128) -> Option<&GraphNode> {
         self.write_state.get_node(node_id)
     }
 
@@ -1381,7 +1381,7 @@ mod tests {
             ".Formats:format_variant".to_string(),
             ".Formats:number".to_string(),
         ]);
-        let (nodes, _) = update_ledger_in_memory(
+        let (nodes, _) = update_graph_in_memory(
             Vec::new(),
             &[],
             &[fv_base, base123],
@@ -1466,7 +1466,7 @@ mod tests {
     #[crate::ctb_test]
     fn test_intern_embedded_frames_interns_strings_comments_identifiers_and_dedups()
     -> Result<()> {
-        let mut builder = LedgerBuilder::from_existing(
+        let mut builder = GraphBuilder::from_existing(
             Vec::new(),
             &HashSet::new(),
             HashMap::new(),
@@ -1562,7 +1562,7 @@ mod tests {
         );
         assert_eq!(interned_compound.get(12), Some(&DcShorthand::Short(2204)));
 
-        // Historical pure-Unicode interned run node (`4ffe190f3`-era ledger chunks)
+        // Historical pure-Unicode interned run node (`4ffe190f3`-era graph chunks)
         // must still expand inline, while `dc/l<id>` atom references stay intact.
         let legacy_unicode_id = builder.get_or_insert_value_node(
             vec![DcShorthand::Unicode(0x66), DcShorthand::Unicode(0x6f)],

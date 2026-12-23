@@ -47,7 +47,7 @@ impl SeedGraphIndex {
 
     /// Returns `true` when this index is an unmodified prefix or `HEAD` snapshot of the
     /// bundled System graph (either loaded via `load_from_asset_bundle` or reconstructed
-    /// via `from_bundled_nodes_at_most_recent` from the bundled ledger).
+    /// via `from_bundled_nodes_at_most_recent` from the bundled graph).
     #[must_use]
     pub fn is_pure_bundled_system_snapshot(&self) -> bool {
         if self.from_asset_bundle {
@@ -619,10 +619,10 @@ mod tests {
         DC_RANGE, DC_SEMANTIC_DECOMPOSITION,
     };
     use crate::dc_def::{BidiClass, DcDefn, GeneralCategory};
-    use crate::graph_ledger::{
+    use crate::graph_store::{
         encode_integer_value_tokens, encode_nodes_to_ctbnbdl_bytes,
         encode_statement_tokens, encode_string_value_tokens,
-        update_ledger_in_memory,
+        update_graph_in_memory,
     };
     use crate::syntax::parse_dc_syntax;
     use ctb_utilities::format_id::DC_FILE_EXTENSION;
@@ -723,13 +723,13 @@ mod tests {
         prov_for_each_tokens.push(sh(DC_END_LIST));
 
         let bundled_nodes = vec![
-            LedgerNode {
+            GraphNode {
                 id: helper_def_id,
                 tokens: helper_tokens.clone(),
                 comment: String::new(),
                 created_ns: None,
             },
-            LedgerNode {
+            GraphNode {
                 id: helper_has_a_id,
                 tokens: encode_statement_tokens(
                     sh(DC_HAS_A),
@@ -739,7 +739,7 @@ mod tests {
                 comment: String::new(),
                 created_ns: None,
             },
-            LedgerNode {
+            GraphNode {
                 id: helper_has_val_id,
                 tokens: encode_statement_tokens(
                     sh(DC_HAS_VALUE),
@@ -749,13 +749,13 @@ mod tests {
                 comment: String::new(),
                 created_ns: None,
             },
-            LedgerNode {
+            GraphNode {
                 id: sup_v1_def_id,
                 tokens: helper_tokens.clone(),
                 comment: String::new(),
                 created_ns: None,
             },
-            LedgerNode {
+            GraphNode {
                 id: sup_v1_has_a_id,
                 tokens: encode_statement_tokens(
                     sh(DC_HAS_A),
@@ -765,7 +765,7 @@ mod tests {
                 comment: String::new(),
                 created_ns: None,
             },
-            LedgerNode {
+            GraphNode {
                 id: sup_v1_has_val_id,
                 tokens: encode_statement_tokens(
                     sh(DC_HAS_VALUE),
@@ -775,13 +775,13 @@ mod tests {
                 comment: String::new(),
                 created_ns: None,
             },
-            LedgerNode {
+            GraphNode {
                 id: sup_v2_def_id,
                 tokens: sup_v2_tokens.clone(),
                 comment: String::new(),
                 created_ns: None,
             },
-            LedgerNode {
+            GraphNode {
                 id: sup_v2_has_a_id,
                 tokens: encode_statement_tokens(
                     sh(DC_HAS_A),
@@ -791,7 +791,7 @@ mod tests {
                 comment: String::new(),
                 created_ns: None,
             },
-            LedgerNode {
+            GraphNode {
                 id: sup_v2_has_val_id,
                 tokens: encode_statement_tokens(
                     sh(DC_HAS_VALUE),
@@ -801,7 +801,7 @@ mod tests {
                 comment: String::new(),
                 created_ns: None,
             },
-            LedgerNode {
+            GraphNode {
                 id: sup_stmt_id,
                 tokens: encode_statement_tokens(
                     sh(DC_SUPERSEDES),
@@ -811,13 +811,13 @@ mod tests {
                 comment: String::new(),
                 created_ns: None,
             },
-            LedgerNode {
+            GraphNode {
                 id: prov_has_a_id,
                 tokens: prov_for_each_tokens,
                 comment: String::new(),
                 created_ns: None,
             },
-            LedgerNode {
+            GraphNode {
                 id: prov_has_val_id,
                 tokens: encode_statement_tokens(
                     sh(DC_HAS_VALUE),
@@ -887,13 +887,13 @@ mod tests {
         let extra_prov_a = base_id + 24;
         let extra_prov_v = base_id + 25;
         let extra_nodes = vec![
-            LedgerNode {
+            GraphNode {
                 id: extra_def_id,
                 tokens: helper_tokens.clone(),
                 comment: String::new(),
                 created_ns: None,
             },
-            LedgerNode {
+            GraphNode {
                 id: extra_has_a_id,
                 tokens: encode_statement_tokens(
                     sh(DC_HAS_A),
@@ -903,7 +903,7 @@ mod tests {
                 comment: String::new(),
                 created_ns: None,
             },
-            LedgerNode {
+            GraphNode {
                 id: extra_has_val_id,
                 tokens: encode_statement_tokens(
                     sh(DC_HAS_VALUE),
@@ -913,7 +913,7 @@ mod tests {
                 comment: String::new(),
                 created_ns: None,
             },
-            LedgerNode {
+            GraphNode {
                 id: extra_sup_id,
                 tokens: encode_statement_tokens(
                     sh(DC_SUPERSEDES),
@@ -923,7 +923,7 @@ mod tests {
                 comment: String::new(),
                 created_ns: None,
             },
-            LedgerNode {
+            GraphNode {
                 id: extra_prov_a,
                 tokens: encode_statement_tokens(
                     sh(DC_HAS_A),
@@ -933,7 +933,7 @@ mod tests {
                 comment: String::new(),
                 created_ns: None,
             },
-            LedgerNode {
+            GraphNode {
                 id: extra_prov_v,
                 tokens: encode_statement_tokens(
                     sh(DC_HAS_VALUE),

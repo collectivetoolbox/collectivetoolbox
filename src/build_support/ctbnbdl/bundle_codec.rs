@@ -119,11 +119,11 @@ pub(crate) fn consume_for_each_target_atom_with(
     }
 }
 
-/// Encodes a single `LedgerNode` (`id` + `tokens`) into its `Dc 617 .. Dc 618` token sequence:
+/// Encodes a single `GraphNode` (`id` + `tokens`) into its `Dc 617 .. Dc 618` token sequence:
 /// `617 [atom_dc: l<id>] <escaped body tokens...> 618`.
 #[must_use]
 pub fn encode_node_definition_tokens_with(
-    node: &LedgerNode,
+    node: &GraphNode,
     framing: CtbnbdlFramingDcs,
 ) -> Vec<DcShorthand> {
     let mut out = Vec::with_capacity(node.tokens.len().saturating_add(4));
@@ -351,7 +351,7 @@ pub(crate) fn push_sha256_binary_frame_for_version(
 /// Encodes the bare `617 l<id> <escaped body...> 618 [<1941> 390 f487 <num> 391]?` payload
 /// inside a node's checksummed section (prior to wrapping with `543 [<PrevDigest>]? ... 544 545`).
 pub(crate) fn encode_bare_node_and_timestamp_dcmm2_bytes_with(
-    node: &LedgerNode,
+    node: &GraphNode,
     framing: CtbnbdlFramingDcs,
 ) -> Result<Vec<u8>> {
     encode_bare_node_and_timestamp_dcmm2_bytes_with_version(
@@ -362,7 +362,7 @@ pub(crate) fn encode_bare_node_and_timestamp_dcmm2_bytes_with(
 }
 
 pub(crate) fn encode_bare_node_and_timestamp_dcmm2_bytes_with_version(
-    node: &LedgerNode,
+    node: &GraphNode,
     framing: CtbnbdlFramingDcs,
     version: BundleFormatVersion,
 ) -> Result<Vec<u8>> {
@@ -527,11 +527,11 @@ pub(crate) fn wrap_checksummed_node_section_dcmm2_bytes_with_version(
     Ok((out, digest))
 }
 
-/// Encodes a single `LedgerNode` into `DcMixed2` checksummed-section bytes with an optional
+/// Encodes a single `GraphNode` into `DcMixed2` checksummed-section bytes with an optional
 /// leading `PreviousSectionDigest` (`Dc 1964`) inside the hashed `543..544` section and an
 /// optional trailing `\n` (`0x0A`), returning `(encoded_bytes, section_sha256)`.
 pub fn encode_node_definition_dcmm2_bytes_with_prev(
-    node: &LedgerNode,
+    node: &GraphNode,
     prev_digest: Option<[u8; 32]>,
     append_newline: bool,
     framing: CtbnbdlFramingDcs,
@@ -545,10 +545,10 @@ pub fn encode_node_definition_dcmm2_bytes_with_prev(
     )
 }
 
-/// Encodes a single standalone `LedgerNode` into `DcMixed2` checksummed-section bytes:
+/// Encodes a single standalone `GraphNode` into `DcMixed2` checksummed-section bytes:
 /// `543 617 [atom_dc: l<id>] <escaped body tokens...> 618 [<SectionTimestampNodeCreationTime> 390 f487 6 f199 [11?] <base64> 7 391]? 544 545 <SHA-256 checksum>\n`.
 pub fn encode_node_definition_dcmm2_bytes_with(
-    node: &LedgerNode,
+    node: &GraphNode,
     framing: CtbnbdlFramingDcs,
 ) -> Result<Vec<u8>> {
     let (bytes, _) =
@@ -572,19 +572,19 @@ pub struct PreEncodedNodeSection {
     pub section_digest: [u8; 32],
 }
 
-/// Pre-encodes an ordered slice of `LedgerNode` entries into chained `.ctbnbdl` sections,
+/// Pre-encodes an ordered slice of `GraphNode` entries into chained `.ctbnbdl` sections,
 /// keeping pre-cutover System graph nodes (`id < CTBNBDL_V4_START_NODE_ID`) in frozen
 /// `CtbNodeBundle3` framing and encoding post-cutover (and non-system) nodes in
 /// `CtbNodeBundle4` (`DcMixed3`) framing chained seamlessly onto the preceding digest.
 pub fn pre_encode_chained_node_sections(
-    nodes: &[LedgerNode],
+    nodes: &[GraphNode],
     framing: CtbnbdlFramingDcs,
 ) -> Result<Vec<PreEncodedNodeSection>> {
     pre_encode_chained_node_sections_inner(nodes, framing, false)
 }
 
 fn pre_encode_chained_node_sections_inner(
-    nodes: &[LedgerNode],
+    nodes: &[GraphNode],
     framing: CtbnbdlFramingDcs,
     force_v4: bool,
 ) -> Result<Vec<PreEncodedNodeSection>> {
@@ -871,12 +871,12 @@ pub(crate) fn encode_ctbnbdl_header_bytes(
     encode_ctbnbdl_header_bytes_with_options(most_recent_node_id, false, framing)
 }
 
-/// Compiles a slice of `LedgerNode` entries into a `.ctbnbdl` (`CtbNodeBundle4`) binary buffer:
+/// Compiles a slice of `GraphNode` entries into a `.ctbnbdl` (`CtbNodeBundle4`) binary buffer:
 /// 8-byte `CTBNBDL\x04` magic + 21-byte `DcMixed3` header + ASCII preamble with post-newline
 /// SHA-256 footer + optional `641 l<max_node_id>\n` + `DcTF` encoded
 /// `543 [1964 <prev>]? 617 .. 618 [<ts>]? 544 545 <checksum>\n` chained sections.
 pub fn encode_nodes_to_ctbnbdl_bytes_with(
-    nodes: &[LedgerNode],
+    nodes: &[GraphNode],
     framing: CtbnbdlFramingDcs,
 ) -> Result<Vec<u8>> {
     let most_recent_node_id = nodes.iter().map(|n| n.id).max();
@@ -1262,7 +1262,7 @@ pub fn compile_ctbnodes_file_to_ctbnbdl_bytes(
     path: &Path,
     framing: CtbnbdlFramingDcs,
 ) -> Result<Vec<u8>> {
-    let nodes = load_ledger_nodes_from_file(path)?;
+    let nodes = load_graph_nodes_from_file(path)?;
     encode_nodes_to_ctbnbdl_bytes_with(&nodes, framing)
 }
 
@@ -1400,11 +1400,11 @@ where
     Ok(bundles)
 }
 
-/// Splits a slice of `LedgerNode` entries into one or more `.ctbnbdl` bundle buffers,
+/// Splits a slice of `GraphNode` entries into one or more `.ctbnbdl` bundle buffers,
 /// each paired with its starting node ID (`(first_node_id, bundle_bytes)`), stamping each
 /// bundle with the provided `most_recent_node_id` (`Dc 641 l<most_recent_node_id>`).
 pub fn encode_nodes_to_ctbnbdl_bundles_with_limits_and_most_recent(
-    nodes: &[LedgerNode],
+    nodes: &[GraphNode],
     framing: CtbnbdlFramingDcs,
     max_nodes_per_bundle: usize,
     max_bytes_per_bundle: usize,
@@ -1434,7 +1434,7 @@ pub fn encode_nodes_to_ctbnbdl_bundles_with_limits_and_most_recent(
     )
 }
 
-/// Splits a slice of `LedgerNode` entries into one or more `.ctbnbdl` bundle buffers,
+/// Splits a slice of `GraphNode` entries into one or more `.ctbnbdl` bundle buffers,
 /// each paired with its starting node ID (`(first_node_id, bundle_bytes)`).
 ///
 /// Bundles group up to `max_nodes_per_bundle` nodes or `max_bytes_per_bundle` bytes
@@ -1442,7 +1442,7 @@ pub fn encode_nodes_to_ctbnbdl_bundles_with_limits_and_most_recent(
 /// the subsequent bundle is shortened so that bundle boundaries still align at
 /// multiples of `max_nodes_per_bundle` relative to `SYSTEM_REGION_START`.
 pub fn encode_nodes_to_ctbnbdl_bundles_with_limits(
-    nodes: &[LedgerNode],
+    nodes: &[GraphNode],
     framing: CtbnbdlFramingDcs,
     max_nodes_per_bundle: usize,
     max_bytes_per_bundle: usize,
@@ -1565,7 +1565,7 @@ mod tests {
     fn test_ctbnbdl_roundtrips_standalone_and_encapsulated_dc203() -> Result<()>
     {
         let framing = test_framing();
-        let node = LedgerNode {
+        let node = GraphNode {
             id: SYSTEM_REGION_START + 1,
             tokens: vec![
                 // Standalone Dc 203 token
@@ -1608,7 +1608,7 @@ mod tests {
     #[test]
     fn test_ctbnbdl_checksum_and_resilient_section_recovery() -> Result<()> {
         let framing = test_framing();
-        let n0 = LedgerNode {
+        let n0 = GraphNode {
             id: SYSTEM_REGION_START + 10,
             tokens: vec![
                 DcShorthand::Short(584),
@@ -1618,13 +1618,13 @@ mod tests {
             comment: "legacy node without timestamp".to_string(),
             created_ns: None,
         };
-        let n1 = LedgerNode {
+        let n1 = GraphNode {
             id: SYSTEM_REGION_START + 11,
             tokens: vec![DcShorthand::Unicode(72), DcShorthand::Unicode(105)],
             comment: "timestamped node".to_string(),
             created_ns: Some(1_700_000_000_000_000_000),
         };
-        let n2 = LedgerNode {
+        let n2 = GraphNode {
             id: SYSTEM_REGION_START + 12,
             tokens: vec![
                 DcShorthand::Short(584),
@@ -1637,7 +1637,7 @@ mod tests {
 
         for orig in [&n0, &n1, &n2] {
             let line = orig.format_line();
-            let reparsed = LedgerNode::parse_line(&line, "test.ctbnodes", 1)?;
+            let reparsed = GraphNode::parse_line(&line, "test.ctbnodes", 1)?;
             assert_eq!(&reparsed, orig);
         }
         assert_eq!(

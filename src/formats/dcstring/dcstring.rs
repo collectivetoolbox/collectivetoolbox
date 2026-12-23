@@ -80,7 +80,7 @@ pub use converters::{
     wat_to_dcstring, wat_to_wasm, wat_to_wasm_with_resolver,
 };
 pub use ctb_dc_macro::DcMixed;
-pub use ctb_formats_dcdata::ctbnbdl::LedgerNode;
+pub use ctb_formats_dcdata::ctbnbdl::GraphNode;
 pub use ctb_formats_dcdata::dc;
 pub use ctb_formats_dcdata::global_graph_layout;
 pub use ctb_formats_dcdata::seed_graph::{

@@ -734,9 +734,9 @@ mod tier4_expression_evaluation_and_stream_splicing {
     fn test_gate3_routine_header_uses_generated_graph_history() -> Result<()> {
         use std::collections::BTreeSet;
 
-        use ctb_formats_dcdata::graph_ledger::{
+        use ctb_formats_dcdata::graph_store::{
             decode_nodes_from_ctbnbdl_bytes, encode_nodes_to_ctbnbdl_bytes,
-            partition_active_and_inactive_nodes, update_ledger_in_memory,
+            partition_active_and_inactive_nodes, update_graph_in_memory,
         };
         use ctb_formats_dcdata::seed_graph::SeedGraphIndex;
 
@@ -811,14 +811,14 @@ mod tier4_expression_evaluation_and_stream_splicing {
         let named = named_with_routine(
             ":((260 262 [280:] 263 [^261]+ 261) | [2240:])",
         )?;
-        let (original, _) = update_ledger_in_memory(
+        let (original, _) = update_graph_in_memory(
             Vec::new(),
             &definitions,
             &formats,
             &scripts,
             Some(&named),
         )?;
-        let revision1 = original.last().context("Empty initial ledger")?.id;
+        let revision1 = original.last().context("Empty initial graph")?.id;
         let initial = SeedGraphIndex::from_nodes(original.clone());
         let initial_resolver = DatasetRuleResolver::from_seed_graph(&initial)?;
         assert_eq!(
@@ -893,7 +893,7 @@ mod tier4_expression_evaluation_and_stream_splicing {
 
         let updated_named =
             named_with_routine(":(u52)? 260 262 [280:] 263 [^261]+ 261")?;
-        let (updated, statistics) = update_ledger_in_memory(
+        let (updated, statistics) = update_graph_in_memory(
             original.clone(),
             &definitions,
             &formats,
@@ -902,7 +902,7 @@ mod tier4_expression_evaluation_and_stream_splicing {
         )?;
         assert_eq!(updated.get(..original.len()), Some(original.as_slice()));
         assert!(statistics.nodes_superseded > 0);
-        let revision2 = updated.last().context("Empty updated ledger")?.id;
+        let revision2 = updated.last().context("Empty updated graph")?.id;
         assert!(revision2 > revision1);
         let (active, history) = partition_active_and_inactive_nodes(&updated);
         assert!(!history.is_empty());
@@ -1062,7 +1062,7 @@ mod tier4_expression_evaluation_and_stream_splicing {
 
         let restricted_named =
             named_with_routine(":260 262 [280:] 263 648 [^261]+ 261")?;
-        let (restricted_nodes, _) = update_ledger_in_memory(
+        let (restricted_nodes, _) = update_graph_in_memory(
             updated.clone(),
             &definitions,
             &formats,
@@ -1071,7 +1071,7 @@ mod tier4_expression_evaluation_and_stream_splicing {
         )?;
         let restricted_revision = restricted_nodes
             .last()
-            .context("Empty restricted ledger")?
+            .context("Empty restricted graph")?
             .id;
         let restricted = DatasetRuleResolver::from_seed_graph(
             &SeedGraphIndex::from_nodes(restricted_nodes),
@@ -1117,7 +1117,7 @@ mod tier4_expression_evaluation_and_stream_splicing {
 
         let prefix_restricted_named =
             named_with_routine(":u52 260 262 [280:] 263 [^261]+ 261")?;
-        let (prefix_restricted_nodes, _) = update_ledger_in_memory(
+        let (prefix_restricted_nodes, _) = update_graph_in_memory(
             updated,
             &definitions,
             &formats,
@@ -1126,7 +1126,7 @@ mod tier4_expression_evaluation_and_stream_splicing {
         )?;
         let prefix_restricted_revision = prefix_restricted_nodes
             .last()
-            .context("Empty prefix-restricted ledger")?
+            .context("Empty prefix-restricted graph")?
             .id;
         let prefix_restricted = DatasetRuleResolver::from_seed_graph(
             &SeedGraphIndex::from_nodes(prefix_restricted_nodes),

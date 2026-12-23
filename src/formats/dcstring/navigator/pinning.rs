@@ -1526,7 +1526,7 @@ mod tests {
     #[crate::ctb_test]
     fn test_gate1_unpinned_fallback_before_root_pin_discovery_and_non_stub_paths()
     -> Result<()> {
-        use ctb_formats_dcdata::ctbnbdl::LedgerNode;
+        use ctb_formats_dcdata::ctbnbdl::GraphNode;
         use ctb_storage_minimal::shorthand::DcShorthand;
 
         let fb_id: u128 = 8_589_999_921;
@@ -1590,13 +1590,13 @@ mod tests {
         let def_node_id = 8_589_999_918_u128;
         let has_a_id = 8_589_999_919_u128;
         let has_val_id = fb_id;
-        base_nodes.push(LedgerNode {
+        base_nodes.push(GraphNode {
             id: def_node_id,
             tokens: wasm_prog_shorthands,
             comment: String::new(),
             created_ns: None,
         });
-        base_nodes.push(LedgerNode {
+        base_nodes.push(GraphNode {
             id: has_a_id,
             tokens: vec![
                 DcShorthand::Short(584),
@@ -1606,7 +1606,7 @@ mod tests {
             comment: String::new(),
             created_ns: None,
         });
-        base_nodes.push(LedgerNode {
+        base_nodes.push(GraphNode {
             id: has_val_id,
             tokens: vec![
                 DcShorthand::Short(610),

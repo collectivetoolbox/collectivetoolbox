@@ -1128,7 +1128,7 @@ mod tests {
         });
         let scripts = BTreeSet::from([".Formats:database".to_string()]);
 
-        let (nodes1, _) = update_ledger_in_memory(
+        let (nodes1, _) = update_graph_in_memory(
             Vec::new(),
             &[],
             &[fmt_defn.clone()],
@@ -1150,7 +1150,7 @@ mod tests {
         fmt_defn.format.as_mut().unwrap().extensions =
             Some(".xml, ~^_meta\\.xml$~".to_string());
         let (nodes2, stats2) =
-            update_ledger_in_memory(nodes1, &[], &[fmt_defn], &scripts, None)?;
+            update_graph_in_memory(nodes1, &[], &[fmt_defn], &scripts, None)?;
         assert_eq!(stats2.nodes_superseded, 1);
         assert_eq!(stats2.nodes_retracted, 0);
         assert_eq!(
@@ -1180,7 +1180,7 @@ mod tests {
             "<semantic@f208>1927 260 262 280 f208 263 712 6 f199 135 7 261 1928".to_string(),
         ];
         let scripts = BTreeSet::from([".EM Routines".to_string()]);
-        let (nodes, stats) = update_ledger_in_memory(
+        let (nodes, stats) = update_graph_in_memory(
             Vec::new(),
             std::slice::from_ref(&op),
             &[],
@@ -1237,7 +1237,7 @@ mod tests {
             rec_op.decompositions.iter().cloned().collect();
         assert_eq!(actual_set, expected_set);
 
-        let (_, re_stats) = update_ledger_in_memory(
+        let (_, re_stats) = update_graph_in_memory(
             nodes,
             std::slice::from_ref(&op),
             &[],
@@ -1257,7 +1257,7 @@ mod tests {
             sample_dc_defn(900, "Test character", "Description text");
         let scripts = BTreeSet::from([".Semantic".to_string()]);
 
-        let (nodes1, _) = update_ledger_in_memory(
+        let (nodes1, _) = update_graph_in_memory(
             Vec::new(),
             std::slice::from_ref(&defn),
             &[],
@@ -1300,7 +1300,7 @@ mod tests {
         let mut defn_removed = defn.clone();
         defn_removed.implies.clear();
         defn_removed.aliases.clear();
-        let (nodes2, stats2) = update_ledger_in_memory(
+        let (nodes2, stats2) = update_graph_in_memory(
             nodes1,
             &[defn_removed],
             &[],
@@ -1319,7 +1319,7 @@ mod tests {
             .context("Expected alias Has a to be retracted")?;
 
         // Re-assert both `@implies(571)` and `"test-alias"`:
-        let (nodes3, stats3) = update_ledger_in_memory(
+        let (nodes3, stats3) = update_graph_in_memory(
             nodes2.clone(),
             std::slice::from_ref(&defn),
             &[],
@@ -1374,7 +1374,7 @@ mod tests {
             DcShorthand::Long(orig_alias_val_str_id)
         );
         // Subsequent reconciliation must be an exact idempotent no-op!
-        let (nodes4, stats4) = update_ledger_in_memory(
+        let (nodes4, stats4) = update_graph_in_memory(
             nodes3.clone(),
             std::slice::from_ref(&defn),
             &[],
@@ -1387,19 +1387,19 @@ mod tests {
         // 2. Retracted value node (`592 615 l<val_id>`) via CSV is un-retracted when needed again;
         // retracted via Manual is NEVER auto-cancelled by CSV reconciliation; superseded (`591`) is NOT un-retracted!
         let (mut base_nodes, _) =
-            update_ledger_in_memory(Vec::new(), &[], &[], &scripts, None)?;
+            update_graph_in_memory(Vec::new(), &[], &[], &scripts, None)?;
         let manual_val_tokens =
             encode_string_value_tokens("manual-retractable-val");
         let manual_val_id =
             SYSTEM_REGION_START + u128::try_from(base_nodes.len())?;
-        base_nodes.push(LedgerNode {
+        base_nodes.push(GraphNode {
             id: manual_val_id,
             tokens: manual_val_tokens.clone(),
             comment: "\"manual-retractable-val\"".to_string(),
             created_ns: None,
         });
         let manual_ret_id = manual_val_id + 1;
-        base_nodes.push(LedgerNode {
+        base_nodes.push(GraphNode {
             id: manual_ret_id,
             tokens: encode_statement_tokens(
                 sh(DC_RETRACTS),

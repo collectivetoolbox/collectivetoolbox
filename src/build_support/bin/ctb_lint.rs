@@ -23,7 +23,7 @@ use std::env;
 use std::path::PathBuf;
 
 use anyhow::{Result, bail};
-use ctb_build_support::ctbnbdl::recover_pending_ledger_journal;
+use ctb_build_support::ctbnbdl::recover_pending_graph_journal;
 use ctb_build_support::find_repository_root;
 use ctb_build_support::lint::{
     cert_packages, deny_config, file_length, format_log, headers, helper,
@@ -49,7 +49,7 @@ Subcommands:
   test-boilerplate  Check standard repository test boilerplate
   unwrap-or         Check unwrap_or domain fallback comments
   vendor-versions   Check for newer versions of vendored crates
-  recover-ledger-journal
+  recover-graph-journal
                     Recover an interrupted BATCH_PENDING or torn journal line in ledger-journal.jsonl
 
 Options:
@@ -58,7 +58,7 @@ Options:
   --add-headers     Automatically insert missing headers (for headers)
   --fix             Automatically fix test boilerplate (for test-boilerplate)
   --require-manifest <PATH>
-                    Require exact manifest agreement during recover-ledger-journal
+                    Require exact manifest agreement during recover-graph-journal
   --dry-run         Simulate journal recovery without mutating files
 "
     );
@@ -91,8 +91,8 @@ fn main() -> Result<()> {
         Some("vendor-versions") => {
             ("vendor-versions", args.get(1..).unwrap_or(&[]))
         }
-        Some("recover-ledger-journal") => {
-            ("recover-ledger-journal", args.get(1..).unwrap_or(&[]))
+        Some("recover-graph-journal") => {
+            ("recover-graph-journal", args.get(1..).unwrap_or(&[]))
         }
         Some("--help" | "-h") => {
             print_usage();
@@ -163,14 +163,14 @@ fn main() -> Result<()> {
         "test-boilerplate" => test_boilerplate::run(&root, fix),
         "unwrap-or" => unwrap_or::run(&root),
         "vendor-versions" => vendor_versions::run(&root, offline),
-        "recover-ledger-journal" => {
-            let recovered = recover_pending_ledger_journal(
+        "recover-graph-journal" => {
+            let recovered = recover_pending_graph_journal(
                 &root,
                 require_manifest.as_deref(),
                 dry_run,
             )?;
             println!(
-                "Ledger journal recovery completed (recovered_pending_or_torn={recovered}, dry_run={dry_run})"
+                "Graph journal recovery completed (recovered_pending_or_torn={recovered}, dry_run={dry_run})"
             );
             Ok(())
         }

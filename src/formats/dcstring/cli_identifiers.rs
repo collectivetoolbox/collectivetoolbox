@@ -212,13 +212,13 @@ where
         let content = String::from_utf8(raw).context(
             "Standard input for explain-ctbnodes is not valid UTF-8",
         )?;
-        ctb_formats_dcdata::graph_ledger::explain_ctbnodes_str(
+        ctb_formats_dcdata::graph_store::explain_ctbnodes_str(
             &content,
             "<stdin>",
             args.graph_dir.as_deref(),
         )?
     } else {
-        ctb_formats_dcdata::graph_ledger::explain_ctbnodes_file(
+        ctb_formats_dcdata::graph_store::explain_ctbnodes_file(
             &args.file,
             args.graph_dir.as_deref(),
         )?

@@ -17,14 +17,14 @@ You should have received a copy of the GNU Affero General Public License along
 with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-//! Authoring, CSV table validation, and `.ctbnodes` graph ledger/inbox maintenance
+//! Authoring, CSV table validation, and `.ctbnodes` graph/inbox maintenance
 //! tools separated from the core Dc document runtime.
 
 pub mod column_spec;
 pub mod csv_resolver;
 pub mod data_constraint;
 pub mod format;
-pub mod graph_ledger;
+pub mod graph_store;
 pub mod layout;
 pub mod report;
 pub mod seed_graph_reconstruct;

@@ -348,7 +348,7 @@ fn test_gate2_historical_graph_pin_never_grants_or_restores_capabilities()
 #[crate::ctb_test]
 fn test_gate2_supervisor_admission_trace_metadata_non_resource_trap_and_budgets()
 -> Result<()> {
-    use ctb_formats_dcstring::{DcMixedEncode, LedgerNode};
+    use ctb_formats_dcstring::{DcMixedEncode, GraphNode};
 
     let sup_dc = DcChar::from_short(999);
     let sh_sup = DcShorthand::from_global_id(sup_dc.to_u128());
@@ -364,7 +364,7 @@ fn test_gate2_supervisor_admission_trace_metadata_non_resource_trap_and_budgets(
         .with_max_capability_payload_bytes(8)
         .with_max_trace_bytes(512);
     let bundled_nodes = vec![
-        LedgerNode {
+        GraphNode {
             id: sup_def_id,
             tokens: vec![
                 DcShorthand::Short(1927),
@@ -373,7 +373,7 @@ fn test_gate2_supervisor_admission_trace_metadata_non_resource_trap_and_budgets(
             comment: String::new(),
             created_ns: None,
         },
-        LedgerNode {
+        GraphNode {
             id: sup_has_a_id,
             tokens: vec![
                 DcShorthand::Short(584),
@@ -383,7 +383,7 @@ fn test_gate2_supervisor_admission_trace_metadata_non_resource_trap_and_budgets(
             comment: String::new(),
             created_ns: None,
         },
-        LedgerNode {
+        GraphNode {
             id: sup_has_val_id,
             tokens: vec![
                 DcShorthand::Short(610),
@@ -393,7 +393,7 @@ fn test_gate2_supervisor_admission_trace_metadata_non_resource_trap_and_budgets(
             comment: String::new(),
             created_ns: None,
         },
-        LedgerNode {
+        GraphNode {
             id: prov_has_a_id,
             tokens: vec![
                 DcShorthand::Short(638),
@@ -412,7 +412,7 @@ fn test_gate2_supervisor_admission_trace_metadata_non_resource_trap_and_budgets(
             comment: String::new(),
             created_ns: None,
         },
-        LedgerNode {
+        GraphNode {
             id: prov_has_val_id,
             tokens: vec![
                 DcShorthand::Short(610),
@@ -422,7 +422,7 @@ fn test_gate2_supervisor_admission_trace_metadata_non_resource_trap_and_budgets(
             comment: String::new(),
             created_ns: None,
         },
-        LedgerNode {
+        GraphNode {
             id: user_cfg_node_id,
             tokens:
                 SystemSupervisorAdmission::encode_graph_quota_config_tokens(
@@ -957,7 +957,7 @@ fn test_unpinned_interned_wasm_subnode_replays_at_recorded_bundled_pin()
 -> Result<()> {
     ctb_wasm_substitutes::ensure_registered();
 
-    // Find an interned bundled LedgerNode containing a `[Dc 260, Dc 262, Dc 280, ...]`
+    // Find an interned bundled GraphNode containing a `[Dc 260, Dc 262, Dc 280, ...]`
     // WASM routine literal at an earlier bundled watermark `p0 < head_wm`, wrap it in
     // an UNPINNED `[Dc 1927, l<subnode_id>, Dc 1928]` document, record at `p0`, and
     // verify `replay_dc_document_from_log` against `HEAD` expands `l<subnode_id>` via

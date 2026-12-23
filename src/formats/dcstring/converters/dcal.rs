@@ -347,7 +347,7 @@ pub fn ctbnode_incoming_to_dcmstring_with_options(
     bytes: &[u8],
     permissive: bool,
 ) -> Result<(crate::DcMstring, FormatLog)> {
-    use ctb_formats_dcdata::graph_ledger::parse_ctbnode_incoming_file;
+    use ctb_formats_dcdata::graph_store::parse_ctbnode_incoming_file;
     use ctb_storage_minimal::shorthand::DcShorthand;
 
     let mut log = FormatLog::default();
@@ -444,8 +444,8 @@ pub fn ctbnodes_to_dcmstring_with_options(
     bytes: &[u8],
     permissive: bool,
 ) -> Result<(crate::DcMstring, FormatLog)> {
-    use ctb_formats_dcdata::graph_ledger::{
-        DCMM_HEADER, LedgerNode, default_ctbnbdl_framing_dcs,
+    use ctb_formats_dcdata::graph_store::{
+        DCMM_HEADER, GraphNode, default_ctbnbdl_framing_dcs,
         encode_node_definition_dcmm2_bytes_with,
     };
 
@@ -478,7 +478,7 @@ pub fn ctbnodes_to_dcmstring_with_options(
         if code_part.is_empty() {
             continue;
         }
-        match LedgerNode::parse_line(line, "<ctbnodes>", line_no) {
+        match GraphNode::parse_line(line, "<ctbnodes>", line_no) {
             Ok(node) => {
                 let sec_bytes =
                     encode_node_definition_dcmm2_bytes_with(&node, framing)?;
@@ -510,7 +510,7 @@ pub fn ctbnodes_to_dcmstring_with_options(
 pub fn dcmstring_to_ctbnodes(
     doc: &crate::DcMstring,
 ) -> Result<(Vec<u8>, FormatLog)> {
-    use ctb_formats_dcdata::graph_ledger::{
+    use ctb_formats_dcdata::graph_store::{
         CTBNBDL_MAGIC, decode_ctbnbdl_bundle_resilient_with,
         decode_ctbnbdl_bundle_with_digests, default_ctbnbdl_framing_dcs,
         format_ctbnodes_lines,
@@ -542,7 +542,7 @@ pub fn dcmstring_to_ctbnodes(
     Ok((out.into_bytes(), log))
 }
 
-use ctb_formats_dcdata::graph_ledger::{
+use ctb_formats_dcdata::graph_store::{
     CTBNBDL_MAGIC as CTBNBDL_MAGIC_V4, CTBNBDL_MAGIC_V1, CTBNBDL_MAGIC_V2,
     CTBNBDL_MAGIC_V3,
 };

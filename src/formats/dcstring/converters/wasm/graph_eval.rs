@@ -563,7 +563,7 @@ mod tests {
     #[crate::ctb_test]
     fn test_gate1_transitive_short_and_long_wasm_helper_expansion_and_direct_lowering()
     -> Result<()> {
-        use ctb_formats_dcdata::ctbnbdl::LedgerNode;
+        use ctb_formats_dcdata::ctbnbdl::GraphNode;
         use ctb_storage_minimal::shorthand::DcShorthand;
 
         let i32_dc = i32_type_dc();
@@ -620,14 +620,14 @@ mod tests {
                 .nodes()
                 .to_vec();
         // 1. Leaf node `l<leaf_node_id>` (wasm_routine literal)
-        nodes.push(LedgerNode {
+        nodes.push(GraphNode {
             id: leaf_node_id,
             tokens: leaf_tokens.clone(),
             comment: String::new(),
             created_ns: None,
         });
         // 2. Short(3930) has Dc 611 "Canonical decomposition" -> l<leaf_node_id>
-        nodes.push(LedgerNode {
+        nodes.push(GraphNode {
             id: 8_589_999_942,
             tokens: vec![
                 DcShorthand::Short(584),
@@ -637,7 +637,7 @@ mod tests {
             comment: String::new(),
             created_ns: None,
         });
-        nodes.push(LedgerNode {
+        nodes.push(GraphNode {
             id: 8_589_999_943,
             tokens: vec![
                 DcShorthand::Short(610),
@@ -648,7 +648,7 @@ mod tests {
             created_ns: None,
         });
         // 3. Mid node `l<mid_node_id>` wraps `1927 Short(3930) 1928`, and Short(3931) has Dc 611 -> l<mid_node_id>
-        nodes.push(LedgerNode {
+        nodes.push(GraphNode {
             id: mid_node_id,
             tokens: vec![
                 DcShorthand::Short(1927),
@@ -658,7 +658,7 @@ mod tests {
             comment: String::new(),
             created_ns: None,
         });
-        nodes.push(LedgerNode {
+        nodes.push(GraphNode {
             id: 8_589_999_945,
             tokens: vec![
                 DcShorthand::Short(584),
@@ -668,7 +668,7 @@ mod tests {
             comment: String::new(),
             created_ns: None,
         });
-        nodes.push(LedgerNode {
+        nodes.push(GraphNode {
             id: 8_589_999_946,
             tokens: vec![
                 DcShorthand::Short(610),
@@ -679,13 +679,13 @@ mod tests {
             created_ns: None,
         });
         // 4. Short(3932) had Dc 611 -> l<retracted_node_id>, which was retracted via Dc 592 "Retracts"
-        nodes.push(LedgerNode {
+        nodes.push(GraphNode {
             id: retracted_node_id,
             tokens: leaf_tokens,
             comment: String::new(),
             created_ns: None,
         });
-        nodes.push(LedgerNode {
+        nodes.push(GraphNode {
             id: 8_589_999_948,
             tokens: vec![
                 DcShorthand::Short(584),
@@ -695,7 +695,7 @@ mod tests {
             comment: String::new(),
             created_ns: None,
         });
-        nodes.push(LedgerNode {
+        nodes.push(GraphNode {
             id: 8_589_999_949,
             tokens: vec![
                 DcShorthand::Short(610),
@@ -705,7 +705,7 @@ mod tests {
             comment: String::new(),
             created_ns: None,
         });
-        nodes.push(LedgerNode {
+        nodes.push(GraphNode {
             id: pin_id,
             tokens: vec![
                 DcShorthand::Short(592),

@@ -72,7 +72,7 @@ fn build_typed_list<T: DcMixedEncode + Clone>(
 
 mod gate2_bootstrap_kernel_conformance_fixtures {
     use super::*;
-    use ctb_formats_dcdata::graph_ledger::LedgerNode;
+    use ctb_formats_dcdata::graph_store::GraphNode;
     use ctb_formats_dcdata::seed_graph::SeedGraphIndex;
     use ctb_formats_dcdata::syntax::ast::{
         DcSyntaxRule, Quantifier, SyntaxElement, SyntaxPattern, SyntaxTerm,
@@ -243,7 +243,7 @@ mod gate2_bootstrap_kernel_conformance_fixtures {
     #[crate::ctb_test]
     fn test_gate2_conformance_active_graph_statement_and_equivalence_resolution()
     -> Result<()> {
-        // Construct a synthetic ledger exercising:
+        // Construct a synthetic graph exercising:
         // - `Dc 584` + `Dc 610` property statements (with `Dc 594` syntax rule)
         // - `Dc 638` + `Dc 639` distributed statements
         // - Transitive `Dc 591 "Supersedes"` chain (`N1 <- N2 <- N3`)
@@ -261,14 +261,14 @@ mod gate2_bootstrap_kernel_conformance_fixtures {
 
         let nodes = vec![
             // base + 0: pattern v1 (`: ~ 517`)
-            LedgerNode {
+            GraphNode {
                 id: base,
                 tokens: pat_v1,
                 comment: String::new(),
                 created_ns: None,
             },
             // base + 1: 584 9900 594 (9900 has syntax rule)
-            LedgerNode {
+            GraphNode {
                 id: base + 1,
                 tokens: vec![
                     DcShorthand::Short(584),
@@ -279,7 +279,7 @@ mod gate2_bootstrap_kernel_conformance_fixtures {
                 created_ns: None,
             },
             // base + 2: 610 (base+1) (base+0)
-            LedgerNode {
+            GraphNode {
                 id: base + 2,
                 tokens: vec![
                     DcShorthand::Short(610),
@@ -290,14 +290,14 @@ mod gate2_bootstrap_kernel_conformance_fixtures {
                 created_ns: None,
             },
             // base + 3: pattern v2 (`: ~ 518`)
-            LedgerNode {
+            GraphNode {
                 id: base + 3,
                 tokens: pat_v2,
                 comment: String::new(),
                 created_ns: None,
             },
             // base + 4: 610 (base+1) (base+3)
-            LedgerNode {
+            GraphNode {
                 id: base + 4,
                 tokens: vec![
                     DcShorthand::Short(610),
@@ -308,7 +308,7 @@ mod gate2_bootstrap_kernel_conformance_fixtures {
                 created_ns: None,
             },
             // base + 5: 591 (base+4) (base+2) (N2 supersedes N1)
-            LedgerNode {
+            GraphNode {
                 id: base + 5,
                 tokens: vec![
                     DcShorthand::Short(591),
@@ -319,14 +319,14 @@ mod gate2_bootstrap_kernel_conformance_fixtures {
                 created_ns: None,
             },
             // base + 6: pattern v3 (`: ~ 517 518`)
-            LedgerNode {
+            GraphNode {
                 id: base + 6,
                 tokens: pat_v3,
                 comment: String::new(),
                 created_ns: None,
             },
             // base + 7: 610 (base+1) (base+6)
-            LedgerNode {
+            GraphNode {
                 id: base + 7,
                 tokens: vec![
                     DcShorthand::Short(610),
@@ -337,7 +337,7 @@ mod gate2_bootstrap_kernel_conformance_fixtures {
                 created_ns: None,
             },
             // base + 8: 591 (base+7) (base+4) (N3 supersedes N2 -> transitive chain N1 <- N2 <- N3)
-            LedgerNode {
+            GraphNode {
                 id: base + 8,
                 tokens: vec![
                     DcShorthand::Short(591),
@@ -349,7 +349,7 @@ mod gate2_bootstrap_kernel_conformance_fixtures {
             },
             // base + 9: `Dc 397 "Equivalent representations"`:
             // 397 310 640 9900 312 9901 311 (9901 is equivalent to 9900)
-            LedgerNode {
+            GraphNode {
                 id: base + 9,
                 tokens: vec![
                     DcShorthand::Short(397),
@@ -364,7 +364,7 @@ mod gate2_bootstrap_kernel_conformance_fixtures {
                 created_ns: None,
             },
             // base + 10: Retract N3 (`592 615 (base+7)`)
-            LedgerNode {
+            GraphNode {
                 id: base + 10,
                 tokens: vec![
                     DcShorthand::Short(592),
@@ -375,7 +375,7 @@ mod gate2_bootstrap_kernel_conformance_fixtures {
                 created_ns: None,
             },
             // base + 11: Retract the retraction (`592 615 (base+10)`), restoring N3!
-            LedgerNode {
+            GraphNode {
                 id: base + 11,
                 tokens: vec![
                     DcShorthand::Short(592),
@@ -978,8 +978,8 @@ mod gate3_historical_snapshot_and_trace_replay_regression {
             DC_IS_CLOSING_DELIMITER_FOR, DC_IS_DEPRECATED,
             DC_QUOTE_FOLLOWING_DC_AS_ATOM,
         };
-        use ctb_formats_dcdata::graph_ledger::{
-            LedgerNode, decode_nodes_from_ctbnbdl_bytes_with,
+        use ctb_formats_dcdata::graph_store::{
+            GraphNode, decode_nodes_from_ctbnbdl_bytes_with,
             default_ctbnbdl_framing_dcs, encode_nodes_to_ctbnbdl_bytes_with,
         };
         use ctb_formats_dcdata::seed_graph::SeedGraphIndex;
@@ -992,7 +992,7 @@ mod gate3_historical_snapshot_and_trace_replay_regression {
         let framing = default_ctbnbdl_framing_dcs();
         let nodes = vec![
             // Statement whose body references unclosed opener `DC_BEGIN_LIST` (`310`) as `[atom_dc]`
-            LedgerNode {
+            GraphNode {
                 id: head_id.saturating_sub(2),
                 tokens: vec![
                     sh(DC_IS_CLOSING_DELIMITER_FOR),
@@ -1004,7 +1004,7 @@ mod gate3_historical_snapshot_and_trace_replay_regression {
             },
             // Statement whose body references `DC_END_CHECKSUMMED_SECTION` (`544`) as `[atom_dc]`
             // and includes `Dc 1941` section creation timestamp metadata
-            LedgerNode {
+            GraphNode {
                 id: head_id.saturating_sub(1),
                 tokens: vec![
                     sh(DC_IS_DEPRECATED),
@@ -1015,7 +1015,7 @@ mod gate3_historical_snapshot_and_trace_replay_regression {
                 created_ns: Some(1_732_245_000_123_456_789),
             },
             // Bare value payload containing `Dc 2239` quoting `DC_BEGIN_LIST`
-            LedgerNode {
+            GraphNode {
                 id: head_id,
                 tokens: vec![
                     sh(DC_QUOTE_FOLLOWING_DC_AS_ATOM),
