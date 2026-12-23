@@ -564,7 +564,7 @@ v/l/s/splitSlashSegs s/normPath
     bufFreeze /out.
 
 : Returns `true` iff `text` starts with `prefix`.
-: @dc l8590018221
+: @dc l8590098546
 v/b/sHasPrefix s/text s/prefix
     immu l/dc/tc conv l/dc: dcsFromS /text.
     immu l/dc/pc conv l/dc: dcsFromS /prefix.
@@ -574,6 +574,7 @@ v/b/sHasPrefix s/text s/prefix
         case none: false.
 
 : Returns `text` after `prefix` when `text` starts with `prefix`.
+: @dc l8590098547
 v/option/s/sStripPrefix s/text s/prefix
     immu l/dc/tc conv l/dc: dcsFromS /text.
     immu l/dc/pc conv l/dc: dcsFromS /prefix.
@@ -587,6 +588,7 @@ v/option/s/sStripPrefix s/text s/prefix
         case none: option/s:none.
 
 : Returns `text` after the first occurrence of `needle`, if any.
+: @dc l8590098548
 v/option/s/sSplitAfter s/text s/needle
     immu l/dc/tc conv l/dc: dcsFromS /text.
     immu l/dc/nc conv l/dc: dcsFromS /needle.
@@ -610,6 +612,7 @@ v/option/s/sSplitAfter s/text s/needle
     option/s:none.
 
 : Returns `true` iff `text` ends with `suffix`.
+: @dc l8590018221
 v/b/sHasSuffix s/text s/suffix
     immu l/dc/tc conv l/dc: dcsFromS /text.
     immu l/dc/sc conv l/dc: dcsFromS /suffix.
@@ -689,6 +692,7 @@ pub v/b/isStage2OrSr3Path s/sourcePath
 
 : Extracts path suffix relative to `src/`, `bootstrap/stage2/`, or
 : `bootstrap/stage3/` for PSR-4 `std/` root mapping.
+: @dc l8590098549
 v/option/s/mappedStdRelPath s/norm
     match sStripPrefix /norm "src//"
         case some s/r: return option/s:some /r.
