@@ -2,10 +2,10 @@ Puzzle: my thinking is that a single Dc document can hold multiple semantic stat
 
 ### 1. Current Architectural Gaps & Open Design Decisions
 
-Before diving into the design review and recommended strategies, here are the concrete gaps between the current System-block ledger implementation in [graph_ledger.rs](file:///workspaces/ctoolbox/src/formats/dcdata/graph_ledger.rs) and the multi-statement / derived-statement model you are picturing:
+Before diving into the design review and recommended strategies, here are the concrete gaps between the current System-block graph implementation in [graph_store.rs](file:///workspaces/ctoolbox/src/formats/dcdata/support/graph_store.rs) and the multi-statement / derived-statement model you are picturing:
 
-1. **No intra-document statement chaining or inline `[value]` decoding in `graph_ledger.rs` yet**:
-   - [`consume_atom_dc_with`](file:///workspaces/ctoolbox/src/build_support/ctbnbdl.rs#L318-L340) currently rejects `616` (`1114728 : <Dc> Evaluate value as atom {syntax: `:~ [value]`}`) when parsing `[atom_dc]` operands (returning `None` at line 335), and [`LedgerBuilder`](file:///workspaces/ctoolbox/src/formats/dcdata/graph_ledger.rs#L467-L490) always allocates a separate global node ID for every `584` (`1114696 : <Dc> Has a {syntax: `:~ [atom_dc] [atom_dc]`}`) statement, every `610` (`1114722 : <Dc> Has value {syntax: `:~ [atom_dc] [atom_dc]`}`) statement, and every string/integer/pattern value.
+1. **No intra-document statement chaining or inline `[value]` decoding in `graph_store.rs` yet**:
+   - [`consume_atom_dc_with`](file:///workspaces/ctoolbox/src/build_support/ctbnbdl.rs#L318-L340) currently rejects `616` (`1114728 : <Dc> Evaluate value as atom {syntax: `:~ [value]`}`) when parsing `[atom_dc]` operands (returning `None` at line 335), and [`GraphBuilder`](file:///workspaces/ctoolbox/src/formats/dcdata/support/graph_store.rs#L467-L490) always allocates a separate global node ID for every `584` (`1114696 : <Dc> Has a {syntax: `:~ [atom_dc] [atom_dc]`}`) statement, every `610` (`1114722 : <Dc> Has value {syntax: `:~ [atom_dc] [atom_dc]`}`) statement, and every string/integer/pattern value.
 2. **No derived-statement index schema or sub-node addressing contract**:
    - In [graph_impl.rs](file:///workspaces/ctoolbox/src/storage/models/graph_impl.rs#L38-L53), storage only has the raw `nodes` table (`id`, `graph_id`, `type`, `data`, `checksum`, `timestamp`). There is not yet a derived-statements index table or a canonical way to address a statement derived from inside a multi-statement document or an ETL pair.
 3. **No indexer version / transform pinning contract**:
@@ -15,7 +15,7 @@ Before diving into the design review and recommended strategies, here are the co
 
 ### 2. Review of the Current Node Encoding (Why 14,000+ Nodes Make Sense—and Where It Stops Scaling)
 
-In [`compile_defn_statements`](file:///workspaces/ctoolbox/src/formats/dcdata/graph_ledger.rs#L1648-L2017) and [`LedgerBuilder::apply_desired_state`](file:///workspaces/ctoolbox/src/formats/dcdata/graph_ledger.rs#L1100-L1447), roughly 1,270 CSV definitions (Dcs + Formats) plus ~130 seed entities (bidi classes, general categories, scripts, named syntax constructs) expand into **14,000+ System-block nodes** because the ledger uses **maximal reification**:
+In [`compile_defn_statements`](file:///workspaces/ctoolbox/src/formats/dcdata/support/graph_store.rs#L1648-L2017) and [`GraphBuilder::apply_desired_state`](file:///workspaces/ctoolbox/src/formats/dcdata/support/graph_store.rs#L1100-L1447), roughly 1,270 CSV definitions (Dcs + Formats) plus ~130 seed entities (bidi classes, general categories, scripts, named syntax constructs) expand into **14,000+ System-block nodes** because the graph uses **maximal reification**:
 
 - Every single-valued or multi-valued property assertion (such as `572` — `1114684 : <Dc> Canonical name`, `573` — `1114685 : <Dc> Description`, `574` — `1114686 : <Dc> Programmatic identifier`, `594` — `1114706 : <Dc> Syntax rule`, etc.) allocates **up to 3 separate nodes**:
   1. A deduplicated value node (e.g., the string or syntax pattern token stream),
@@ -23,9 +23,9 @@ In [`compile_defn_statements`](file:///workspaces/ctoolbox/src/formats/dcdata/gr
   3. A value-binding node `610 l<has_a_id> l<val_id>` (`1114722 : <Dc> Has value {syntax: `:~ [atom_dc] [atom_dc]`}`).
 - A qualified property like `<prefer>` adds a fourth node: `584 l<has_a_id> 570` (`1114696 : <Dc> Has a {syntax: `:~ [atom_dc] [atom_dc]`}`, `1114682 : <Dc> Preferred`).
 
-#### Verdict on the System Ledger Encoding
-For the **core ontology ledger** (`assets/data/graph/*.ctbnodes`), this 1-assertion-per-node encoding is **genuinely well-designed**:
-- **Surgical revision history**: When a single Dc's description or syntax rule changes in a future commit, [`LedgerBuilder::apply_desired_state`](file:///workspaces/ctoolbox/src/formats/dcdata/graph_ledger.rs#L1183-L1204) only has to append a new `610` (`1114722 : <Dc> Has value {syntax: `:~ [atom_dc] [atom_dc]`}`) node and a `591` (`1114703 : <Dc> Supersedes {syntax: `:~ [atom_dc] [atom_dc]`}`) node targeting the old `has_val_id`. The `584` (`1114696 : <Dc> Has a {syntax: `:~ [atom_dc] [atom_dc]`}`) relationship identity remains stable, and every other property of that Dc is untouched.
+#### Verdict on the System Graph Encoding
+For the **core ontology graph** (`assets/data/graph/*.ctbnodes`), this 1-assertion-per-node encoding is **genuinely well-designed**:
+- **Surgical revision history**: When a single Dc's description or syntax rule changes in a future commit, [`GraphBuilder::apply_desired_state`](file:///workspaces/ctoolbox/src/formats/dcdata/support/graph_store.rs#L1183-L1204) only has to append a new `610` (`1114722 : <Dc> Has value {syntax: `:~ [atom_dc] [atom_dc]`}`) node and a `591` (`1114703 : <Dc> Supersedes {syntax: `:~ [atom_dc] [atom_dc]`}`) node targeting the old `has_val_id`. The `584` (`1114696 : <Dc> Has a {syntax: `:~ [atom_dc] [atom_dc]`}`) relationship identity remains stable, and every other property of that Dc is untouched.
 - **Zero-ambiguity addressing**: Every relationship instance is already a first-class node ID (`l85899...`), so any qualifier, `591` (`1114703 : <Dc> Supersedes {syntax: `:~ [atom_dc] [atom_dc]`}`), or `592` (`1114704 : <Dc> Retracts {syntax: `:~ [atom_dc] [atom_dc]`}`) can point to it directly as an `[atom_dc]`.
 
 #### Where Maximal Node Allocation Should *Not* Be Used
@@ -150,7 +150,7 @@ Your note in [outline.md](file:///workspaces/ctoolbox/docs/outline.md#L28) actua
 
 ### Summary of Recommended Next Design Steps
 
-1. **Keep the 1-statement-per-node encoding for `assets/data/graph/*.ctbnodes`** (the System ontology ledger), where surgical per-property `591` (`1114703 : <Dc> Supersedes {syntax: `:~ [atom_dc] [atom_dc]`}`) and `592` (`1114704 : <Dc> Retracts {syntax: `:~ [atom_dc] [atom_dc]`}`) history on individual Dc definitions is worth the ~11× node expansion.
+1. **Keep the 1-statement-per-node encoding for `assets/data/graph/*.ctbnodes`** (the System ontology graph), where surgical per-property `591` (`1114703 : <Dc> Supersedes {syntax: `:~ [atom_dc] [atom_dc]`}`) and `592` (`1114704 : <Dc> Retracts {syntax: `:~ [atom_dc] [atom_dc]`}`) history on individual Dc definitions is worth the ~11× node expansion.
 2. **Enable `616` (`1114728 : <Dc> Evaluate value as atom {syntax: `:~ [value]`}`) in statement decoders** so user documents and revision logs can embed inline `[date]` (`390`..`391` — `1114502 : <Dc> Begin time moment description {syntax: `:~ [formats:date] [^391]+ 391`}`, `1114503 : <Dc> End time moment description`), `[number]` (`6`..`7` — `1114118 : <Dc> Begin number`, `1114119 : <Dc> End number`), and `[string]` (`260`..`261` — `1114372 : <Dc> Begin literal value {syntax: `:~ [262:] ([^261 255] | (255 (255 | [^255])))* 261`}`, `1114373 : <Dc> End literal value {syntax: `:260 [262:] ([^261 255] | (255 (255 | [^255])))* ~`}`) values directly in `[atom_dc]` positions without allocating a node per date/scalar.
 3. **Use `616` (`1114728 : <Dc> Evaluate value as atom {syntax: `:~ [value]`}`) + local `[identifier]` bindings (`270`..`271` — `1114382 : <Dc> Begin identifier {syntax: `:~ [type]? [^271]+ 271`}`, `1114383 : <Dc> End identifier {syntax: `:270 [type]? [^271]+ ~`}` / `540` — `1114652 : <Dc> Reference bound value {syntax: `:~ [identifier]`}`) or nested `298`..`299` (`1114410 : <Dc> Begin associativity group`, `1114411 : <Dc> End associativity group`) groups** for intra-document statement chaining.
 4. **Identify derived statements in the index by semantic provenance coordinates `(source_node_id, schema_node_id, semantic_anchor_key, predicate_dc)`** rather than raw byte offsets or sequential emission counters, solving both the multi-statement-at-one-offset problem and the Excel + Schema ETL problem while keeping statement identity resilient to indexer engine upgrades.

@@ -4,7 +4,7 @@
 
 - Full-workspace tests, full repository linting, and non-Linux platforms were not
   run. Focused musl tests and production Clippy are recorded below.
-- The original deleted Run 1 ledger is unavailable. Its bodies are verified
+- The original deleted Run 1 graph is unavailable. Its bodies are verified
   against the committed deterministic reconstruction, not independently observed
   original bytes. The recorded historical replay was inspected but not rerun.
 - An edit-by-edit history cannot be recovered from phase commits. The available
@@ -16,11 +16,11 @@
 
 ## Verdict
 
-Keep the recovered ledger. Do not retract all post-incident nodes or replay the
+Keep the recovered graph. Do not retract all post-incident nodes or replay the
 allocation scripts against the current live repository.
 
 The authoritative recovery is internally consistent with the committed evidence.
-The incident ledger prefix is unchanged, every new ID is accounted for, branch
+The incident graph prefix is unchanged, every new ID is accounted for, branch
 definitions are preserved, and current CSV reconciliation converges without any
 new nodes. The active statement multiset equals the incident Run 2 multiset after
 substituting the explicitly recovered Run 2 IDs; this comparison does not apply
@@ -34,7 +34,7 @@ or new nodes allocated by this audit.
 ## Verified Evidence
 
 Run `python3 -B scripts/graph-recovery/audit_recovery.py` for the saved read-only
-checks. The command uses committed manifests and ledger data, not hidden
+checks. The command uses committed manifests and graph data, not hidden
 initialization markers or high-water directories.
 
 - All 17,833 incident-commit node definitions retain their exact original prefix
@@ -49,8 +49,8 @@ initialization markers or high-water directories.
 - Step 2b: 2,838 exact allocations, ending at `l8589957727`.
 - Step 3: 616 exact allocations, ending at `l8589958343`.
 - All 5,919 additions have matching manifest lines and tracked journal items.
-  Both boundary ledger hashes of every phase match. There are no additional
-  unmanifested IDs in the current ledger.
+  Both boundary graph hashes of every phase match. There are no additional
+  unmanifested IDs in the current graph.
 - All journal record checksums, manifest digests, pending/committed pairs, and
   transaction-chain boundaries match.
 - The active/history bundle file inventories and hashes match the final tracked
@@ -61,7 +61,7 @@ initialization markers or high-water directories.
   cannot disappear through set deduplication.
 - Four saved earlier high-water snapshots each match the 17,833-node prefix.
   The final moved snapshot matches all 23,752 nodes. The remaining external
-  high-water ledger also matches all 23,752 nodes.
+  high-water graph also matches all 23,752 nodes.
 
 ## Rust Findings
 
@@ -76,7 +76,7 @@ alternatives.
 Removed the candidate-order filtering and guessed allocation region from
 [seed_graph.rs](../../src/formats/dcdata/seed_graph.rs), and removed automatic
 earlier-branch retirement from
-[graph_ledger.rs](../../src/formats/dcdata/graph_ledger.rs). Activity now follows
+[graph_store.rs](../../src/formats/dcdata/support/graph_store.rs). Activity now follows
 explicit revisions rather than position in an ambiguity list. Regression tests
 exercise both candidate orders, retain both statements and their references,
 and require an explicit retraction to retire a candidate statement.
@@ -99,14 +99,14 @@ existing bytes. Its strict equality/prefix checks remain enforced.
 The general inbox regression test covers every internal byte cut in representative
 two-, three-, and four-byte UTF-8 characters. It exercises real pending journal
 and chunk recovery, rejects invalid UTF-8 in complete records without modifying
-the corrupt file, preserves the ledger prefix, verifies committed provenance,
+the corrupt file, preserves the graph prefix, verifies committed provenance,
 and checks that a second run allocates nothing. Neither the fix nor this test
 depends on the recovery audit scripts. No graph corruption was found or repaired
 in the live repository.
 
 ### Resolved: Inbox Ownership Protection Is Symmetric
 
-[inbox.rs](../../src/formats/dcdata/graph_ledger/inbox.rs) now requires target
+[inbox.rs](../../src/formats/dcdata/graph_store/inbox.rs) now requires target
 ownership to match input provenance for supersessions, retractions, property
 values, and preferred qualifiers. The existing ownership test checks both
 directions of cross-owner rejection and same-owner acceptance for each operation.
@@ -117,13 +117,13 @@ This is general inbox behavior, not a recovery-specific restriction.
 [step0_extract_transcript_data.py](../../scripts/graph-recovery/step0_extract_transcript_data.py#L214)
 checks out historical Rust files into the working tree, then restores them from
 HEAD. This can overwrite local edits and depends on surrounding current source
-and build configuration. It also assumes the unrecovered ledger count and a
+and build configuration. It also assumes the unrecovered graph count and a
 particular external transcript path, so it is not a safe rerun command now.
 
 Keep its committed historical version as process evidence. For future replay,
 extract pinned sources into an isolated workspace, explicitly build musl, and
 accept preserved transcript evidence as an input. Never check out old graph data
-over the authoritative recovered ledger.
+over the authoritative recovered graph.
 
 This is a warning about hypothetical reuse, not a request to rerun recovery.
 Deleting the completed workflow's working files after the independent audits is
@@ -139,13 +139,13 @@ completed reviewer scripts. Their ongoing paths have now been relocated:
   beside the authoritative journal. Readers no longer write this marker or
   discard marker-write errors; initialization and recovery writers retain their
   fallible marker handling.
-- The permanent [ledger.lock](../../src/formats/dcdata/data-src/nodes/ledger.lock)
+- The permanent [graph.lock](../../src/formats/dcdata/data-src/nodes/graph.lock)
   is an ordinary repository file, not a generated or build-cache artifact.
   Do not replace or delete it while graph tools are running, including when
   changing Git revisions. Stop old graph-tool binaries before using the relocated
   lock, since they still target the old pathname.
-- High-water ledgers are a single reconstructible cache under
-  `built/graph-ledger/highwater`. No production path reads or writes the old
+- High-water graphs are a single reconstructible cache under
+  `built/graph/highwater`. No production path reads or writes the old
   `.git` or machine-specific Gemini cache directories. The tracked journal
   remains authoritative when this cache is absent.
 
@@ -169,7 +169,7 @@ dependencies of the relocated production tooling.
 
 ### Resolved: Recovery Counts Are Pinned To The Historical Prefix
 
-The recovery invariants now inspect only the immutable ledger prefix ending at
+The recovery invariants now inspect only the immutable graph prefix ending at
 `l8589958343`, excluding later allocations and revisions. Its active view reuses
 the production bundle partition helper rather than duplicating selection logic.
 The live zero-drift test now uses the existing dry-run API, so it cannot allocate
@@ -177,7 +177,7 @@ nodes while reporting a failing convergence check.
 
 ## What To Keep
 
-Keep exact immutable-ledger checks, the tracked journal and manifests, durable
+Keep exact immutable-graph checks, the tracked journal and manifests, durable
 transaction/resume support, reader/writer locking, bundle union verification,
 provenance validation, and protection against reusing retired value nodes. The
 rename and source-ingestion support are useful ongoing features, not changes to
@@ -191,7 +191,7 @@ cleanup remains partial. No already-assigned IDs were changed.
 
 Blanket retraction would also cancel recovery revision statements, potentially
 reactivating the incident's ambiguous definitions. It would not recreate missing
-Git edit history. No ledger correction is indicated by this audit.
+Git edit history. No graph correction is indicated by this audit.
 
 ## Validation And Changes
 
