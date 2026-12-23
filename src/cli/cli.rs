@@ -515,7 +515,11 @@ mod tests {
             if let Some(parent) = path.parent() {
                 let _ = std::fs::create_dir_all(parent);
             }
-            let _ = std::fs::write(&path, &docs);
+            let with_header = format!(
+                "{}\n\n{docs}",
+                ctb_build_support::license_consts::HTML_AGPL_HEADER
+            );
+            let _ = std::fs::write(&path, &with_header);
         }
     }
 

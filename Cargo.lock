@@ -2804,6 +2804,7 @@ version = "0.0.0"
 dependencies = [
  "clap",
  "ctb-build-info",
+ "ctb-build-support",
  "ctb-formats-checksum",
  "ctb-formats-compression",
  "ctb-formats-compression-cli",
