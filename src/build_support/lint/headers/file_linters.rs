@@ -1022,15 +1022,37 @@ pub fn lint_html_file(
         }
     }
 
+    lint_html_comment_header(
+        file_path,
+        &lines,
+        idx,
+        "HTML",
+        allowed_licenses,
+        violations,
+    );
+
+    Ok(())
+}
+
+/// Shared validator for a top-of-file `<!-- ... -->` license header block in
+/// HTML or Markdown files.
+fn lint_html_comment_header(
+    file_path: &Path,
+    lines: &[&str],
+    idx: usize,
+    file_kind: &str,
+    allowed_licenses: &BTreeSet<String>,
+    violations: &mut Vec<Violation>,
+) {
     let Some(first_comment_line) = lines.get(idx) else {
         violations.push(Violation {
             file: file_path.to_path_buf(),
             line: idx.saturating_add(1),
-            message:
-                "Missing `<!-- ... -->` AGPL license header at top of HTML file"
-                    .to_string(),
+            message: format!(
+                "Missing `<!-- ... -->` AGPL license header at top of {file_kind} file"
+            ),
         });
-        return Ok(());
+        return;
     };
 
     let Some(after_open) = first_comment_line.trim_start().strip_prefix("<!--")
@@ -1038,11 +1060,11 @@ pub fn lint_html_file(
         violations.push(Violation {
             file: file_path.to_path_buf(),
             line: idx.saturating_add(1),
-            message:
-                "Missing `<!-- ... -->` AGPL license header at top of HTML file"
-                    .to_string(),
+            message: format!(
+                "Missing `<!-- ... -->` AGPL license header at top of {file_kind} file"
+            ),
         });
-        return Ok(());
+        return;
     };
 
     let mut inner_lines: Vec<(&str, usize)> = Vec::new();
@@ -1071,10 +1093,11 @@ pub fn lint_html_file(
         violations.push(Violation {
             file: file_path.to_path_buf(),
             line: idx.saturating_add(1),
-            message: "Unclosed HTML license comment (`<!--` without `-->`)"
-                .to_string(),
+            message: format!(
+                "Unclosed {file_kind} license comment (`<!--` without `-->`)"
+            ),
         });
-        return Ok(());
+        return;
     }
 
     for (text, line_idx) in &inner_lines {
@@ -1082,9 +1105,11 @@ pub fn lint_html_file(
             violations.push(Violation {
                 file: file_path.to_path_buf(),
                 line: line_idx.saturating_add(1),
-                message: "Invalid `--` inside HTML license comment".to_string(),
+                message: format!(
+                    "Invalid `--` inside {file_kind} license comment"
+                ),
             });
-            return Ok(());
+            return;
         }
     }
 
@@ -1117,12 +1142,109 @@ pub fn lint_html_file(
                 file: file_path.to_path_buf(),
                 line: inner_line_offset.saturating_add(rel_line),
                 message: format!(
-                    "Missing or invalid AGPL license header in HTML file: {msg}"
+                    "Missing or invalid AGPL license header in {file_kind} file: {msg}"
                 ),
             });
         }
     }
+}
 
+/// Lint a single Markdown file for either an `HTML_AGPL_HEADER`-style
+/// `<!-- ... -->` comment header (preferred for first-party-only files) or a
+/// visible `MARKDOWN_AGPL_HEADER`-style backtick SPDX line plus fenced AGPL
+/// copyright block (for files carrying third-party licenses/attribution).
+pub fn lint_markdown_file(
+    file_path: &Path,
+    allowed_licenses: &BTreeSet<String>,
+    violations: &mut Vec<Violation>,
+) -> Result<()> {
+    let content = fs::read_to_string(file_path)
+        .with_context(|| format!("failed to read {}", file_path.display()))?;
+    let normalized = normalize_newlines(&content);
+    let trimmed_bom = normalized.trim_start_matches('\u{feff}');
+    if trimmed_bom.trim_start().is_empty() {
+        violations.push(Violation {
+            file: file_path.to_path_buf(),
+            line: 1,
+            message: "File is empty".to_string(),
+        });
+        return Ok(());
+    }
+
+    let lines: Vec<&str> = trimmed_bom.lines().collect();
+    let mut idx = 0usize;
+    while lines.get(idx).is_some_and(|l| l.trim().is_empty()) {
+        idx = idx.saturating_add(1);
+    }
+
+    let Some(first_line) = lines.get(idx) else {
+        violations.push(Violation {
+            file: file_path.to_path_buf(),
+            line: 1,
+            message: "File is empty".to_string(),
+        });
+        return Ok(());
+    };
+
+    let first_trimmed = first_line.trim();
+    if first_trimmed.starts_with("<!--") {
+        lint_html_comment_header(
+            file_path,
+            &lines,
+            idx,
+            "Markdown",
+            allowed_licenses,
+            violations,
+        );
+        return Ok(());
+    }
+
+    if first_trimmed.starts_with("`SPDX-License-Identifier:")
+        && first_trimmed.ends_with('`')
+    {
+        let mut scan_idx = idx.saturating_add(1);
+        while let Some(line) = lines.get(scan_idx) {
+            let t = line.trim();
+            if t.starts_with("`SPDX-License-Identifier") && t.ends_with('`') {
+                scan_idx = scan_idx.saturating_add(1);
+            } else {
+                break;
+            }
+        }
+        let spdx_end_line = scan_idx;
+
+        while lines.get(scan_idx).is_some_and(|l| l.trim().is_empty()) {
+            scan_idx = scan_idx.saturating_add(1);
+        }
+
+        let expected_fenced: Vec<&str> =
+            MARKDOWN_AGPL_HEADER.lines().skip(1).collect();
+        let remaining = lines.get(scan_idx..).unwrap_or_default();
+        if !matches_line_block(remaining, &expected_fenced) {
+            violations.push(Violation {
+                file: file_path.to_path_buf(),
+                line: scan_idx.saturating_add(1),
+                message: "Missing or invalid fenced AGPL copyright block after Markdown SPDX header".to_string(),
+            });
+            return Ok(());
+        }
+
+        check_spdx_in_lines(
+            file_path,
+            &lines,
+            0,
+            spdx_end_line,
+            allowed_licenses,
+            violations,
+        );
+        return Ok(());
+    }
+
+    violations.push(Violation {
+        file: file_path.to_path_buf(),
+        line: idx.saturating_add(1),
+        message: "Missing or invalid AGPL license header (`<!-- ... -->` or backtick SPDX + fenced block) at top of Markdown file".to_string(),
+    });
     Ok(())
 }
 
@@ -1736,6 +1858,105 @@ mod tests {
         v.clear();
         lint_em3_file(&em3_empty_pin, &allowed, &mut v).unwrap();
         assert_eq!(v.len(), 1, "empty @pin() must fail: {v:?}");
+
+        // 6. Markdown: HTML_AGPL_HEADER, MARKDOWN_AGPL_HEADER, compound/derived backtick SPDX,
+        //    exclusions, and --add-headers behavior.
+        let md_html = temp_dir.join("README.md");
+        fs::write(&md_html, format!("{HTML_AGPL_HEADER}\n\n# Readme\n"))
+            .unwrap();
+        v.clear();
+        lint_markdown_file(&md_html, &allowed, &mut v).unwrap();
+        assert!(v.is_empty(), "HTML-comment Markdown header should pass: {v:?}");
+
+        let md_visible = temp_dir.join("visible.md");
+        fs::write(&md_visible, format!("{MARKDOWN_AGPL_HEADER}\n\n# Spec\n"))
+            .unwrap();
+        v.clear();
+        lint_markdown_file(&md_visible, &allowed, &mut v).unwrap();
+        assert!(v.is_empty(), "MARKDOWN_AGPL_HEADER should pass: {v:?}");
+
+        let fenced_block: String = MARKDOWN_AGPL_HEADER
+            .lines()
+            .skip(1)
+            .collect::<Vec<&str>>()
+            .join("\n");
+        let md_compound = temp_dir.join("verify.md");
+        fs::write(
+            &md_compound,
+            format!(
+                "`SPDX-License-Identifier: AGPL-3.0-or-later AND MIT`\n{fenced_block}\n\n# Verify\n"
+            ),
+        )
+        .unwrap();
+        v.clear();
+        lint_markdown_file(&md_compound, &allowed, &mut v).unwrap();
+        assert!(v.is_empty(), "compound backtick SPDX Markdown should pass: {v:?}");
+
+        v.clear();
+        lint_markdown_file(&md_compound, &agpl_only_allowed, &mut v).unwrap();
+        assert!(
+            v.iter().any(|err| err.line == 1 && err.message.contains("`MIT`")),
+            "unlisted MIT in compound Markdown SPDX must fail: {v:?}"
+        );
+
+        let md_bad_fenced = temp_dir.join("bad_fenced.md");
+        fs::write(
+            &md_bad_fenced,
+            "`SPDX-License-Identifier: AGPL-3.0-or-later`\n\n# Missing block\n",
+        )
+        .unwrap();
+        v.clear();
+        lint_markdown_file(&md_bad_fenced, &allowed, &mut v).unwrap();
+        assert_eq!(v.len(), 1, "missing fenced block must fail: {v:?}");
+
+        // Exclusions and --add-headers
+        let md_add_dir = temp_dir.join("md_add");
+        fs::create_dir_all(md_add_dir.join(".advisory-db")).unwrap();
+        fs::create_dir_all(md_add_dir.join("packaging/homebrew-tap")).unwrap();
+        fs::create_dir_all(md_add_dir.join("assets/resources/fonts")).unwrap();
+        fs::create_dir_all(md_add_dir.join("src/formats/dceutils/docs/converted"))
+            .unwrap();
+        fs::write(md_add_dir.join("AGENTS.md"), "# Agents\n").unwrap();
+        fs::write(md_add_dir.join("TRADEMARKS.md"), "# Trademarks\n").unwrap();
+        fs::write(md_add_dir.join("LICENSE.md"), "# License\n").unwrap();
+        fs::write(md_add_dir.join(".advisory-db/adv.md"), "# Adv\n").unwrap();
+        fs::write(
+            md_add_dir.join("packaging/homebrew-tap/README.md"),
+            "# Tap\n",
+        )
+        .unwrap();
+        fs::write(
+            md_add_dir.join("assets/resources/fonts/LICENSE.md"),
+            "# Font\n",
+        )
+        .unwrap();
+        let converted_md =
+            md_add_dir.join("src/formats/dceutils/docs/converted/old.md");
+        fs::write(&converted_md, "# Converted\n").unwrap();
+        let third_party_md = md_add_dir.join("third_party.md");
+        let third_party_src =
+            "// SPDX-License-Identifier for parts derived from gzip: GPL-3.0-or-later\n\n# Spec\n";
+        fs::write(&third_party_md, third_party_src).unwrap();
+
+        let DiscoveredFiles { md_files, .. } = find_files(&md_add_dir).unwrap();
+        assert_eq!(
+            md_files.len(),
+            2,
+            "only converted/old.md and third_party.md should be discovered: {md_files:?}"
+        );
+
+        let (md_mod, md_skip, md_valid) =
+            add_markdown_headers(&md_files, &md_add_dir, &allowed).unwrap();
+        assert_eq!((md_mod, md_skip, md_valid), (1, 1, 0));
+        assert_eq!(
+            fs::read_to_string(&third_party_md).unwrap(),
+            third_party_src
+        );
+        let converted_after = fs::read_to_string(&converted_md).unwrap();
+        assert!(converted_after.starts_with(HTML_AGPL_HEADER));
+        v.clear();
+        lint_markdown_file(&converted_md, &allowed, &mut v).unwrap();
+        assert!(v.is_empty(), "auto-populated Markdown must pass: {v:?}");
 
         fs::remove_dir_all(&temp_dir).ok();
     }

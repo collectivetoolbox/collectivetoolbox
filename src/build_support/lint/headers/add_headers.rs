@@ -818,6 +818,87 @@ pub(crate) fn add_html_headers(
     Ok((modified_count, skipped_keyword_count, already_valid_count))
 }
 
+/// Add `HTML_AGPL_HEADER` (`<!-- ... -->`) to Markdown files that lack a valid
+/// license header and do not already carry existing SPDX or comment-embedded
+/// licensing notices.
+pub(crate) fn add_markdown_headers(
+    md_files: &[PathBuf],
+    workspace_root: &Path,
+    allowed_licenses: &BTreeSet<String>,
+) -> Result<(usize, usize, usize)> {
+    let mut modified_count: usize = 0;
+    let mut skipped_keyword_count: usize = 0;
+    let mut already_valid_count: usize = 0;
+
+    for file_path in md_files {
+        let mut current_violations = Vec::new();
+        lint_markdown_file(
+            file_path,
+            allowed_licenses,
+            &mut current_violations,
+        )?;
+        if current_violations.is_empty() {
+            already_valid_count = already_valid_count.saturating_add(1);
+            continue;
+        }
+
+        let content = fs::read_to_string(file_path).with_context(|| {
+            format!("failed to read {}", file_path.display())
+        })?;
+        let normalized = normalize_newlines(&content);
+        let first_non_empty = normalized
+            .lines()
+            .find(|l| !l.trim().is_empty())
+            .map(str::trim_start)
+            .unwrap_or("");
+        let has_existing_notice =
+            html_comment_contains_licensing_keywords(&normalized)
+                || normalized
+                    .to_ascii_lowercase()
+                    .contains("spdx-license-identifier")
+                || ((first_non_empty.starts_with("//")
+                    || first_non_empty.starts_with("/*"))
+                    && comment_contains_licensing_keywords(&normalized, true));
+
+        if has_existing_notice {
+            let relative =
+                file_path.strip_prefix(workspace_root).unwrap_or(file_path);
+            println!(
+                "Skipping automated edits for {}: contains existing licensing notice",
+                relative.display()
+            );
+            skipped_keyword_count = skipped_keyword_count.saturating_add(1);
+            continue;
+        }
+
+        let rest = normalized.trim_start_matches('\n');
+        let mut new_content = String::new();
+        if is_pan_file(file_path) {
+            new_content.push_str("<!--\n");
+            new_content.push_str(PAN_MIT_HEADER);
+            new_content.push_str("\n-->\n");
+        } else {
+            new_content.push_str(HTML_AGPL_HEADER);
+            new_content.push('\n');
+        }
+        if !rest.is_empty() {
+            new_content.push('\n');
+            new_content.push_str(rest);
+        }
+
+        fs::write(file_path, new_content).with_context(|| {
+            format!("failed to write {}", file_path.display())
+        })?;
+
+        let relative =
+            file_path.strip_prefix(workspace_root).unwrap_or(file_path);
+        println!("Added Markdown header to {}", relative.display());
+        modified_count = modified_count.saturating_add(1);
+    }
+
+    Ok((modified_count, skipped_keyword_count, already_valid_count))
+}
+
 pub fn run(workspace_root: &Path, do_add_headers: bool) -> Result<()> {
     let allowed_licenses = load_allowed_licenses(workspace_root)?;
 
@@ -835,6 +916,7 @@ pub fn run(workspace_root: &Path, do_add_headers: bool) -> Result<()> {
         ts_files,
         css_files,
         html_files,
+        md_files,
         mut violations,
     } = find_files(workspace_root)?;
     let mut mac_additions_files = Vec::new();
@@ -944,6 +1026,13 @@ pub fn run(workspace_root: &Path, do_add_headers: bool) -> Result<()> {
         println!("  Skipped (licensing keywords): {html_skipped}");
         println!("  Already valid: {html_valid}");
 
+        let (md_modified, md_skipped, md_valid) =
+            add_markdown_headers(&md_files, workspace_root, &allowed_licenses)?;
+        println!("\nMarkdown header addition summary:");
+        println!("  Modified: {md_modified}");
+        println!("  Skipped (licensing keywords): {md_skipped}");
+        println!("  Already valid: {md_valid}");
+
         let (mac_add_modified, mac_add_valid) =
             add_mac_sysroot_additions_headers(
                 &mac_additions_files,
@@ -1013,6 +1102,9 @@ pub fn run(workspace_root: &Path, do_add_headers: bool) -> Result<()> {
     for file_path in &html_files {
         lint_html_file(file_path, &allowed_licenses, &mut violations)?;
     }
+    for file_path in &md_files {
+        lint_markdown_file(file_path, &allowed_licenses, &mut violations)?;
+    }
     for file_path in &mac_additions_files {
         lint_mac_sysroot_addition_file(
             file_path,
@@ -1037,12 +1129,13 @@ pub fn run(workspace_root: &Path, do_add_headers: bool) -> Result<()> {
         .saturating_add(ts_files.len())
         .saturating_add(css_files.len())
         .saturating_add(html_files.len())
+        .saturating_add(md_files.len())
         .saturating_add(mac_additions_files.len())
         .saturating_add(mac_patches_files.len());
 
     if violations.is_empty() {
         println!(
-            "header and docblock lint passed ({} files checked: {} Rust, {} Scheme, {} Dockerfile, {} Python, {} Shell, {} WAT, {} StageL, {} C/Assembly, {} JS, {} TS, {} CSS, {} HTML, {} MacSDKAdditions, {} MacSDKPatches)",
+            "header and docblock lint passed ({} files checked: {} Rust, {} Scheme, {} Dockerfile, {} Python, {} Shell, {} WAT, {} StageL, {} C/Assembly, {} JS, {} TS, {} CSS, {} HTML, {} Markdown, {} MacSDKAdditions, {} MacSDKPatches)",
             total_files,
             rs_files.len(),
             scm_files.len(),
@@ -1056,6 +1149,7 @@ pub fn run(workspace_root: &Path, do_add_headers: bool) -> Result<()> {
             ts_files.len(),
             css_files.len(),
             html_files.len(),
+            md_files.len(),
             mac_additions_files.len(),
             mac_patches_files.len()
         );

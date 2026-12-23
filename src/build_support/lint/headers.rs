@@ -19,7 +19,7 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 //! Lint tool to check license headers, module docblocks, and module file naming
 //! in Rust, Scheme, Dockerfile, Python, shell script, WAT, StageL, C/assembly,
-//! JavaScript, TypeScript, CSS, and HTML files.
+//! JavaScript, TypeScript, CSS, HTML, and Markdown files.
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -32,8 +32,8 @@ use crate::license_consts::{
     DESCRIPTION_DETECTION, DETECTION_LICENSES_OTHER, FILE_ADDITIONAL_LICENSES,
     HASH_AGPL_HEADER, HASH_BSD_DARWIN_HEADER, HTML_AGPL_HEADER,
     JS_LIBREJS_AGPL_START, JS_LIBREJS_END, LICENSES_ADDITIONAL_MAC_SYSROOT,
-    PAN_MIT_HEADER, SCHEME_GPL_HEADER, SPDX_HEADERS_DETECTION,
-    STAGEL_AGPL_HEADER, WAT_AGPL_HEADER,
+    MARKDOWN_AGPL_HEADER, PAN_MIT_HEADER, SCHEME_GPL_HEADER,
+    SPDX_HEADERS_DETECTION, STAGEL_AGPL_HEADER, WAT_AGPL_HEADER,
 };
 use anyhow::{Context, Result, bail};
 
@@ -1150,6 +1150,8 @@ fn check_spdx_in_lines(
                     .trim_end_matches("-->")
                     .trim()
                     .trim_end_matches("*/")
+                    .trim()
+                    .trim_end_matches('`')
                     .trim();
                 for license in parse_spdx_licenses(cleaned_expr) {
                     if !allowed_licenses.contains(&license) {

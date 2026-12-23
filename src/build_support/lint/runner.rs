@@ -110,6 +110,7 @@ pub fn run_all(
         ts_files,
         css_files,
         html_files,
+        md_files,
         violations: discovery_header_violations,
     } = headers::find_files(workspace_root)?;
 
@@ -408,6 +409,28 @@ pub fn run_all(
         }
     });
 
+    md_files.par_iter().for_each(|f| {
+        let mut v = Vec::new();
+        match headers::lint_markdown_file(f, &allowed_licenses, &mut v) {
+            Ok(()) => {
+                if !v.is_empty() {
+                    if let Ok(mut lock) = non_rs_violations.lock() {
+                        lock.extend(v);
+                    }
+                }
+            }
+            Err(e) => {
+                if let Ok(mut lock) = parallel_io_errors.lock() {
+                    lock.push(format!(
+                        "failed to check Markdown file {}: {:#}",
+                        f.display(),
+                        e
+                    ));
+                }
+            }
+        }
+    });
+
     // 5. Parallel single-pass file reading & AST analysis across all .rs files
     let mut ast_results = ast_rs_files
         .par_iter()
@@ -695,11 +718,12 @@ If you don't understand why that diff is missing the point of this lint, re-read
         .saturating_add(js_files.len())
         .saturating_add(ts_files.len())
         .saturating_add(css_files.len())
-        .saturating_add(html_files.len());
+        .saturating_add(html_files.len())
+        .saturating_add(md_files.len());
 
     if ast_results.header_violations.is_empty() {
         println!(
-            "header and docblock lint passed ({} files checked: {} Rust, {} Scheme, {} Dockerfile, {} Python, {} Shell, {} WAT, {} StageL, {} C/Assembly, {} JS, {} TS, {} CSS, {} HTML)",
+            "header and docblock lint passed ({} files checked: {} Rust, {} Scheme, {} Dockerfile, {} Python, {} Shell, {} WAT, {} StageL, {} C/Assembly, {} JS, {} TS, {} CSS, {} HTML, {} Markdown)",
             total_header_files,
             header_rs_files.len(),
             scm_files.len(),
@@ -712,7 +736,8 @@ If you don't understand why that diff is missing the point of this lint, re-read
             js_files.len(),
             ts_files.len(),
             css_files.len(),
-            html_files.len()
+            html_files.len(),
+            md_files.len()
         );
     } else {
         any_failure = true;

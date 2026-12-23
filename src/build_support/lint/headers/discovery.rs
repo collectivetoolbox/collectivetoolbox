@@ -44,6 +44,7 @@ pub struct DiscoveredFiles {
     pub ts_files: Vec<PathBuf>,
     pub css_files: Vec<PathBuf>,
     pub html_files: Vec<PathBuf>,
+    pub md_files: Vec<PathBuf>,
     pub violations: Vec<Violation>,
 }
 
@@ -96,6 +97,7 @@ pub(crate) fn should_skip_dir(dir: &Path, path: &Path, rel_str: &str) -> bool {
         || rel_str == "node_modules"
         || rel_str == "ci-logs"
         || rel_str == "notes"
+        || rel_str == ".advisory-db"
         || (!rel_str.contains('/') && rel_str.starts_with("librejs-"))
     {
         return true;
@@ -105,6 +107,8 @@ pub(crate) fn should_skip_dir(dir: &Path, path: &Path, rel_str: &str) -> bool {
     if rel_str == "docs/reference-implementations"
         || rel_str == "notes/reference-implementations"
         || rel_str == "packaging/guix/generated"
+        || rel_str == "packaging/homebrew-tap"
+        || rel_str == "assets/resources/fonts"
         || rel_str == "assets/web/vendor"
         || rel_str == "assets/data/detection/magic/upstream"
         || rel_str == "src/formats/detection/fixtures/magic"
@@ -184,6 +188,13 @@ pub(crate) fn find_files_internal(
                 out.css_files.push(path);
             } else if matches!(ext_lower.as_deref(), Some("html" | "htm")) {
                 out.html_files.push(path);
+            } else if matches!(ext_lower.as_deref(), Some("md" | "markdown")) {
+                let is_excluded_md = file_name == "LICENSE.md"
+                    || rel_str == "AGENTS.md"
+                    || rel_str == "TRADEMARKS.md";
+                if !is_excluded_md {
+                    out.md_files.push(path);
+                }
             } else if ext == Some("dockerfile")
                 || file_name == "Dockerfile"
                 || file_name.starts_with("Dockerfile.")
