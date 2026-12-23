@@ -56,12 +56,9 @@ use std/formats/em3/ast:
     em3CtorPatData em3SeqPatItem em3PatKind em3Pat
 }.
 
-: Appends all tokens from `src` into `out`.
-pub v/void/pushAll buf/dc/out l/dc/src
-    bufExtend /out /src.
-
 : Appends an escaped `Dc 270..271` identifier from raw `dcs` chars.
-pub v/void/emitIdentDcs buf/dc/out dcs/name
+pub v/l/dc/emitIdentDcs dcs/name
+    let buf/dc/out bufNew dc: u64:16.
     bufPush /out /dcBeginIdentifier.
     immu u64/n len /name.
     let u64/i u64:0.
@@ -74,44 +71,56 @@ pub v/void/emitIdentDcs buf/dc/out dcs/name
                 bufPush /out /ch.
         set /i wrapAdd /i u64:1.
     bufPush /out /dcEndIdentifier.
+    bufFreeze /out.
 
 : Appends an [`em3Sym`] (`[identifier]`, `[atom_dc]`, or `Dc 316`).
-pub v/void/emitSym buf/dc/out em3Sym/sym
+pub v/l/dc/emitSym em3Sym/sym
+    let buf/dc/out bufNew dc: u64:16.
     match /sym
-        case ident dcs/nm: emitIdentDcs /out /nm.
+        case ident dcs/nm: bufExtend /out emitIdentDcs /nm.
         case dcId dc/id: bufExtend /out tokAtomDc /id.
         case absent: bufPush /out /dcOptionalAbsent.
+    bufFreeze /out.
 
 : Appends an optional `dc` as `[atom_dc]` or `Dc 316`.
-pub v/void/emitOptAtomDc buf/dc/out option/dc/opt
+pub v/l/dc/emitOptAtomDc option/dc/opt
+    let buf/dc/out bufNew dc: u64:16.
     match /opt
         case none: bufPush /out /dcOptionalAbsent.
         case some dc/id: bufExtend /out tokAtomDc /id.
+    bufFreeze /out.
 
 : Appends an optional identifier `dcs` as `Dc 270..271` or `Dc 316`.
-pub v/void/emitOptIdentDcs buf/dc/out option/dcs/opt
+pub v/l/dc/emitOptIdentDcs option/dcs/opt
+    let buf/dc/out bufNew dc: u64:16.
     match /opt
         case none: bufPush /out /dcOptionalAbsent.
-        case some dcs/nm: emitIdentDcs /out /nm.
+        case some dcs/nm: bufExtend /out emitIdentDcs /nm.
+    bufFreeze /out.
 
 : Appends an `[em3_sigil_mode]` tag (`Dc 2286/2287/2288` + `Dc 316`).
-pub v/void/emitSigilMode buf/dc/out em3Sigil/mode
+pub v/l/dc/emitSigilMode em3Sigil/mode
+    let buf/dc/out bufNew dc: u64:16.
     match /mode
         case val: bufPush /out /dcValueSigilRef.
         case ref: bufPush /out /dcSharedBorrow.
         case mutRef: bufPush /out /dcMutableBorrow.
     bufPush /out /dcOptionalAbsent.
+    bufFreeze /out.
 
 : Appends an optional `@pin(...)` frame (`Dc 1965..1966`).
-pub v/void/emitPinDesc buf/dc/out em3PinDesc/pin
+pub v/l/dc/emitPinDesc em3PinDesc/pin
+    let buf/dc/out bufNew dc: u64:16.
     bufPush /out /dcBeginPinDescription.
     foreach em3PinClause/cl: field /pin clauses:
         bufPush /out field /cl keyDc:.
         bufExtend /out tokAtomDc field /cl targetDc:.
     bufPush /out /dcEndPinDescription.
+    bufFreeze /out.
 
 : Appends a `Dc 310..311` list of atom Dcs (`[list]`).
-pub v/void/emitAtomList buf/dc/out l/dc/items
+pub v/l/dc/emitAtomList l/dc/items
+    let buf/dc/out bufNew dc: u64:16.
     bufPush /out /dcBeginList.
     bufPush /out /dcBeginTypeDef.
     bufPush /out /dcTypeAtomDc.
@@ -119,32 +128,35 @@ pub v/void/emitAtomList buf/dc/out l/dc/items
     immu u64/n len /items.
     let u64/i u64:0.
     while lt /i /n
-        if gt /i u64:0
-            bufPush /out /dcListElementSeparator.
+        if gt /i u64:0 } bufPush /out /dcListElementSeparator.
         match get /items /i
             case none: break.
             case some dc/c: bufExtend /out tokAtomDc /c.
         set /i wrapAdd /i u64:1.
     bufPush /out /dcEndList.
+    bufFreeze /out.
 
 : Appends a `Dc 2245` `@EM3Syntax(...)` header.
-pub v/void/emitSyntaxHdr buf/dc/out em3SyntaxHdr/hdr
+pub v/l/dc/emitSyntaxHdr em3SyntaxHdr/hdr
+    let buf/dc/out bufNew dc: u64:16.
     bufPush /out /dcEm3SyntaxHeader.
     bufPush /out dcBool field /hdr hadShebang:.
     bufPush /out field /hdr profileFmt:.
     bufExtend /out tokDcNumberU64 field /hdr major:.
     bufExtend /out tokDcNumberU64 field /hdr minor:.
-    emitAtomList /out field /hdr modifiers:.
+    bufExtend /out emitAtomList field /hdr modifiers:.
+    bufFreeze /out.
 
 : Encodes a non-negative `int` as base-64 Dc number digits.
-pub v/void/emitIntNumber buf/dc/out b/isNeg int/mag u32/fmtId
+pub v/l/dc/emitIntNumber b/isNeg int/mag u32/fmtId
+    let buf/dc/out bufNew dc: u64:16.
     bufPush /out /dcBeginNumber.
     if ne /fmtId u32:0
         bufPush /out /dcBeginTypeDef.
-        bufPush /out dcFromU128 wrapAdd u128:2228224 conv u128: /fmtId.
+        bufPush /out
+            dcFromU128 wrapAdd u128:2228224 conv u128: /fmtId.
         bufPush /out /dcEndTypeDef.
-    if /isNeg
-        bufPush /out /dcNegative.
+    if /isNeg bufPush /out /dcNegative.
     if eq /mag int:0
         bufPush /out dcFromU128 u128:48.
     else
@@ -172,41 +184,40 @@ pub v/void/emitIntNumber buf/dc/out b/isNeg int/mag u32/fmtId
                 case none: break.
                 case some dc/d: bufPush /out /d.
     bufPush /out /dcEndNumber.
+    bufFreeze /out.
 
 : Appends an [`em3IntLit`] (wrapping contextual `fmtId == 0` in
 : `Dc 2298`).
-pub v/void/emitIntLit buf/dc/out em3IntLit/lit
+pub v/l/dc/emitIntLit em3IntLit/lit
+    let buf/dc/out bufNew dc: u64:16.
     immu u32/fid field /lit fmtId:.
-    if eq /fid u32:0
-        bufPush /out /dcContextualIntLit.
-    emitIntNumber /out field /lit isNeg: field /lit mag: /fid.
+    if eq /fid u32:0 } bufPush /out /dcContextualIntLit.
+    bufExtend /out
+        emitIntNumber field /lit isNeg: } field /lit mag: } /fid.
+    bufFreeze /out.
 
 : Appends an [`em3RatLit`] as a typed `f345` literal (`num/den`).
-pub v/void/emitRatLit buf/dc/out em3RatLit/rat
+pub v/l/dc/emitRatLit em3RatLit/rat
+    let buf/dc/out bufNew dc: u64:16.
     bufPush /out /dcBeginNumber.
     bufPush /out /dcBeginTypeDef.
     bufPush /out /fmtRational.
     bufPush /out /dcEndTypeDef.
     immu int/num field /rat num:.
-    if lt /num int:0
-        bufPush /out /dcNegative.
-    immu int/absNum
-        if lt /num int:0
-            match neg /num
-                case ok int/v: /v.
-                case err error/ignoredErr: int:0.
-        else
-            /num.
-    emitDecDigits /out /absNum.
+    if lt /num int:0 } bufPush /out /dcNegative.
+    immu int/absNum if lt /num int:0 } neg /num } /num.
+    bufExtend /out emitDecDigits /absNum.
     bufPush /out dcFromU128 u128:47.
-    emitDecDigits /out field /rat den:.
+    bufExtend /out emitDecDigits field /rat den:.
     bufPush /out /dcEndNumber.
+    bufFreeze /out.
 
 : Appends ASCII decimal digits for a non-negative `int`.
-v/void/emitDecDigits buf/dc/out int/mag
+v/l/dc/emitDecDigits int/mag
+    let buf/dc/out bufNew dc: u64:16.
     if eq /mag int:0
         bufPush /out dcFromU128 u128:48.
-        return.
+        return bufFreeze /out.
     let buf/dc/rev bufNew dc: u64:8.
     let int/cur /mag.
     while gt /cur int:0
@@ -230,77 +241,87 @@ v/void/emitDecDigits buf/dc/out int/mag
         match get /revL /j
             case none: break.
             case some dc/d: bufPush /out /d.
+    bufFreeze /out.
 
 : Appends a typed literal (`Dc 260 Dc 262 <typeDc> Dc 263 <esc> 261`).
-pub v/void/emitTypedLitDcs buf/dc/out dc/typeDc dcs/payload
+pub v/l/dc/emitTypedLitDcs dc/typeDc dcs/payload
+    let buf/dc/out bufNew dc: u64:16.
     bufExtend /out tokEscapedLiteral /typeDc conv l/dc: /payload.
+    bufFreeze /out.
 
 : Appends a single-atom literal (`dc` or `Node`) via `Dc 260..261`.
-pub v/void/emitSingleAtomLit buf/dc/out dc/typeDc dc/atom
+pub v/l/dc/emitSingleAtomLit dc/typeDc dc/atom
+    let buf/dc/out bufNew dc: u64:16.
     bufExtend /out tokEscapedLiteral /typeDc l/dc: /atom }.
+    bufFreeze /out.
 
 : Appends an [`em3Type`] (`[em_type]`).
-pub v/void/emitEm3Type buf/dc/out em3Type/ty
+pub v/l/dc/emitEm3Type em3Type/ty
+    let buf/dc/out bufNew dc: u64:16.
     match field /ty kind:
         case primDc dc/p: bufPush /out /p.
         case namedStruct em3Sym/s:
             bufPush /out /dcTypeStruct.
-            emitSym /out /s.
+            bufExtend /out emitSym /s.
         case nominal em3Sym/s:
             bufPush /out /dcTypeNominal.
-            emitSym /out /s.
+            bufExtend /out emitSym /s.
         case listElem l/em3Type/box:
             bufPush /out /dcStagelListType.
-            emitBoxedType /out /box.
+            bufExtend /out emitBoxedType /box.
         case optElem l/em3Type/box:
             bufPush /out /dcTypeOption.
-            emitBoxedType /out /box.
+            bufExtend /out emitBoxedType /box.
         case rangeElem l/em3Type/box:
             bufPush /out /dcTypeRange.
-            emitBoxedType /out /box.
+            bufExtend /out emitBoxedType /box.
         case typedResult em3BinaryTypeData/b:
             bufPush /out /dcTypeTypedResult.
-            emitBoxedType /out field /b firstBox:.
-            emitBoxedType /out field /b secondBox:.
+            bufExtend /out emitBoxedType field /b firstBox:.
+            bufExtend /out emitBoxedType field /b secondBox:.
         case orderedMap em3BinaryTypeData/b:
             bufPush /out /dcTypeOrderedMap.
-            emitBoxedType /out field /b firstBox:.
-            emitBoxedType /out field /b secondBox:.
+            bufExtend /out emitBoxedType field /b firstBox:.
+            bufExtend /out emitBoxedType field /b secondBox:.
         case fixedArray em3FixedArrayData/fa:
             bufPush /out /dcTypeFixedArray.
-            emitBoxedType /out field /fa elemBox:.
+            bufExtend /out emitBoxedType field /fa elemBox:.
             bufExtend /out tokDcNumberU64 field /fa lenVal:.
         case tupleSlots l/em3Type/slots:
             bufPush /out /dcTypeTuple.
-            emitTypeList /out /slots.
+            bufExtend /out emitTypeList /slots.
         case unionParts l/em3Type/parts:
-            emitCombineType /out /dcTypeUnion /parts.
+            bufExtend /out emitCombineType /dcTypeUnion /parts.
         case interParts l/em3Type/parts:
-            emitCombineType /out /dcTypeIntersection /parts.
+            bufExtend /out emitCombineType /dcTypeIntersection /parts.
         case fnType em3FnTypeData/ft:
             bufPush /out /dcBeginFunctionType.
             foreach em3FnTypeParam/fp: field /ft params:
-                emitSigilMode /out field /fp mode:.
-                emitEm3Type /out field /fp ty:.
-            emitBoxedType /out field /ft retBox:.
+                bufExtend /out emitSigilMode field /fp mode:.
+                bufExtend /out emitEm3Type field /fp ty:.
+            bufExtend /out emitBoxedType field /ft retBox:.
             foreach em3RoutineMod/m: field /ft mods:
-                emitRoutineMod /out /m.
+                bufExtend /out emitRoutineMod /m.
             bufPush /out /dcEndFunctionType.
         case genericApp em3GenericAppData/ga:
             bufPush /out /dcBeginGenericTypeApp.
-            emitSym /out field /ga base:.
+            bufExtend /out emitSym field /ga base:.
             foreach em3Type/a: field /ga args:
-                emitEm3Type /out /a.
+                bufExtend /out emitEm3Type /a.
             bufPush /out /dcEndGenericTypeApp.
+    bufFreeze /out.
 
 : Appends the first [`em3Type`] from a 1-element box list.
-v/void/emitBoxedType buf/dc/out l/em3Type/box
+v/l/dc/emitBoxedType l/em3Type/box
+    let buf/dc/out bufNew dc: u64:16.
     match get /box u64:0
         case none: bufPush /out /dcTypeAny.
-        case some em3Type/t: emitEm3Type /out /t.
+        case some em3Type/t: bufExtend /out emitEm3Type /t.
+    bufFreeze /out.
 
 : Appends a `Dc 310..311` list of `[em_type]` entries.
-pub v/void/emitTypeList buf/dc/out l/em3Type/types
+pub v/l/dc/emitTypeList l/em3Type/types
+    let buf/dc/out bufNew dc: u64:16.
     bufPush /out /dcBeginList.
     bufPush /out /dcBeginTypeDef.
     bufPush /out /dcTypeAny.
@@ -308,35 +329,38 @@ pub v/void/emitTypeList buf/dc/out l/em3Type/types
     immu u64/n len /types.
     let u64/i u64:0.
     while lt /i /n
-        if gt /i u64:0
-            bufPush /out /dcListElementSeparator.
+        if gt /i u64:0 } bufPush /out /dcListElementSeparator.
         match get /types /i
             case none: break.
-            case some em3Type/t: emitEm3Type /out /t.
+            case some em3Type/t: bufExtend /out emitEm3Type /t.
         set /i wrapAdd /i u64:1.
     bufPush /out /dcEndList.
+    bufFreeze /out.
 
 : Appends a `Dc 300` union or `Dc 516` intersection type.
-v/void/emitCombineType buf/dc/out dc/headDc l/em3Type/parts
+v/l/dc/emitCombineType dc/headDc l/em3Type/parts
+    let buf/dc/out bufNew dc: u64:16.
     bufPush /out /headDc.
     if eq len /parts } u64:2
         match get /parts u64:0
             case none: nop.
-            case some em3Type/t0: emitEm3Type /out /t0.
+            case some em3Type/t0: bufExtend /out emitEm3Type /t0.
         match get /parts u64:1
             case none: nop.
-            case some em3Type/t1: emitEm3Type /out /t1.
+            case some em3Type/t1: bufExtend /out emitEm3Type /t1.
     else
-        emitTypeList /out /parts.
+        bufExtend /out emitTypeList /parts.
+    bufFreeze /out.
 
 : Appends an [`em3RoutineMod`] (`Dc 2257..2264`).
-pub v/void/emitRoutineMod buf/dc/out em3RoutineMod/m
+pub v/l/dc/emitRoutineMod em3RoutineMod/m
+    let buf/dc/out bufNew dc: u64:16.
     match /m
         case isStatic: bufPush /out /dcRoutineModStatic.
         case isMut: bufPush /out /dcRoutineModMut.
         case throwsType em3Type/et:
             bufPush /out /dcRoutineThrowsClause.
-            emitEm3Type /out /et.
+            bufExtend /out emitEm3Type /et.
         case capSet l/dc/caps:
             bufPush /out /dcBeginCapabilitySet.
             foreach dc/c: /caps
@@ -345,98 +369,112 @@ pub v/void/emitRoutineMod buf/dc/out em3RoutineMod/m
         case noalloc: bufPush /out /dcRoutineModNoalloc.
         case conststack: bufPush /out /dcRoutineModConststack.
         case halts: bufPush /out /dcRoutineModHalts.
+    bufFreeze /out.
 
 : Appends an [`em3GenericParam`] (`Dc 2265`).
-pub v/void/emitGenericParam buf/dc/out em3GenericParam/gp
+pub v/l/dc/emitGenericParam em3GenericParam/gp
+    let buf/dc/out bufNew dc: u64:16.
     bufPush /out /dcGenericTypeParam.
-    emitIdentDcs /out field /gp name:.
+    bufExtend /out emitIdentDcs field /gp name:.
     match field /gp bound:
         case none: bufPush /out /dcOptionalAbsent.
-        case some em3Type/bt: emitEm3Type /out /bt.
+        case some em3Type/bt: bufExtend /out emitEm3Type /bt.
+    bufFreeze /out.
 
 : Appends an [`em3BindSlot`] (`Dc 2285`).
-pub v/void/emitBindSlot buf/dc/out em3BindSlot/slot
+pub v/l/dc/emitBindSlot em3BindSlot/slot
+    let buf/dc/out bufNew dc: u64:16.
     bufPush /out /dcEm3BindingSlot.
-    emitSigilMode /out field /slot mode:.
+    bufExtend /out emitSigilMode field /slot mode:.
     match field /slot ty:
         case none: bufPush /out /dcOptionalAbsent.
-        case some em3Type/t: emitEm3Type /out /t.
+        case some em3Type/t: bufExtend /out emitEm3Type /t.
     match field /slot name:
         case none: bufPush /out /dcWildcardPattern.
-        case some dcs/nm: emitIdentDcs /out /nm.
+        case some dcs/nm: bufExtend /out emitIdentDcs /nm.
+    bufFreeze /out.
 
 : Appends an [`em3ScopedRef`] (`Dc 2292`).
-pub v/void/emitScopedRef buf/dc/out em3ScopedRef/sr
+pub v/l/dc/emitScopedRef em3ScopedRef/sr
+    let buf/dc/out bufNew dc: u64:16.
     bufPush /out /dcScopedItemRef.
     if field /sr baseIsSuper:
         bufPush /out /dcEnclosingScope.
     else
         match field /sr baseType:
-            case some em3Type/bt: emitEm3Type /out /bt.
-            case none: emitSym /out field /sr baseSym:.
-    emitSym /out field /sr member:.
+            case some em3Type/bt: bufExtend /out emitEm3Type /bt.
+            case none: bufExtend /out emitSym field /sr baseSym:.
+    bufExtend /out emitSym field /sr member:.
+    bufFreeze /out.
 
 : Appends an [`em3Pat`] (`[em3_pattern]`).
-pub v/void/emitEm3Pat buf/dc/out em3Pat/pat
+pub v/l/dc/emitEm3Pat em3Pat/pat
+    let buf/dc/out bufNew dc: u64:16.
     match field /pat kind:
         case wildcard: bufPush /out /dcWildcardPattern.
         case boolLit b/bv: bufPush /out dcBool /bv.
-        case intLit em3IntLit/il: emitIntLit /out /il.
-        case ratLit em3RatLit/rl: emitRatLit /out /rl.
+        case intLit em3IntLit/il: bufExtend /out emitIntLit /il.
+        case ratLit em3RatLit/rl: bufExtend /out emitRatLit /rl.
         case strLit dcs/sl:
-            emitTypedLitDcs /out /dcTypeString /sl.
+            bufExtend /out emitTypedLitDcs /dcTypeString /sl.
         case dcsLit dcs/dl:
-            emitTypedLitDcs /out /dcTypeAtomDc /dl.
+            bufExtend /out emitTypedLitDcs /dcTypeAtomDc /dl.
         case bytesLit l/u8/bs: bufExtend /out tokBinaryBytes /bs.
-        case dcLit dc/d: emitSingleAtomLit /out /dcTypeAtomDc /d.
+        case dcLit dc/d:
+            bufExtend /out emitSingleAtomLit /dcTypeAtomDc /d.
         case noneLit: bufPush /out /dcContextualOptionNone.
         case binding em3PatBind/pb:
             bufPush /out /dcPatternBinding.
-            emitSigilMode /out field /pb mode:.
-            emitIdentDcs /out field /pb name:.
-        case scopedConst em3ScopedRef/sr: emitScopedRef /out /sr.
+            bufExtend /out emitSigilMode field /pb mode:.
+            bufExtend /out emitIdentDcs field /pb name:.
+        case scopedConst em3ScopedRef/sr:
+            bufExtend /out emitScopedRef /sr.
         case tuplePats l/em3Pat/ps:
             bufPush /out /dcBeginTuple.
             bufExtend /out tokDcNumberU64 len /ps.
             immu u64/n len /ps.
             let u64/i u64:0.
             while lt /i /n
-                if gt /i u64:0
-                    bufPush /out /dcListElementSeparator.
+                if gt /i u64:0 } bufPush /out /dcListElementSeparator.
                 match get /ps /i
                     case none: break.
-                    case some em3Pat/p: emitEm3Pat /out /p.
+                    case some em3Pat/p: bufExtend /out emitEm3Pat /p.
                 set /i wrapAdd /i u64:1.
             bufPush /out /dcEndTuple.
         case ctorPat em3CtorPatData/cp:
             bufPush /out /dcBeginConstructorPat.
             match field /cp headType:
-                case some em3Type/ht: emitEm3Type /out /ht.
+                case some em3Type/ht: bufExtend /out emitEm3Type /ht.
                 case none:
                     match field /cp headScoped:
                         case some em3ScopedRef/hs:
-                            emitScopedRef /out /hs.
-                        case none: emitSym /out field /cp headSym:.
+                            bufExtend /out emitScopedRef /hs.
+                        case none:
+                            bufExtend /out emitSym field /cp headSym:.
             foreach em3PatField/pf: field /cp fields:
                 match field /pf fieldName:
-                    case none: emitEm3Pat /out field /pf pat:.
+                    case none:
+                        bufExtend /out emitEm3Pat field /pf pat:.
                     case some em3Sym/fnm:
                         bufPush /out /dcEm3NamedArg.
-                        emitSym /out /fnm.
-                        emitEm3Pat /out field /pf pat:.
+                        bufExtend /out emitSym /fnm.
+                        bufExtend /out emitEm3Pat field /pf pat:.
             bufPush /out /dcEndConstructorPat.
         case seqPats l/em3SeqPatItem/items:
             bufPush /out /dcBeginSequencePat.
             foreach em3SeqPatItem/it: /items
                 match /it
-                    case elem em3Pat/ep: emitEm3Pat /out /ep.
+                    case elem em3Pat/ep:
+                        bufExtend /out emitEm3Pat /ep.
                     case rest option/em3PatBind/ob:
                         bufPush /out /dcSequenceRestPat.
                         match /ob
-                            case none:
-                                bufPush /out /dcOptionalAbsent.
+                            case none: bufPush /out /dcOptionalAbsent.
                             case some em3PatBind/pb:
                                 bufPush /out /dcPatternBinding.
-                                emitSigilMode /out field /pb mode:.
-                                emitIdentDcs /out field /pb name:.
+                                bufExtend /out
+                                    emitSigilMode field /pb mode:.
+                                bufExtend /out
+                                    emitIdentDcs field /pb name:.
             bufPush /out /dcEndSequencePat.
+    bufFreeze /out.

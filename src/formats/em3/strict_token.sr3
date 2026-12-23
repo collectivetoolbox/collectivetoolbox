@@ -142,8 +142,7 @@ pub v/sTok/mkSTok sTokKind/kind em3Span/span b/sp b/ls
 : Returns `true` iff `d` matches ASCII `pat` case-insensitively.
 pub v/b/dcsEqAsciiIgnoreCase dcs/d l/u8/pat
     immu u64/n len /d.
-    if ne /n len /pat
-        return false.
+    if ne /n len /pat } } return false.
     let u64/i u64:0.
     while lt /i /n
         immu dc/ch
@@ -151,8 +150,7 @@ pub v/b/dcsEqAsciiIgnoreCase dcs/d l/u8/pat
                 case none: return false.
                 case some dc/c: /c.
         immu u128/u u128FromDc /ch.
-        if gt /u u128:127
-            return false.
+        if gt /u u128:127 } return false.
         immu u8/pb
             match get /pat /i
                 case none: return false.
@@ -168,16 +166,14 @@ pub v/b/dcsEqAsciiIgnoreCase dcs/d l/u8/pat
                 wrapAdd /pu u128:32.
             else
                 /pu.
-        if ne /al /pl
-            return false.
+        if ne /al /pl } return false.
         set /i wrapAdd /i u64:1.
     true.
 
 : Returns `true` iff `d` matches exact ASCII bytes `pat`.
 pub v/b/dcsEqAsciiExact dcs/d l/u8/pat
     immu u64/n len /d.
-    if ne /n len /pat
-        return false.
+    if ne /n len /pat } } return false.
     let u64/i u64:0.
     while lt /i /n
         immu dc/ch
@@ -188,7 +184,6 @@ pub v/b/dcsEqAsciiExact dcs/d l/u8/pat
             match get /pat /i
                 case none: return false.
                 case some u8/b: /b.
-        if ne u128FromDc /ch } conv u128: /pb
-            return false.
+        if ne u128FromDc /ch } conv u128: /pb } } return false.
         set /i wrapAdd /i u64:1.
     true.

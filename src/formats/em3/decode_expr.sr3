@@ -20,7 +20,8 @@
 : <https://www.gnu.org/licenses/>.
 
 : Total prefix Token-Dc (`l/dc`) decoder for EM3 expressions,
-: statements, declarations, and modules (`std/formats/em3/decode_expr`).
+: statements, declarations, and modules
+: (`std/formats/em3/decode_expr`).
 ns std/formats/em3/decode_expr.
 use std/formats/stager/decode_prim:
     dcStep optDcStep boolStep u64Step bytesStep shortSidAt
@@ -167,7 +168,8 @@ v/result/em3ParamsStep/readParams l/dc/toks u64/pos
             set /p field /df nextPos:.
             set /go false.
         elif eq /sid u32:2256
-            immu em3SigilStep/md readSigilMode? /toks wrapAdd /p u64:1.
+            immu em3SigilStep/md
+                readSigilMode? /toks wrapAdd /p u64:1.
             immu em3TypeStep/ty readEm3Type? /toks field /md nextPos:.
             immu dcsStep/nm readIdentDcs? /toks field /ty nextPos:.
             immu em3OptExprStep/df
@@ -224,7 +226,8 @@ pub v/result/em3FnStep/readFnDecl l/dc/toks u64/pos
     immu boolStep/pb readBoolTok? /toks /p.
     immu optDcStep/id readOptAtomDc? /toks field /pb nextPos:.
     immu em3SymStep/nm readEm3Sym? /toks field /id nextPos:.
-    immu em3GenListStep/gs readGenericParams? /toks field /nm nextPos:.
+    immu em3GenListStep/gs
+        readGenericParams? /toks field /nm nextPos:.
     immu em3ParamsStep/ps readParams? /toks field /gs nextPos:.
     immu em3TypeStep/rt readEm3Type? /toks field /ps nextPos:.
     immu em3ModListStep/ms readRoutineMods? /toks field /rt nextPos:.
@@ -241,7 +244,8 @@ pub v/result/em3FnStep/readFnDecl l/dc/toks u64/pos
                 set /p field /ie nextPos:.
             set /p wrapAdd /p u64:1.
             immu em3OptExprStep/ex readOptExpr? /toks /p.
-            set /p expectShortSid? /toks field /ex nextPos: } u32:2210.
+            set /p
+                expectShortSid? /toks field /ex nextPos: } u32:2210.
             bufPush /tcs
                 structNew em3TestCase:
                     inputs: bufFreeze /ins
@@ -277,7 +281,8 @@ pub v/result/em3StructStep/readStructDecl l/dc/toks u64/pos
     immu boolStep/pb readBoolTok? /toks /p.
     immu optDcStep/id readOptAtomDc? /toks field /pb nextPos:.
     immu em3SymStep/nm readEm3Sym? /toks field /id nextPos:.
-    immu em3GenListStep/gs readGenericParams? /toks field /nm nextPos:.
+    immu em3GenListStep/gs
+        readGenericParams? /toks field /nm nextPos:.
     set /p field /gs nextPos:.
     let buf/em3FieldDecl/fs bufNew em3FieldDecl: u64:4.
     while eq shortSidAt /toks /p } u32:2268
@@ -317,7 +322,8 @@ pub v/result/em3EnumStep/readEnumDecl l/dc/toks u64/pos
     immu boolStep/ind readBoolTok? /toks field /pb nextPos:.
     immu optDcStep/id readOptAtomDc? /toks field /ind nextPos:.
     immu em3SymStep/nm readEm3Sym? /toks field /id nextPos:.
-    immu em3GenListStep/gs readGenericParams? /toks field /nm nextPos:.
+    immu em3GenListStep/gs
+        readGenericParams? /toks field /nm nextPos:.
     set /p field /gs nextPos:.
     let buf/em3VariantDecl/vs bufNew em3VariantDecl: u64:4.
     while eq shortSidAt /toks /p } u32:2271
@@ -363,7 +369,8 @@ pub v/result/em3NominalStep/readNominalDecl l/dc/toks u64/pos
     immu boolStep/op readBoolTok? /toks field /pb nextPos:.
     immu optDcStep/id readOptAtomDc? /toks field /op nextPos:.
     immu em3SymStep/nm readEm3Sym? /toks field /id nextPos:.
-    immu em3GenListStep/gs readGenericParams? /toks field /nm nextPos:.
+    immu em3GenListStep/gs
+        readGenericParams? /toks field /nm nextPos:.
     immu em3TypeStep/rt readEm3Type? /toks field /gs nextPos:.
     immu atomListStep/ds readAtomList? /toks field /rt nextPos:.
     immu em3OptExprStep/wh readOptExpr? /toks field /ds nextPos:.
@@ -392,7 +399,8 @@ pub v/result/em3AliasStep/readAliasDecl l/dc/toks u64/pos
     immu boolStep/pb readBoolTok? /toks /p.
     immu optDcStep/id readOptAtomDc? /toks field /pb nextPos:.
     immu em3SymStep/nm readEm3Sym? /toks field /id nextPos:.
-    immu em3GenListStep/gs readGenericParams? /toks field /nm nextPos:.
+    immu em3GenListStep/gs
+        readGenericParams? /toks field /nm nextPos:.
     immu em3TypeStep/tt readEm3Type? /toks field /gs nextPos:.
     immu u64/pEnd expectShortSid? /toks field /tt nextPos: } u32:2276.
     result/em3AliasStep:ok
@@ -499,8 +507,7 @@ pub v/result/em3ExprStep/readEm3Expr l/dc/toks u64/pos
                             zeroSpan
                     nextPos: field /is nextPos:
                 }.
-    if eq /sid u32:260
-        return readLitExpr /toks /pos.
+    if eq /sid u32:260 } return readLitExpr /toks /pos.
     if eq /sid u32:203
         immu bytesStep/bs readBinaryBytes? /toks /pos.
         return
@@ -516,7 +523,10 @@ pub v/result/em3ExprStep/readEm3Expr l/dc/toks u64/pos
         return
             result/em3ExprStep:ok
                 structNew em3ExprStep:
-                    val: mkEm3Expr em3ExprKind:coreErrLit /head } zeroSpan
+                    val:
+                        mkEm3Expr
+                            em3ExprKind:coreErrLit /head
+                            zeroSpan
                     nextPos: /p1
                 }.
     if eq /sid u32:2286
@@ -600,12 +610,9 @@ v/result/em3ExprStep/readLitExpr l/dc/toks u64/pos
 v/result/em3ExprStep/readEm3ExprCompound l/dc/toks u64/pos dc/head
         u32/sid
     immu u64/p1 wrapAdd /pos u64:1.
-    if eq /sid u32:2293
-        return readCallExpr /toks /p1.
-    if eq /sid u32:2295
-        return readMethodCallExpr /toks /p1.
-    if eq /sid u32:2299
-        return readInterpExpr /toks /p1.
+    if eq /sid u32:2293 } return readCallExpr /toks /p1.
+    if eq /sid u32:2295 } return readMethodCallExpr /toks /p1.
+    if eq /sid u32:2299 } return readInterpExpr /toks /p1.
     if eq /sid u32:2303
         immu em3OptTypeStep/et readOptEm3Type? /toks /p1.
         let u64/p field /et nextPos:.
@@ -627,10 +634,8 @@ v/result/em3ExprStep/readEm3ExprCompound l/dc/toks u64/pos dc/head
                             zeroSpan
                     nextPos: wrapAdd /p u64:1
                 }.
-    if eq /sid u32:2305
-        return readMapExpr /toks /p1.
-    if eq /sid u32:2215
-        return readTupleExpr /toks /p1.
+    if eq /sid u32:2305 } return readMapExpr /toks /p1.
+    if eq /sid u32:2215 } return readTupleExpr /toks /p1.
     if eq /sid u32:2235
         immu em3OptTypeStep/et readOptEm3Type? /toks /p1.
         immu em3ExprStep/vl readEm3Expr? /toks field /et nextPos:.
@@ -642,14 +647,16 @@ v/result/em3ExprStep/readEm3ExprCompound l/dc/toks u64/pos dc/head
                             em3ExprKind:optSome
                                 structNew em3OptSomeData:
                                     elemType: field /et val:
-                                    valBox: l/em3Expr: field /vl val: } }
+                                    valBox:
+                                        l/em3Expr: field /vl val: } }
                                 }
                             zeroSpan
                     nextPos: field /vl nextPos:
                 }.
     if or eq /sid u32:2308 } eq /sid u32:2309
         immu em3OptTypeStep/ot readOptEm3Type? /toks /p1.
-        immu em3OptTypeStep/et readOptEm3Type? /toks field /ot nextPos:.
+        immu em3OptTypeStep/et
+            readOptEm3Type? /toks field /ot nextPos:.
         immu em3ExprStep/vl readEm3Expr? /toks field /et nextPos:.
         return
             result/em3ExprStep:ok
@@ -661,7 +668,8 @@ v/result/em3ExprStep/readEm3ExprCompound l/dc/toks u64/pos dc/head
                                     isErr: eq /sid u32:2309
                                     okType: field /ot val:
                                     errType: field /et val:
-                                    valBox: l/em3Expr: field /vl val: } }
+                                    valBox:
+                                        l/em3Expr: field /vl val: } }
                                 }
                             zeroSpan
                     nextPos: field /vl nextPos:
@@ -705,9 +713,12 @@ v/result/em3ExprStep/readEm3ExprCompound l/dc/toks u64/pos dc/head
                         mkEm3Expr
                             em3ExprKind:ifExpr
                                 structNew em3IfData:
-                                    condBox: l/em3Expr: field /c val: } }
-                                    thenBox: l/em3Expr: field /t val: } }
-                                    elseBox: l/em3Expr: field /el val: } }
+                                    condBox:
+                                        l/em3Expr: field /c val: } }
+                                    thenBox:
+                                        l/em3Expr: field /t val: } }
+                                    elseBox:
+                                        l/em3Expr: field /el val: } }
                                 }
                             zeroSpan
                     nextPos: field /el nextPos:
@@ -716,11 +727,9 @@ v/result/em3ExprStep/readEm3ExprCompound l/dc/toks u64/pos dc/head
 
 : Decodes remaining control-flow, binding, assignment, declaration,
 : and operator expressions.
-v/result/em3ExprStep/readEm3ExprMore l/dc/toks u64/pos dc/head
-        u32/sid
+v/result/em3ExprStep/readEm3ExprMore l/dc/toks u64/pos dc/head u32/sid
     immu u64/p1 wrapAdd /pos u64:1.
-    if eq /sid u32:2460
-        return readMatchExpr /toks /p1.
+    if eq /sid u32:2460 } return readMatchExpr /toks /p1.
     if or eq /sid u32:2464 } or eq /sid u32:2465 } eq /sid u32:2466
         return readLoopExpr /toks /p1 /sid.
     if or eq /sid u32:2468 } eq /sid u32:2469
@@ -761,7 +770,10 @@ v/result/em3ExprStep/readEm3ExprMore l/dc/toks u64/pos dc/head
         return
             result/em3ExprStep:ok
                 structNew em3ExprStep:
-                    val: mkEm3Expr em3ExprKind:retExpr field /rv box: } } zeroSpan
+                    val:
+                        mkEm3Expr
+                            em3ExprKind:retExpr field /rv box:
+                            zeroSpan
                     nextPos: field /rv nextPos:
                 }.
     if eq /sid u32:2470
@@ -776,8 +788,7 @@ v/result/em3ExprStep/readEm3ExprMore l/dc/toks u64/pos dc/head
                             zeroSpan
                     nextPos: field /tv nextPos:
                 }.
-    if eq /sid u32:2471
-        return readTryExpr /toks /p1.
+    if eq /sid u32:2471 } return readTryExpr /toks /p1.
     if eq /sid u32:2474
         immu boolStep/ie readBoolTok? /toks /p1.
         immu em3ExprStep/bd readEm3Expr? /toks field /ie nextPos:.
@@ -789,17 +800,16 @@ v/result/em3ExprStep/readEm3ExprMore l/dc/toks u64/pos dc/head
                             em3ExprKind:deferExpr
                                 structNew em3DeferData:
                                     isErrDefer: field /ie val:
-                                    bodyBox: l/em3Expr: field /bd val: } }
+                                    bodyBox:
+                                        l/em3Expr: field /bd val: } }
                                 }
                             zeroSpan
                     nextPos: field /bd nextPos:
                 }.
-    if eq /sid u32:2254
-        return readClosureExpr /toks /p1.
+    if eq /sid u32:2254 } return readClosureExpr /toks /p1.
     if or eq /sid u32:2281 } eq /sid u32:2282
         return readBindExpr /toks /p1 eq /sid u32:2282.
-    if eq /sid u32:2283
-        return readDestructExpr /toks /p1.
+    if eq /sid u32:2283 } return readDestructExpr /toks /p1.
     if or eq /sid u32:2289 } eq /sid u32:2290
         return readAssignExpr /toks /p1 eq /sid u32:2290.
     if eq /sid u32:643
@@ -818,8 +828,10 @@ v/result/em3ExprStep/readEm3ExprMore l/dc/toks u64/pos dc/head
                             em3ExprKind:rangeLit
                                 structNew em3RangeData:
                                     inclusive: /inc
-                                    startBox: l/em3Expr: field /st val: } }
-                                    endBox: l/em3Expr: field /en val: } }
+                                    startBox:
+                                        l/em3Expr: field /st val: } }
+                                    endBox:
+                                        l/em3Expr: field /en val: } }
                                 }
                             zeroSpan
                     nextPos: field /en nextPos:
@@ -834,7 +846,8 @@ v/result/em3ExprStep/readEm3ExprMore l/dc/toks u64/pos dc/head
                         mkEm3Expr
                             em3ExprKind:frameSubdoc
                                 structNew em3FrameData:
-                                    valBox: l/em3Expr: field /vl val: } }
+                                    valBox:
+                                        l/em3Expr: field /vl val: } }
                                     optsBox: field /op box:
                                 }
                             zeroSpan
@@ -855,15 +868,18 @@ v/result/em3ExprStep/readEm3ExprMore l/dc/toks u64/pos dc/head
 
 : Decodes local declarations, field ops, typed ops, and unary/binary/
 : ternary builtin operators.
-v/result/em3ExprStep/readEm3ExprDeclsAndOps l/dc/toks u64/pos
-        dc/head u32/sid
+v/result/em3ExprStep/readEm3ExprDeclsAndOps l/dc/toks u64/pos dc/head
+        u32/sid
     immu u64/p1 wrapAdd /pos u64:1.
     if eq /sid u32:2252
         immu em3FnStep/s readFnDecl? /toks /pos.
         return
             result/em3ExprStep:ok
                 structNew em3ExprStep:
-                    val: mkEm3Expr em3ExprKind:localFn field /s val: } } zeroSpan
+                    val:
+                        mkEm3Expr
+                            em3ExprKind:localFn field /s val:
+                            zeroSpan
                     nextPos: field /s nextPos:
                 }.
     if eq /sid u32:2266
@@ -936,7 +952,8 @@ v/result/em3ExprStep/readEm3ExprDeclsAndOps l/dc/toks u64/pos
         immu em3ExprStep/bs readEm3Expr? /toks /p1.
         immu em3SymStep/fnm readEm3Sym? /toks field /bs nextPos:.
         if eq /sid u32:2550
-            immu em3ExprStep/vl readEm3Expr? /toks field /fnm nextPos:.
+            immu em3ExprStep/vl
+                readEm3Expr? /toks field /fnm nextPos:.
             return
                 result/em3ExprStep:ok
                     structNew em3ExprStep:
@@ -944,9 +961,15 @@ v/result/em3ExprStep/readEm3ExprDeclsAndOps l/dc/toks u64/pos
                             mkEm3Expr
                                 em3ExprKind:namedField
                                     structNew em3NamedFieldData:
-                                        baseBox: l/em3Expr: field /bs val: } }
+                                        baseBox:
+                                            l/em3Expr:
+                                                field /bs val:
+                                            }
                                         fieldSym: field /fnm val:
-                                        valBox: l/em3Expr: field /vl val: } }
+                                        valBox:
+                                            l/em3Expr:
+                                                field /vl val:
+                                            }
                                     }
                                 zeroSpan
                         nextPos: field /vl nextPos:
@@ -958,7 +981,8 @@ v/result/em3ExprStep/readEm3ExprDeclsAndOps l/dc/toks u64/pos
                         mkEm3Expr
                             em3ExprKind:namedField
                                 structNew em3NamedFieldData:
-                                    baseBox: l/em3Expr: field /bs val: } }
+                                    baseBox:
+                                        l/em3Expr: field /bs val: } }
                                     fieldSym: field /fnm val:
                                     valBox: l/em3Expr: }
                                 }
@@ -977,9 +1001,15 @@ v/result/em3ExprStep/readEm3ExprDeclsAndOps l/dc/toks u64/pos
                             mkEm3Expr
                                 em3ExprKind:posField
                                     structNew em3PosFieldData:
-                                        baseBox: l/em3Expr: field /bs val: } }
+                                        baseBox:
+                                            l/em3Expr:
+                                                field /bs val:
+                                            }
                                         index: field /ix val:
-                                        valBox: l/em3Expr: field /vl val: } }
+                                        valBox:
+                                            l/em3Expr:
+                                                field /vl val:
+                                            }
                                     }
                                 zeroSpan
                         nextPos: field /vl nextPos:
@@ -991,7 +1021,8 @@ v/result/em3ExprStep/readEm3ExprDeclsAndOps l/dc/toks u64/pos
                         mkEm3Expr
                             em3ExprKind:posField
                                 structNew em3PosFieldData:
-                                    baseBox: l/em3Expr: field /bs val: } }
+                                    baseBox:
+                                        l/em3Expr: field /bs val: } }
                                     index: field /ix val:
                                     valBox: l/em3Expr: }
                                 }
@@ -1009,7 +1040,8 @@ v/result/em3ExprStep/readEm3ExprDeclsAndOps l/dc/toks u64/pos
                             em3ExprKind:typedOp
                                 structNew em3TypedOpData:
                                     opDc: /head
-                                    exprBox: l/em3Expr: field /ex val: } }
+                                    exprBox:
+                                        l/em3Expr: field /ex val: } }
                                     targetType: field /ty val:
                                 }
                             zeroSpan
@@ -1044,7 +1076,8 @@ v/result/em3ExprStep/readEm3ExprDeclsAndOps l/dc/toks u64/pos
                             em3ExprKind:unary
                                 structNew em3UnaryData:
                                     opDc: /head
-                                    operandBox: l/em3Expr: field /op val: } }
+                                    operandBox:
+                                        l/em3Expr: field /op val: } }
                                 }
                             zeroSpan
                     nextPos: field /op nextPos:
@@ -1060,8 +1093,10 @@ v/result/em3ExprStep/readEm3ExprDeclsAndOps l/dc/toks u64/pos
                             em3ExprKind:binary
                                 structNew em3BinaryData:
                                     opDc: /head
-                                    lhsBox: l/em3Expr: field /a val: } }
-                                    rhsBox: l/em3Expr: field /b val: } }
+                                    lhsBox:
+                                        l/em3Expr: field /a val: } }
+                                    rhsBox:
+                                        l/em3Expr: field /b val: } }
                                 }
                             zeroSpan
                     nextPos: field /b nextPos:
@@ -1244,15 +1279,17 @@ v/result/em3ExprStep/readTupleExpr l/dc/toks u64/pos
     let buf/em3Expr/es bufNew em3Expr: field /ln val:.
     let b/first true.
     while ne shortSidAt /toks /p } u32:2216
-        if not /first
-            set /p expectShortSid? /toks /p u32:312.
+        if not /first } set /p expectShortSid? /toks /p u32:312.
         set /first false.
         immu em3ExprStep/e readEm3Expr? /toks /p.
         bufPush /es field /e val:.
         set /p field /e nextPos:.
     result/em3ExprStep:ok
         structNew em3ExprStep:
-            val: mkEm3Expr em3ExprKind:tupleLit bufFreeze /es } } zeroSpan
+            val:
+                mkEm3Expr
+                    em3ExprKind:tupleLit bufFreeze /es
+                    zeroSpan
             nextPos: wrapAdd /p u64:1
         }.
 
@@ -1271,7 +1308,10 @@ v/result/em3ExprStep/readMatchExpr l/dc/toks u64/pos
         while /go
             match readEm3Pat /toks /p
                 case ok em3PatStep/ps1:
-                    if eq shortSidAt /toks field /ps1 nextPos: } } u32:2463
+                    if
+                        eq
+                            shortSidAt /toks field /ps1 nextPos:
+                            u32:2463
                         immu em3ExprStep/be readEm3Expr? /toks /p.
                         set /lastE l/em3Expr: field /be val: } }.
                         set /p field /be nextPos:.
@@ -1281,7 +1321,10 @@ v/result/em3ExprStep/readMatchExpr l/dc/toks u64/pos
                         set /p field /ps1 nextPos:.
                 case err error/_e:
                     immu em3ExprStep/ee readEm3Expr? /toks /p.
-                    if eq shortSidAt /toks field /ee nextPos: } } u32:2463
+                    if
+                        eq
+                            shortSidAt /toks field /ee nextPos:
+                            u32:2463
                         set /lastE l/em3Expr: field /ee val: } }.
                         set /p field /ee nextPos:.
                         set /go false.
@@ -1307,7 +1350,8 @@ v/result/em3ExprStep/readMatchExpr l/dc/toks u64/pos
                 mkEm3Expr
                     em3ExprKind:matchExpr
                         structNew em3MatchData:
-                            scrutineeBox: l/em3Expr: field /sc val: } }
+                            scrutineeBox:
+                                l/em3Expr: field /sc val: } }
                             arms: bufFreeze /arms
                             elseBox: field /el box:
                         }
@@ -1334,7 +1378,8 @@ v/result/em3ExprStep/readLoopExpr l/dc/toks u64/pos u32/sid
                                     keySlot: option/em3BindSlot:none
                                     valSlot: option/em3BindSlot:none
                                     condOrIterBox: l/em3Expr: }
-                                    bodyBox: l/em3Expr: field /bd val: } }
+                                    bodyBox:
+                                        l/em3Expr: field /bd val: } }
                                     elseBox: l/em3Expr: }
                                 }
                             zeroSpan
@@ -1356,8 +1401,10 @@ v/result/em3ExprStep/readLoopExpr l/dc/toks u64/pos u32/sid
                                     checkedPull: false
                                     keySlot: option/em3BindSlot:none
                                     valSlot: option/em3BindSlot:none
-                                    condOrIterBox: l/em3Expr: field /cd val: } }
-                                    bodyBox: l/em3Expr: field /bd val: } }
+                                    condOrIterBox:
+                                        l/em3Expr: field /cd val: } }
+                                    bodyBox:
+                                        l/em3Expr: field /bd val: } }
                                     elseBox: field /el box:
                                 }
                             zeroSpan
@@ -1388,8 +1435,10 @@ v/result/em3ExprStep/readLoopExpr l/dc/toks u64/pos u32/sid
                             label: field /lb val:
                             checkedPull: field /cp val:
                             keySlot: /ks
-                            valSlot: option/em3BindSlot:some field /vs val:
-                            condOrIterBox: l/em3Expr: field /it val: } }
+                            valSlot:
+                                option/em3BindSlot:some field /vs val:
+                            condOrIterBox:
+                                l/em3Expr: field /it val: } }
                             bodyBox: l/em3Expr: field /bd val: } }
                             elseBox: field /el box:
                         }
@@ -1544,8 +1593,10 @@ v/result/em3ExprStep/readAssignExpr l/dc/toks u64/pos b/isCompound
                                 structNew em3AssignData:
                                     opDc: option/dc:none
                                     propagate: false
-                                    placeBox: l/em3Expr: field /pl val: } }
-                                    rhsBox: l/em3Expr: field /rh val: } }
+                                    placeBox:
+                                        l/em3Expr: field /pl val: } }
+                                    rhsBox:
+                                        l/em3Expr: field /rh val: } }
                                 }
                             zeroSpan
                     nextPos: field /rh nextPos:
@@ -1615,7 +1666,8 @@ pub v/result/em3ModItemStep/readModItem l/dc/toks u64/pos
         let buf/em3UseItem/its bufNew em3UseItem: u64:4.
         while eq shortSidAt /toks /p } u32:2197
             immu em3SymStep/it readEm3Sym? /toks wrapAdd /p u64:1.
-            immu optDcsStep/al readOptIdentDcs? /toks field /it nextPos:.
+            immu optDcsStep/al
+                readOptIdentDcs? /toks field /it nextPos:.
             bufPush /its
                 structNew em3UseItem:
                     item: field /it val:
@@ -1762,7 +1814,8 @@ pub v/result/em3ModStep/decodeEm3ModuleAt l/dc/toks u64/pos
             immu em3TypeStep/rt readEm3Type? /toks field /ps nextPos:.
             immu em3ModListStep/ms
                 readRoutineMods? /toks field /rt nextPos:.
-            set /p expectShortSid? /toks field /ms nextPos: } u32:2251.
+            set /p
+                expectShortSid? /toks field /ms nextPos: } u32:2251.
             option/em3FileSig:some
                 structNew em3FileSig:
                     params: field /ps params:

@@ -36,48 +36,86 @@ pub struct spelledStep:
 : Maps a NATO phonetic word to its lowercase ASCII letter (`97..122`),
 : or `none` if unrecognized.
 pub v/option/u8/natoLetter dcs/word
-    if dcsEqAsciiIgnoreCase /word b"alpha" } return option/u8:some u8:97.
-    if dcsEqAsciiIgnoreCase /word b"alfa" } return option/u8:some u8:97.
-    if dcsEqAsciiIgnoreCase /word b"bravo" } return option/u8:some u8:98.
-    if dcsEqAsciiIgnoreCase /word b"charlie" } return option/u8:some u8:99.
-    if dcsEqAsciiIgnoreCase /word b"delta" } return option/u8:some u8:100.
-    if dcsEqAsciiIgnoreCase /word b"echo" } return option/u8:some u8:101.
-    if dcsEqAsciiIgnoreCase /word b"foxtrot" } return option/u8:some u8:102.
-    if dcsEqAsciiIgnoreCase /word b"golf" } return option/u8:some u8:103.
-    if dcsEqAsciiIgnoreCase /word b"hotel" } return option/u8:some u8:104.
-    if dcsEqAsciiIgnoreCase /word b"india" } return option/u8:some u8:105.
-    if dcsEqAsciiIgnoreCase /word b"juliet" } return option/u8:some u8:106.
-    if dcsEqAsciiIgnoreCase /word b"juliett" } return option/u8:some u8:106.
-    if dcsEqAsciiIgnoreCase /word b"kilo" } return option/u8:some u8:107.
-    if dcsEqAsciiIgnoreCase /word b"lima" } return option/u8:some u8:108.
-    if dcsEqAsciiIgnoreCase /word b"mike" } return option/u8:some u8:109.
-    if dcsEqAsciiIgnoreCase /word b"november" } return option/u8:some u8:110.
-    if dcsEqAsciiIgnoreCase /word b"oscar" } return option/u8:some u8:111.
-    if dcsEqAsciiIgnoreCase /word b"papa" } return option/u8:some u8:112.
-    if dcsEqAsciiIgnoreCase /word b"quebec" } return option/u8:some u8:113.
-    if dcsEqAsciiIgnoreCase /word b"romeo" } return option/u8:some u8:114.
-    if dcsEqAsciiIgnoreCase /word b"sierra" } return option/u8:some u8:115.
-    if dcsEqAsciiIgnoreCase /word b"tango" } return option/u8:some u8:116.
-    if dcsEqAsciiIgnoreCase /word b"uniform" } return option/u8:some u8:117.
-    if dcsEqAsciiIgnoreCase /word b"victor" } return option/u8:some u8:118.
-    if dcsEqAsciiIgnoreCase /word b"whiskey" } return option/u8:some u8:119.
-    if dcsEqAsciiIgnoreCase /word b"xray" } return option/u8:some u8:120.
-    if dcsEqAsciiIgnoreCase /word b"yankee" } return option/u8:some u8:121.
-    if dcsEqAsciiIgnoreCase /word b"zulu" } return option/u8:some u8:122.
+    if dcsEqAsciiIgnoreCase /word b"alpha"
+        return option/u8:some u8:97.
+    if dcsEqAsciiIgnoreCase /word b"alfa"
+        return option/u8:some u8:97.
+    if dcsEqAsciiIgnoreCase /word b"bravo"
+        return option/u8:some u8:98.
+    if dcsEqAsciiIgnoreCase /word b"charlie"
+        return option/u8:some u8:99.
+    if dcsEqAsciiIgnoreCase /word b"delta"
+        return option/u8:some u8:100.
+    if dcsEqAsciiIgnoreCase /word b"echo"
+        return option/u8:some u8:101.
+    if dcsEqAsciiIgnoreCase /word b"foxtrot"
+        return option/u8:some u8:102.
+    if dcsEqAsciiIgnoreCase /word b"golf"
+        return option/u8:some u8:103.
+    if dcsEqAsciiIgnoreCase /word b"hotel"
+        return option/u8:some u8:104.
+    if dcsEqAsciiIgnoreCase /word b"india"
+        return option/u8:some u8:105.
+    if dcsEqAsciiIgnoreCase /word b"juliet"
+        return option/u8:some u8:106.
+    if dcsEqAsciiIgnoreCase /word b"juliett"
+        return option/u8:some u8:106.
+    if dcsEqAsciiIgnoreCase /word b"kilo"
+        return option/u8:some u8:107.
+    if dcsEqAsciiIgnoreCase /word b"lima"
+        return option/u8:some u8:108.
+    if dcsEqAsciiIgnoreCase /word b"mike"
+        return option/u8:some u8:109.
+    if dcsEqAsciiIgnoreCase /word b"november"
+        return option/u8:some u8:110.
+    if dcsEqAsciiIgnoreCase /word b"oscar"
+        return option/u8:some u8:111.
+    if dcsEqAsciiIgnoreCase /word b"papa"
+        return option/u8:some u8:112.
+    if dcsEqAsciiIgnoreCase /word b"quebec"
+        return option/u8:some u8:113.
+    if dcsEqAsciiIgnoreCase /word b"romeo"
+        return option/u8:some u8:114.
+    if dcsEqAsciiIgnoreCase /word b"sierra"
+        return option/u8:some u8:115.
+    if dcsEqAsciiIgnoreCase /word b"tango"
+        return option/u8:some u8:116.
+    if dcsEqAsciiIgnoreCase /word b"uniform"
+        return option/u8:some u8:117.
+    if dcsEqAsciiIgnoreCase /word b"victor"
+        return option/u8:some u8:118.
+    if dcsEqAsciiIgnoreCase /word b"whiskey"
+        return option/u8:some u8:119.
+    if dcsEqAsciiIgnoreCase /word b"xray"
+        return option/u8:some u8:120.
+    if dcsEqAsciiIgnoreCase /word b"yankee"
+        return option/u8:some u8:121.
+    if dcsEqAsciiIgnoreCase /word b"zulu"
+        return option/u8:some u8:122.
     option/u8:none.
 
 : Maps a spoken digit word (`zero`..`nine`) to ASCII `'0'..'9'`.
 pub v/option/u8/spokenDigit dcs/word
-    if dcsEqAsciiIgnoreCase /word b"zero" } return option/u8:some u8:48.
-    if dcsEqAsciiIgnoreCase /word b"one" } return option/u8:some u8:49.
-    if dcsEqAsciiIgnoreCase /word b"two" } return option/u8:some u8:50.
-    if dcsEqAsciiIgnoreCase /word b"three" } return option/u8:some u8:51.
-    if dcsEqAsciiIgnoreCase /word b"four" } return option/u8:some u8:52.
-    if dcsEqAsciiIgnoreCase /word b"five" } return option/u8:some u8:53.
-    if dcsEqAsciiIgnoreCase /word b"six" } return option/u8:some u8:54.
-    if dcsEqAsciiIgnoreCase /word b"seven" } return option/u8:some u8:55.
-    if dcsEqAsciiIgnoreCase /word b"eight" } return option/u8:some u8:56.
-    if dcsEqAsciiIgnoreCase /word b"nine" } return option/u8:some u8:57.
+    if dcsEqAsciiIgnoreCase /word b"zero"
+        return option/u8:some u8:48.
+    if dcsEqAsciiIgnoreCase /word b"one"
+        return option/u8:some u8:49.
+    if dcsEqAsciiIgnoreCase /word b"two"
+        return option/u8:some u8:50.
+    if dcsEqAsciiIgnoreCase /word b"three"
+        return option/u8:some u8:51.
+    if dcsEqAsciiIgnoreCase /word b"four"
+        return option/u8:some u8:52.
+    if dcsEqAsciiIgnoreCase /word b"five"
+        return option/u8:some u8:53.
+    if dcsEqAsciiIgnoreCase /word b"six"
+        return option/u8:some u8:54.
+    if dcsEqAsciiIgnoreCase /word b"seven"
+        return option/u8:some u8:55.
+    if dcsEqAsciiIgnoreCase /word b"eight"
+        return option/u8:some u8:56.
+    if dcsEqAsciiIgnoreCase /word b"nine"
+        return option/u8:some u8:57.
     option/u8:none.
 
 : Skips ASCII whitespace starting at `pos`.
@@ -88,10 +126,7 @@ v/u64/skipWs dcs/src u64/pos
         match get /src /i
             case none: break.
             case some dc/ch:
-                if isSpaceDc /ch
-                    set /i wrapAdd /i u64:1.
-                else
-                    break.
+                if isSpaceDc /ch } set /i wrapAdd /i u64:1 } } break.
     /i.
 
 : Reads one whitespace-delimited word from `src` starting at `pos`.
@@ -103,8 +138,7 @@ v/spelledStep/readWord dcs/src u64/pos
         match get /src /i
             case none: break.
             case some dc/ch:
-                if isSpaceDc /ch
-                    break.
+                if isSpaceDc /ch } break.
                 set /i wrapAdd /i u64:1.
     immu dcs/w
         match slice /src /st /i
@@ -165,14 +199,16 @@ pub v/result/spelledStep/scanSpelledIdentBody dcs/src u64/pos
         elif dcsEqAsciiIgnoreCase /w b"digit"
             immu spelledStep/dw readWord /src /p.
             set /p field /dw nextPos:.
-            immu u8/dg okOr? spokenDigit field /dw text: } } error:parseFailure.
+            immu u8/dg
+                okOr?
+                    spokenDigit field /dw text:
+                    error:parseFailure.
             bufPush /out dcFromU128 conv u128: /dg.
             set /capNext false.
         else
             match natoLetter /w
                 case some u8/ch:
-                    immu u8/outB
-                        if /capNext wrapSub /ch u8:32 } /ch.
+                    immu u8/outB if /capNext wrapSub /ch u8:32 } /ch.
                     bufPush /out dcFromU128 conv u128: /outB.
                     set /capNext false.
                 case none:
@@ -184,19 +220,27 @@ pub v/result/spelledStep/scanSpelledIdentBody dcs/src u64/pos
                             immu u64/wl len /w.
                             immu u64/wm1 wrapSub /wl u64:1.
                             if
-                                and ge /wl u64:3
+                                and
+                                    ge /wl u64:3
                                     and
-                                        eq get /w u64:0 } option/dc:some dc:u40
-                                        eq get /w /wm1 } option/dc:some dc:u40
+                                        eq
+                                            get /w u64:0
+                                            option/dc:some dc:u40
+                                        eq
+                                            get /w /wm1
+                                            option/dc:some dc:u40
                                 immu dcs/inner
-                                    okOr? slice /w u64:1 /wm1 } error:parseFailure.
+                                    okOr?
+                                        slice /w u64:1 /wm1
+                                        error:parseFailure.
                                 immu dc/dcV
                                     parseDcShorthand? sFromDcs /inner.
                                 bufPush /out /dcV.
                                 set /capNext false.
                             else
                                 return
-                                    result/spelledStep:err error:parseFailure.
+                                    result/spelledStep:err
+                                        error:parseFailure.
     if or not /done } eq len /out } u64:0
         return result/spelledStep:err error:parseFailure.
     result/spelledStep:ok

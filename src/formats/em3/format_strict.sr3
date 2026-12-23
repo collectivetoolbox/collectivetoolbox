@@ -23,7 +23,8 @@
 : automated Gate G1 semantic round-trip verification
 : (`std/formats/em3/format_strict`).
 ns std/formats/em3/format_strict.
-use std/dcs: dcShort formatId formatDcShorthand }.
+use std/dcs: dcShort formatDcShorthand }.
+use std/dctf: dcFormatId }.
 use std/dc:
     dcTypeAtomDc dcTypeError dcTypeGraphNode dcTypeString dcTraitEq
     dcTraitOrd dcTraitDrop
@@ -50,15 +51,18 @@ use std/formats/em3/ast_expr:
 }.
 
 : Appends ASCII bytes as Dcs to `out`.
-v/void/putAsc buf/dc/out l/u8/bs
+v/l/dc/putAsc l/u8/bs
+    let buf/dc/out bufNew dc: u64:16.
     foreach u8/b: /bs
         bufPush /out dcFromU128 conv u128: /b.
+    bufFreeze /out.
 
 : Appends a `u64` in decimal ASCII.
-v/void/putU64 buf/dc/out u64/v
+v/l/dc/putU64 u64/v
+    let buf/dc/out bufNew dc: u64:16.
     if eq /v u64:0
         bufPush /out dcFromU128 u128:48.
-        return.
+        return bufFreeze /out.
     let buf/dc/rev bufNew dc: u64:8.
     let u64/cur /v.
     while gt /cur u64:0
@@ -78,12 +82,14 @@ v/void/putU64 buf/dc/out u64/v
         match get /rl /i
             case some dc/d: bufPush /out /d.
             case none: break.
+    bufFreeze /out.
 
 : Appends a non-negative `int` in decimal ASCII.
-v/void/putIntMag buf/dc/out int/v
+v/l/dc/putIntMag int/v
+    let buf/dc/out bufNew dc: u64:16.
     if eq /v int:0
         bufPush /out dcFromU128 u128:48.
-        return.
+        return bufFreeze /out.
     let buf/dc/rev bufNew dc: u64:8.
     let int/cur /v.
     while gt /cur int:0
@@ -107,357 +113,438 @@ v/void/putIntMag buf/dc/out int/v
         match get /rl /i
             case some dc/d: bufPush /out /d.
             case none: break.
+    bufFreeze /out.
 
 : Appends a `dc` formatted as `@<shorthand>@`.
-v/void/putAtDc buf/dc/out dc/d
-    putAsc /out b"@".
+v/l/dc/putAtDc dc/d
+    let buf/dc/out bufNew dc: u64:16.
+    bufExtend /out putAsc b"@".
     bufExtend /out conv l/dc: dcsFromS formatDcShorthand /d.
-    putAsc /out b"@".
+    bufExtend /out putAsc b"@".
+    bufFreeze /out.
 
 : Appends an [`em3Sym`].
-v/void/putSym buf/dc/out em3Sym/sym
+v/l/dc/putSym em3Sym/sym
+    let buf/dc/out bufNew dc: u64:16.
     match /sym
         case ident dcs/nm: bufExtend /out conv l/dc: /nm.
-        case dcId dc/d: putAtDc /out /d.
-        case absent: putAsc /out b"_".
+        case dcId dc/d: bufExtend /out putAtDc /d.
+        case absent: bufExtend /out putAsc b"_".
+    bufFreeze /out.
 
 : Appends a sigil prefix (`$`, `&`, or `&mut `) before a name.
-v/void/putSigil buf/dc/out em3Sigil/md
+v/l/dc/putSigil em3Sigil/md
+    let buf/dc/out bufNew dc: u64:16.
     match /md
-        case val: putAsc /out b"$".
-        case ref: putAsc /out b"&".
-        case mutRef: putAsc /out b"&mut ".
+        case val: bufExtend /out putAsc b"$".
+        case ref: bufExtend /out putAsc b"&".
+        case mutRef: bufExtend /out putAsc b"&mut ".
+    bufFreeze /out.
 
 : Appends an escaped double-quoted string literal payload.
-v/void/putQuoted buf/dc/out dcs/txt
-    putAsc /out b"\"".
+v/l/dc/putQuoted dcs/txt
+    let buf/dc/out bufNew dc: u64:16.
+    bufPush /out dc:u22.
     foreach dc/ch: conv l/dc: /txt
         immu u128/u u128FromDc /ch.
-        if eq /u u128:34 } putAsc /out b"\\\"".
-        elif eq /u u128:92 } putAsc /out b"\\\\".
-        elif eq /u u128:10 } putAsc /out b"\\n".
-        elif eq /u u128:13 } putAsc /out b"\\r".
-        elif eq /u u128:9 } putAsc /out b"\\t".
-        elif eq /u u128:36 } putAsc /out b"\\$".
-        elif eq /u u128:123 } putAsc /out b"\\{".
-        else } bufPush /out /ch.
-    putAsc /out b"\"".
+        if eq /u u128:34
+            bufPush /out dc:u5c.
+            bufPush /out dc:u22.
+        elif eq /u u128:92
+            bufPush /out dc:u5c.
+            bufPush /out dc:u5c.
+        elif eq /u u128:10
+            bufPush /out dc:u5c.
+            bufPush /out dc:u6e.
+        elif eq /u u128:13
+            bufPush /out dc:u5c.
+            bufPush /out dc:u72.
+        elif eq /u u128:9
+            bufPush /out dc:u5c.
+            bufPush /out dc:u74.
+        elif eq /u u128:36
+            bufPush /out dc:u5c.
+            bufPush /out dc:u24.
+        elif eq /u u128:123
+            bufPush /out dc:u5c.
+            bufPush /out dc:u7b.
+        else
+            bufPush /out /ch.
+    bufPush /out dc:u22.
+    bufFreeze /out.
 
 : Formats an integer literal (`em3IntLit`).
-v/void/putIntLit buf/dc/out em3IntLit/il
-    if field /il isNeg: } putAsc /out b"-".
-    putIntMag /out field /il mag:.
+v/l/dc/putIntLit em3IntLit/il
+    let buf/dc/out bufNew dc: u64:16.
+    if field /il isNeg: } bufExtend /out putAsc b"-".
+    bufExtend /out putIntMag field /il mag:.
     immu u32/fid field /il fmtId:.
-    if eq /fid u32:203 } putAsc /out b"_u8".
-    elif eq /fid u32:204 } putAsc /out b"_i8".
-    elif eq /fid u32:205 } putAsc /out b"_u16".
-    elif eq /fid u32:206 } putAsc /out b"_i16".
-    elif eq /fid u32:207 } putAsc /out b"_u32".
-    elif eq /fid u32:208 } putAsc /out b"_i32".
-    elif eq /fid u32:209 } putAsc /out b"_u64".
-    elif eq /fid u32:210 } putAsc /out b"_i64".
-    elif eq /fid u32:211 } putAsc /out b"_u128".
-    elif eq /fid u32:212 } putAsc /out b"_i128".
-    elif eq /fid u32:199 } putAsc /out b"_int".
+    if eq /fid u32:203
+        bufExtend /out putAsc b"_u8".
+    elif eq /fid u32:204
+        bufExtend /out putAsc b"_i8".
+    elif eq /fid u32:205
+        bufExtend /out putAsc b"_u16".
+    elif eq /fid u32:206
+        bufExtend /out putAsc b"_i16".
+    elif eq /fid u32:207
+        bufExtend /out putAsc b"_u32".
+    elif eq /fid u32:208
+        bufExtend /out putAsc b"_i32".
+    elif eq /fid u32:209
+        bufExtend /out putAsc b"_u64".
+    elif eq /fid u32:210
+        bufExtend /out putAsc b"_i64".
+    elif eq /fid u32:211
+        bufExtend /out putAsc b"_u128".
+    elif eq /fid u32:212
+        bufExtend /out putAsc b"_i128".
+    elif eq /fid u32:199
+        bufExtend /out putAsc b"_int".
+    bufFreeze /out.
 
 : Formats a primitive type Dc.
-v/void/putPrimType buf/dc/out dc/d
-    match formatId /d
-        case some u32/fid:
-            if eq /fid u32:484 } putAsc /out b"bool".
-            elif eq /fid u32:203 } putAsc /out b"u8".
-            elif eq /fid u32:204 } putAsc /out b"i8".
-            elif eq /fid u32:205 } putAsc /out b"u16".
-            elif eq /fid u32:206 } putAsc /out b"i16".
-            elif eq /fid u32:207 } putAsc /out b"u32".
-            elif eq /fid u32:208 } putAsc /out b"i32".
-            elif eq /fid u32:209 } putAsc /out b"u64".
-            elif eq /fid u32:210 } putAsc /out b"i64".
-            elif eq /fid u32:211 } putAsc /out b"u128".
-            elif eq /fid u32:212 } putAsc /out b"i128".
-            elif eq /fid u32:199 } putAsc /out b"int".
-            elif eq /fid u32:345 } putAsc /out b"rat".
-            elif eq /fid u32:1424 } putAsc /out b"s".
-            elif eq /fid u32:1425 } putAsc /out b"void".
-            elif eq /fid u32:1426 } putAsc /out b"never".
-            else } putAtDc /out /d.
-            return.
-        case none: nop.
-    if eq /d /dcTypeAtomDc } putAsc /out b"dc".
-    elif eq /d /dcTypeString } putAsc /out b"dcs".
-    elif eq /d /dcTypeError } putAsc /out b"error".
-    elif eq /d /dcTypeGraphNode } putAsc /out b"Node".
-    elif eq /d /dcTraitEq } putAsc /out b"Eq".
-    elif eq /d /dcTraitOrd } putAsc /out b"Ord".
-    elif eq /d /dcTraitDrop } putAsc /out b"Drop".
-    else } putAtDc /out /d.
+v/l/dc/putPrimType dc/d
+    let buf/dc/out bufNew dc: u64:16.
+    immu u32/fid dcFormatId /d.
+    if ne /fid u32:4294967295
+        if eq /fid u32:484
+            bufExtend /out putAsc b"bool".
+        elif eq /fid u32:203
+            bufExtend /out putAsc b"u8".
+        elif eq /fid u32:204
+            bufExtend /out putAsc b"i8".
+        elif eq /fid u32:205
+            bufExtend /out putAsc b"u16".
+        elif eq /fid u32:206
+            bufExtend /out putAsc b"i16".
+        elif eq /fid u32:207
+            bufExtend /out putAsc b"u32".
+        elif eq /fid u32:208
+            bufExtend /out putAsc b"i32".
+        elif eq /fid u32:209
+            bufExtend /out putAsc b"u64".
+        elif eq /fid u32:210
+            bufExtend /out putAsc b"i64".
+        elif eq /fid u32:211
+            bufExtend /out putAsc b"u128".
+        elif eq /fid u32:212
+            bufExtend /out putAsc b"i128".
+        elif eq /fid u32:199
+            bufExtend /out putAsc b"int".
+        elif eq /fid u32:345
+            bufExtend /out putAsc b"rat".
+        elif eq /fid u32:1424
+            bufExtend /out putAsc b"s".
+        elif eq /fid u32:1425
+            bufExtend /out putAsc b"void".
+        elif eq /fid u32:1426
+            bufExtend /out putAsc b"never".
+        else
+            bufExtend /out putAtDc /d.
+        return bufFreeze /out.
+    if eq /d /dcTypeAtomDc
+        bufExtend /out putAsc b"dc".
+    elif eq /d /dcTypeString
+        bufExtend /out putAsc b"dcs".
+    elif eq /d /dcTypeError
+        bufExtend /out putAsc b"error".
+    elif eq /d /dcTypeGraphNode
+        bufExtend /out putAsc b"Node".
+    elif eq /d /dcTraitEq
+        bufExtend /out putAsc b"Eq".
+    elif eq /d /dcTraitOrd
+        bufExtend /out putAsc b"Ord".
+    elif eq /d /dcTraitDrop
+        bufExtend /out putAsc b"Drop".
+    else
+        bufExtend /out putAtDc /d.
+    bufFreeze /out.
 
 : Formats an [`em3Type`].
-pub v/void/putEm3Type buf/dc/out em3Type/ty
+pub v/l/dc/putEm3Type em3Type/ty
+    let buf/dc/out bufNew dc: u64:16.
     match field /ty kind:
-        case primDc dc/d: putPrimType /out /d.
-        case namedStruct em3Sym/s: putSym /out /s.
-        case nominal em3Sym/s: putSym /out /s.
+        case primDc dc/d: bufExtend /out putPrimType /d.
+        case namedStruct em3Sym/s: bufExtend /out putSym /s.
+        case nominal em3Sym/s: bufExtend /out putSym /s.
         case listElem l/em3Type/bx:
             match get /bx u64:0
-                case some em3Type/el: putEm3Type /out /el.
-                case none: putAsc /out b"void".
-            putAsc /out b"[]".
+                case some em3Type/el: bufExtend /out putEm3Type /el.
+                case none: bufExtend /out putAsc b"void".
+            bufExtend /out putAsc b"[]".
         case optElem l/em3Type/bx:
-            putAsc /out b"option/<".
+            bufExtend /out putAsc b"option//<".
             match get /bx u64:0
-                case some em3Type/el: putEm3Type /out /el.
-                case none: putAsc /out b"void".
-            putAsc /out b">".
+                case some em3Type/el: bufExtend /out putEm3Type /el.
+                case none: bufExtend /out putAsc b"void".
+            bufExtend /out putAsc b">".
         case rangeElem l/em3Type/bx:
-            putAsc /out b"Range/<".
+            bufExtend /out putAsc b"Range//<".
             match get /bx u64:0
-                case some em3Type/el: putEm3Type /out /el.
-                case none: putAsc /out b"void".
-            putAsc /out b">".
+                case some em3Type/el: bufExtend /out putEm3Type /el.
+                case none: bufExtend /out putAsc b"void".
+            bufExtend /out putAsc b">".
         case typedResult em3BinaryTypeData/b:
-            putAsc /out b"result/<".
-            match get field /b firstBox: u64:0
-                case some em3Type/t: putEm3Type /out /t.
-                case none: putAsc /out b"void".
-            putAsc /out b", ".
-            match get field /b secondBox: u64:0
-                case some em3Type/e: putEm3Type /out /e.
-                case none: putAsc /out b"error".
-            putAsc /out b">".
+            bufExtend /out putAsc b"result//<".
+            match get field /b firstBox: } u64:0
+                case some em3Type/t: bufExtend /out putEm3Type /t.
+                case none: bufExtend /out putAsc b"void".
+            bufExtend /out putAsc b", ".
+            match get field /b secondBox: } u64:0
+                case some em3Type/e: bufExtend /out putEm3Type /e.
+                case none: bufExtend /out putAsc b"error".
+            bufExtend /out putAsc b">".
         case orderedMap em3BinaryTypeData/b:
-            putAsc /out b"r/<".
-            match get field /b firstBox: u64:0
-                case some em3Type/k: putEm3Type /out /k.
-                case none: putAsc /out b"s".
-            putAsc /out b", ".
-            match get field /b secondBox: u64:0
-                case some em3Type/v: putEm3Type /out /v.
-                case none: putAsc /out b"s".
-            putAsc /out b">".
+            bufExtend /out putAsc b"r//<".
+            match get field /b firstBox: } u64:0
+                case some em3Type/k: bufExtend /out putEm3Type /k.
+                case none: bufExtend /out putAsc b"s".
+            bufExtend /out putAsc b", ".
+            match get field /b secondBox: } u64:0
+                case some em3Type/v: bufExtend /out putEm3Type /v.
+                case none: bufExtend /out putAsc b"s".
+            bufExtend /out putAsc b">".
         case fixedArray em3FixedArrayData/fa:
-            match get field /fa elemBox: u64:0
-                case some em3Type/el: putEm3Type /out /el.
-                case none: putAsc /out b"void".
-            putAsc /out b"[".
-            putU64 /out field /fa lenVal:.
-            putAsc /out b"]".
+            match get field /fa elemBox: } u64:0
+                case some em3Type/el: bufExtend /out putEm3Type /el.
+                case none: bufExtend /out putAsc b"void".
+            bufExtend /out putAsc b"[".
+            bufExtend /out putU64 field /fa lenVal:.
+            bufExtend /out putAsc b"]".
         case tupleSlots l/em3Type/slots:
-            putAsc /out b"(".
+            bufExtend /out putAsc b"(".
             immu u64/n len /slots.
             let u64/i u64:0.
             while lt /i /n
-                if gt /i u64:0 } putAsc /out b", ".
+                if gt /i u64:0 } bufExtend /out putAsc b", ".
                 match get /slots /i
-                    case some em3Type/t: putEm3Type /out /t.
+                    case some em3Type/t: bufExtend /out putEm3Type /t.
                     case none: break.
                 set /i wrapAdd /i u64:1.
-            putAsc /out b")".
+            bufExtend /out putAsc b")".
         case unionParts l/em3Type/ps:
             immu u64/n len /ps.
             let u64/i u64:0.
             while lt /i /n
-                if gt /i u64:0 } putAsc /out b" | ".
+                if gt /i u64:0 } bufExtend /out putAsc b" | ".
                 match get /ps /i
-                    case some em3Type/t: putEm3Type /out /t.
+                    case some em3Type/t: bufExtend /out putEm3Type /t.
                     case none: break.
                 set /i wrapAdd /i u64:1.
         case interParts l/em3Type/ps:
             immu u64/n len /ps.
             let u64/i u64:0.
             while lt /i /n
-                if gt /i u64:0 } putAsc /out b" & ".
+                if gt /i u64:0 } bufExtend /out putAsc b" & ".
                 match get /ps /i
-                    case some em3Type/t: putEm3Type /out /t.
+                    case some em3Type/t: bufExtend /out putEm3Type /t.
                     case none: break.
                 set /i wrapAdd /i u64:1.
         case fnType em3FnTypeData/ft:
-            putAsc /out b"fn(".
+            bufExtend /out putAsc b"fn(".
             immu u64/n len field /ft params:.
             let u64/i u64:0.
             while lt /i /n
-                if gt /i u64:0 } putAsc /out b", ".
-                match get field /ft params: /i
+                if gt /i u64:0 } bufExtend /out putAsc b", ".
+                match get field /ft params: } /i
                     case some em3FnTypeParam/fp:
                         match field /fp mode:
                             case val: nop.
-                            case ref: putAsc /out b"&".
-                            case mutRef: putAsc /out b"&mut ".
-                        putEm3Type /out field /fp ty:.
+                            case ref: bufExtend /out putAsc b"&".
+                            case mutRef:
+                                bufExtend /out putAsc b"&mut ".
+                        bufExtend /out putEm3Type field /fp ty:.
                     case none: break.
                 set /i wrapAdd /i u64:1.
-            putAsc /out b"): ".
-            match get field /ft retBox: u64:0
-                case some em3Type/rt: putEm3Type /out /rt.
-                case none: putAsc /out b"void".
-            putRoutineMods /out field /ft mods:.
+            bufExtend /out putAsc b"): ".
+            match get field /ft retBox: } u64:0
+                case some em3Type/rt: bufExtend /out putEm3Type /rt.
+                case none: bufExtend /out putAsc b"void".
+            bufExtend /out putRoutineMods field /ft mods:.
         case genericApp em3GenericAppData/ga:
-            putSym /out field /ga base:.
-            putAsc /out b"/<".
+            bufExtend /out putSym field /ga base:.
+            bufExtend /out putAsc b"//<".
             immu u64/n len field /ga args:.
             let u64/i u64:0.
             while lt /i /n
-                if gt /i u64:0 } putAsc /out b", ".
-                match get field /ga args: /i
-                    case some em3Type/a: putEm3Type /out /a.
+                if gt /i u64:0 } bufExtend /out putAsc b", ".
+                match get field /ga args: } /i
+                    case some em3Type/a: bufExtend /out putEm3Type /a.
                     case none: break.
                 set /i wrapAdd /i u64:1.
-            putAsc /out b">".
+            bufExtend /out putAsc b">".
+    bufFreeze /out.
 
 : Formats routine modifiers (`throws`, `impure with`, `noalloc`,
 : `conststack`, `halts`).
-v/void/putRoutineMods buf/dc/out l/em3RoutineMod/mods
+v/l/dc/putRoutineMods l/em3RoutineMod/mods
+    let buf/dc/out bufNew dc: u64:16.
     foreach em3RoutineMod/m: /mods
         match /m
             case isStatic: nop.
             case isMut: nop.
             case throwsType em3Type/et:
-                putAsc /out b" throws ".
-                putEm3Type /out /et.
+                bufExtend /out putAsc b" throws ".
+                bufExtend /out putEm3Type /et.
             case capSet l/dc/cs:
-                putAsc /out b" impure with ".
+                bufExtend /out putAsc b" impure with ".
                 immu u64/n len /cs.
                 let u64/i u64:0.
                 while lt /i /n
-                    if gt /i u64:0 } putAsc /out b", ".
+                    if gt /i u64:0 } bufExtend /out putAsc b", ".
                     match get /cs /i
-                        case some dc/c: putAtDc /out /c.
+                        case some dc/c: bufExtend /out putAtDc /c.
                         case none: break.
                     set /i wrapAdd /i u64:1.
-            case noalloc: putAsc /out b" noalloc".
-            case conststack: putAsc /out b" conststack".
-            case halts: putAsc /out b" halts".
+            case noalloc: bufExtend /out putAsc b" noalloc".
+            case conststack: bufExtend /out putAsc b" conststack".
+            case halts: bufExtend /out putAsc b" halts".
+    bufFreeze /out.
 
 : Formats generic parameter list `/<T: Bound, U>`.
-v/void/putGenParams buf/dc/out l/em3GenericParam/gs
-    if eq len /gs } u64:0 } return.
-    putAsc /out b"/<".
+v/l/dc/putGenParams l/em3GenericParam/gs
+    let buf/dc/out bufNew dc: u64:16.
+    if eq len /gs } u64:0 } return bufFreeze /out.
+    bufExtend /out putAsc b"//<".
     immu u64/n len /gs.
     let u64/i u64:0.
     while lt /i /n
-        if gt /i u64:0 } putAsc /out b", ".
+        if gt /i u64:0 } bufExtend /out putAsc b", ".
         match get /gs /i
             case some em3GenericParam/gp:
                 bufExtend /out conv l/dc: field /gp name:.
                 match field /gp bound:
                     case some em3Type/bt:
-                        putAsc /out b": ".
-                        putEm3Type /out /bt.
+                        bufExtend /out putAsc b": ".
+                        bufExtend /out putEm3Type /bt.
                     case none: nop.
             case none: break.
         set /i wrapAdd /i u64:1.
-    putAsc /out b">".
+    bufExtend /out putAsc b">".
+    bufFreeze /out.
 
 : Formats a formal parameter list `(Type $a, ...)`.
-v/void/putParams buf/dc/out l/em3Param/ps b/isSlurpy
-    putAsc /out b"(".
+v/l/dc/putParams l/em3Param/ps b/isSlurpy
+    let buf/dc/out bufNew dc: u64:16.
+    bufExtend /out putAsc b"(".
     immu u64/n len /ps.
     let u64/i u64:0.
     while lt /i /n
-        if gt /i u64:0 } putAsc /out b", ".
+        if gt /i u64:0 } bufExtend /out putAsc b", ".
         if and /isSlurpy eq wrapAdd /i u64:1 } /n
-            putAsc /out b"...".
+            bufExtend /out putAsc b"...".
         match get /ps /i
             case some em3Param/p:
-                putEm3Type /out field /p ty:.
-                putAsc /out b" ".
-                putSigil /out field /p mode:.
+                bufExtend /out putEm3Type field /p ty:.
+                bufExtend /out putAsc b" ".
+                bufExtend /out putSigil field /p mode:.
                 bufExtend /out conv l/dc: field /p name:.
-                match get field /p defaultBox: u64:0
+                match get field /p defaultBox: } u64:0
                     case some em3Expr/de:
-                        putAsc /out b" = ".
-                        putEm3Expr /out /de.
+                        bufExtend /out putAsc b" = ".
+                        bufExtend /out putEm3Expr /de.
                     case none: nop.
             case none: break.
         set /i wrapAdd /i u64:1.
-    putAsc /out b")".
+    bufExtend /out putAsc b")".
+    bufFreeze /out.
 
 : Formats an [`em3Pat`].
-pub v/void/putEm3Pat buf/dc/out em3Pat/pat
+pub v/l/dc/putEm3Pat em3Pat/pat
+    let buf/dc/out bufNew dc: u64:16.
     match field /pat kind:
-        case wildcard: putAsc /out b"_".
+        case wildcard: bufExtend /out putAsc b"_".
         case boolLit b/bv:
-            putAsc /out if /bv b"true" b"false".
-        case intLit em3IntLit/il: putIntLit /out /il.
+            bufExtend /out putAsc if /bv b"true" b"false".
+        case intLit em3IntLit/il: bufExtend /out putIntLit /il.
         case ratLit em3RatLit/rl:
-            putIntMag /out field /rl num:.
-            putAsc /out b"r".
-        case strLit dcs/s: putQuoted /out /s.
+            bufExtend /out putIntMag field /rl num:.
+            bufExtend /out putAsc b"r".
+        case strLit dcs/s: bufExtend /out putQuoted /s.
         case dcsLit dcs/d:
-            putAsc /out b"dcs".
-            putQuoted /out /d.
+            bufExtend /out putAsc b"dcs".
+            bufExtend /out putQuoted /d.
         case bytesLit l/u8/bs:
-            putAsc /out b"b\"".
+            bufExtend /out putAsc b"b".
+            bufPush /out dc:u22.
             foreach u8/b: /bs
                 bufPush /out dcFromU128 conv u128: /b.
-            putAsc /out b"\"".
+            bufPush /out dc:u22.
         case dcLit dc/d:
-            putAsc /out b"dc:".
+            bufExtend /out putAsc b"dc:".
             bufExtend /out conv l/dc: dcsFromS formatDcShorthand /d.
-        case noneLit: putAsc /out b"none".
+        case noneLit: bufExtend /out putAsc b"none".
         case binding em3PatBind/pb:
-            putSigil /out field /pb mode:.
+            bufExtend /out putSigil field /pb mode:.
             bufExtend /out conv l/dc: field /pb name:.
         case scopedConst em3ScopedRef/sr:
-            if field /sr baseIsSuper: } putAsc /out b"super"
-            else } putSym /out field /sr baseSym:.
-            putAsc /out b"::".
-            putSym /out field /sr member:.
+            if field /sr baseIsSuper:
+                bufExtend /out putAsc b"super".
+            else
+                bufExtend /out putSym field /sr baseSym:.
+            bufExtend /out putAsc b"::".
+            bufExtend /out putSym field /sr member:.
         case tuplePats l/em3Pat/ps:
-            putAsc /out b"(".
+            bufExtend /out putAsc b"(".
             immu u64/n len /ps.
             let u64/i u64:0.
             while lt /i /n
-                if gt /i u64:0 } putAsc /out b", ".
+                if gt /i u64:0 } bufExtend /out putAsc b", ".
                 match get /ps /i
-                    case some em3Pat/p: putEm3Pat /out /p.
+                    case some em3Pat/p: bufExtend /out putEm3Pat /p.
                     case none: break.
                 set /i wrapAdd /i u64:1.
-            putAsc /out b")".
+            bufExtend /out putAsc b")".
         case ctorPat em3CtorPatData/cp:
             match field /cp headScoped:
                 case some em3ScopedRef/sr:
-                    putSym /out field /sr baseSym:.
-                    putAsc /out b"::".
-                    putSym /out field /sr member:.
-                case none: putSym /out field /cp headSym:.
-            if gt len field /cp fields: } u64:0
-                putAsc /out b"(".
+                    bufExtend /out putSym field /sr baseSym:.
+                    bufExtend /out putAsc b"::".
+                    bufExtend /out putSym field /sr member:.
+                case none: bufExtend /out putSym field /cp headSym:.
+            if gt len field /cp fields: } } u64:0
+                bufExtend /out putAsc b"(".
                 immu u64/n len field /cp fields:.
                 let u64/i u64:0.
                 while lt /i /n
-                    if gt /i u64:0 } putAsc /out b", ".
-                    match get field /cp fields: /i
+                    if gt /i u64:0 } bufExtend /out putAsc b", ".
+                    match get field /cp fields: } /i
                         case some em3PatField/pf:
                             match field /pf fieldName:
                                 case some em3Sym/fnm:
-                                    putSym /out /fnm.
-                                    putAsc /out b": ".
+                                    bufExtend /out putSym /fnm.
+                                    bufExtend /out putAsc b": ".
                                 case none: nop.
-                            putEm3Pat /out field /pf pat:.
+                            bufExtend /out putEm3Pat field /pf pat:.
                         case none: break.
                     set /i wrapAdd /i u64:1.
-                putAsc /out b")".
+                bufExtend /out putAsc b")".
         case seqPats l/em3SeqPatItem/its:
-            putAsc /out b"[".
+            bufExtend /out putAsc b"[".
             immu u64/n len /its.
             let u64/i u64:0.
             while lt /i /n
-                if gt /i u64:0 } putAsc /out b", ".
+                if gt /i u64:0 } bufExtend /out putAsc b", ".
                 match get /its /i
                     case some em3SeqPatItem/it:
                         match /it
-                            case elem em3Pat/ep: putEm3Pat /out /ep.
+                            case elem em3Pat/ep:
+                                bufExtend /out putEm3Pat /ep.
                             case rest option/em3PatBind/ob:
-                                putAsc /out b"...".
+                                bufExtend /out putAsc b"...".
                                 match /ob
                                     case none: nop.
                                     case some em3PatBind/pb:
-                                        putSigil /out field /pb mode:.
-                                        bufExtend /out conv l/dc: field /pb name:.
+                                        bufExtend /out
+                                            putSigil field /pb mode:.
+                                        bufExtend /out
+                                            conv l/dc:
+                                                field /pb name:.
                     case none: break.
                 set /i wrapAdd /i u64:1.
-            putAsc /out b"]".
+            bufExtend /out putAsc b"]".
+    bufFreeze /out.
 
 : Formats a binary operator Short Dc as its `Strict 3.0` infix token.
 v/l/u8/binOpText dc/op
@@ -466,7 +553,7 @@ v/l/u8/binOpText dc/op
             if eq /sid u32:2553 } return b" + ".
             if eq /sid u32:2554 } return b" - ".
             if eq /sid u32:2555 } return b" * ".
-            if eq /sid u32:2617 } return b" / ".
+            if eq /sid u32:2617 } return b" // ".
             if eq /sid u32:2557 } return b" % ".
             if eq /sid u32:2619 } return b" ^ ".
             if eq /sid u32:2546 } return b" . ".
@@ -486,315 +573,349 @@ v/l/u8/binOpText dc/op
     b" + ".
 
 : Formats an [`em3Expr`] in unambiguous parenthesized `Strict 3.0`.
-pub v/void/putEm3Expr buf/dc/out em3Expr/e
+pub v/l/dc/putEm3Expr em3Expr/e
+    let buf/dc/out bufNew dc: u64:16.
     match field /e kind:
-        case boolLit b/bv: putAsc /out if /bv b"true" b"false".
-        case intLit em3IntLit/il: putIntLit /out /il.
+        case boolLit b/bv:
+            bufExtend /out putAsc if /bv b"true" b"false".
+        case intLit em3IntLit/il: bufExtend /out putIntLit /il.
         case ratLit em3RatLit/rl:
-            putIntMag /out field /rl num:.
-            putAsc /out b"r".
-        case strLit dcs/s: putQuoted /out /s.
+            bufExtend /out putIntMag field /rl num:.
+            bufExtend /out putAsc b"r".
+        case strLit dcs/s: bufExtend /out putQuoted /s.
         case dcsLit dcs/d:
-            putAsc /out b"dcs".
-            putQuoted /out /d.
+            bufExtend /out putAsc b"dcs".
+            bufExtend /out putQuoted /d.
         case bytesLit l/u8/bs:
-            putAsc /out b"b\"".
+            bufExtend /out putAsc b"b".
+            bufPush /out dc:u22.
             foreach u8/b: /bs
                 bufPush /out dcFromU128 conv u128: /b.
-            putAsc /out b"\"".
+            bufPush /out dc:u22.
         case dcLit dc/d:
-            putAsc /out b"dc:".
+            bufExtend /out putAsc b"dc:".
             bufExtend /out conv l/dc: dcsFromS formatDcShorthand /d.
-        case nodeLit dc/d: putAtDc /out /d.
-        case coreErrLit dc/d: putAtDc /out /d.
+        case nodeLit dc/d: bufExtend /out putAtDc /d.
+        case coreErrLit dc/d: bufExtend /out putAtDc /d.
         case valRef em3Sym/s:
-            putAsc /out b"$".
-            putSym /out /s.
-        case superRef: putAsc /out b"super".
-        case nop: putAsc /out b"()".
-        case fault: putAsc /out b"fault()".
-        case noneLit: putAsc /out b"none".
+            bufExtend /out putAsc b"$".
+            bufExtend /out putSym /s.
+        case superRef: bufExtend /out putAsc b"super".
+        case nop: bufExtend /out putAsc b"()".
+        case fault: bufExtend /out putAsc b"fault()".
+        case noneLit: bufExtend /out putAsc b"none".
         case scopedRef em3ScopedRef/sr:
-            if field /sr baseIsSuper: } putAsc /out b"super"
-            else } putSym /out field /sr baseSym:.
-            putAsc /out b"::".
-            putSym /out field /sr member:.
+            if field /sr baseIsSuper:
+                bufExtend /out putAsc b"super".
+            else
+                bufExtend /out putSym field /sr baseSym:.
+            bufExtend /out putAsc b"::".
+            bufExtend /out putSym field /sr member:.
         case call em3CallData/cd:
-            if field /cd calleeIsRec: } putAsc /out b"rec"
-            elif gt len field /cd calleeExprBox: } u64:0
-                match get field /cd calleeExprBox: u64:0
-                    case some em3Expr/ce: putEm3Expr /out /ce.
+            if field /cd calleeIsRec:
+                bufExtend /out putAsc b"rec".
+            elif gt len field /cd calleeExprBox: } } u64:0
+                match get field /cd calleeExprBox: } u64:0
+                    case some em3Expr/ce:
+                        bufExtend /out putEm3Expr /ce.
                     case none: nop.
-            else } putSym /out field /cd calleeSym:.
-            if gt len field /cd typeArgs: } u64:0
-                putAsc /out b"/<".
+            else
+                bufExtend /out putSym field /cd calleeSym:.
+            if gt len field /cd typeArgs: } } u64:0
+                bufExtend /out putAsc b"//<".
                 immu u64/tn len field /cd typeArgs:.
                 let u64/ti u64:0.
                 while lt /ti /tn
-                    if gt /ti u64:0 } putAsc /out b", ".
-                    match get field /cd typeArgs: /ti
-                        case some em3Type/t: putEm3Type /out /t.
+                    if gt /ti u64:0 } bufExtend /out putAsc b", ".
+                    match get field /cd typeArgs: } /ti
+                        case some em3Type/t:
+                            bufExtend /out putEm3Type /t.
                         case none: break.
                     set /ti wrapAdd /ti u64:1.
-                putAsc /out b">".
-            putAsc /out b"(".
+                bufExtend /out putAsc b">".
+            bufExtend /out putAsc b"(".
             immu u64/an len field /cd args:.
             let u64/ai u64:0.
             while lt /ai /an
-                if gt /ai u64:0 } putAsc /out b", ".
-                match get field /cd args: /ai
+                if gt /ai u64:0 } bufExtend /out putAsc b", ".
+                match get field /cd args: } /ai
                     case some em3CallArg/a:
                         match field /a name:
                             case some em3Sym/nm:
-                                putSym /out /nm.
-                                putAsc /out b": ".
+                                bufExtend /out putSym /nm.
+                                bufExtend /out putAsc b": ".
                             case none: nop.
-                        putEm3Expr /out field /a val:.
+                        bufExtend /out putEm3Expr field /a val:.
                     case none: break.
                 set /ai wrapAdd /ai u64:1.
-            putAsc /out b")".
+            bufExtend /out putAsc b")".
         case methodCall em3MethodCallData/mc:
-            putAsc /out b"(".
-            match get field /mc recvBox: u64:0
-                case some em3Expr/rv: putEm3Expr /out /rv.
+            bufExtend /out putAsc b"(".
+            match get field /mc recvBox: } u64:0
+                case some em3Expr/rv: bufExtend /out putEm3Expr /rv.
                 case none: nop.
-            putAsc /out b").".
-            putSym /out field /mc method:.
-            putAsc /out b"(".
+            bufExtend /out putAsc b").".
+            bufExtend /out putSym field /mc method:.
+            bufExtend /out putAsc b"(".
             immu u64/an len field /mc args:.
             let u64/ai u64:0.
             while lt /ai /an
-                if gt /ai u64:0 } putAsc /out b", ".
-                match get field /mc args: /ai
-                    case some em3CallArg/a: putEm3Expr /out field /a val:.
+                if gt /ai u64:0 } bufExtend /out putAsc b", ".
+                match get field /mc args: } /ai
+                    case some em3CallArg/a:
+                        bufExtend /out putEm3Expr field /a val:.
                     case none: break.
                 set /ai wrapAdd /ai u64:1.
-            putAsc /out b")".
+            bufExtend /out putAsc b")".
         case listLit em3ListData/ld:
-            putAsc /out b"[".
+            bufExtend /out putAsc b"[".
             immu u64/n len field /ld elems:.
             let u64/i u64:0.
             while lt /i /n
-                if gt /i u64:0 } putAsc /out b", ".
-                match get field /ld elems: /i
-                    case some em3Expr/el: putEm3Expr /out /el.
+                if gt /i u64:0 } bufExtend /out putAsc b", ".
+                match get field /ld elems: } /i
+                    case some em3Expr/el:
+                        bufExtend /out putEm3Expr /el.
                     case none: break.
                 set /i wrapAdd /i u64:1.
-            putAsc /out b"]".
+            bufExtend /out putAsc b"]".
         case mapLit em3MapData/md:
-            if eq len field /md entries: } u64:0
-                putAsc /out b"r/[]".
-                return.
-            putAsc /out b"[".
+            if eq len field /md entries: } } u64:0
+                bufExtend /out putAsc b"r//[]".
+                return bufFreeze /out.
+            bufExtend /out putAsc b"[".
             immu u64/n len field /md entries:.
             let u64/i u64:0.
             while lt /i /n
-                if gt /i u64:0 } putAsc /out b", ".
-                match get field /md entries: /i
+                if gt /i u64:0 } bufExtend /out putAsc b", ".
+                match get field /md entries: } /i
                     case some em3MapEntry/me:
-                        putEm3Expr /out field /me key:.
-                        putAsc /out b": ".
-                        putEm3Expr /out field /me val:.
+                        bufExtend /out putEm3Expr field /me key:.
+                        bufExtend /out putAsc b": ".
+                        bufExtend /out putEm3Expr field /me val:.
                     case none: break.
                 set /i wrapAdd /i u64:1.
-            putAsc /out b"]".
+            bufExtend /out putAsc b"]".
         case tupleLit l/em3Expr/es:
-            putAsc /out b"(".
+            bufExtend /out putAsc b"(".
             immu u64/n len /es.
             let u64/i u64:0.
             while lt /i /n
-                if gt /i u64:0 } putAsc /out b", ".
+                if gt /i u64:0 } bufExtend /out putAsc b", ".
                 match get /es /i
-                    case some em3Expr/el: putEm3Expr /out /el.
+                    case some em3Expr/el:
+                        bufExtend /out putEm3Expr /el.
                     case none: break.
                 set /i wrapAdd /i u64:1.
-            putAsc /out b")".
+            bufExtend /out putAsc b")".
         case optSome em3OptSomeData/os:
-            putAsc /out b"some(".
-            match get field /os valBox: u64:0
-                case some em3Expr/v: putEm3Expr /out /v.
+            bufExtend /out putAsc b"some(".
+            match get field /os valBox: } u64:0
+                case some em3Expr/v: bufExtend /out putEm3Expr /v.
                 case none: nop.
-            putAsc /out b")".
+            bufExtend /out putAsc b")".
         case resCtor em3ResultCtorData/rc:
-            putAsc /out if field /rc isErr: b"err(" b"ok(".
-            match get field /rc valBox: u64:0
-                case some em3Expr/v: putEm3Expr /out /v.
+            bufExtend /out
+                putAsc if field /rc isErr: } b"err(" b"ok(".
+            match get field /rc valBox: } u64:0
+                case some em3Expr/v: bufExtend /out putEm3Expr /v.
                 case none: nop.
-            putAsc /out b")".
-        case unary em3UnaryData/ud:
-            putUnaryExpr /out /ud.
+            bufExtend /out putAsc b")".
+        case unary em3UnaryData/ud: bufExtend /out putUnaryExpr /ud.
         case binary em3BinaryData/bd:
-            putAsc /out b"(".
-            match get field /bd lhsBox: u64:0
-                case some em3Expr/l: putEm3Expr /out /l.
+            bufExtend /out putAsc b"(".
+            match get field /bd lhsBox: } u64:0
+                case some em3Expr/l: bufExtend /out putEm3Expr /l.
                 case none: nop.
-            putAsc /out binOpText field /bd opDc:.
-            match get field /bd rhsBox: u64:0
-                case some em3Expr/r: putEm3Expr /out /r.
+            bufExtend /out putAsc binOpText field /bd opDc:.
+            match get field /bd rhsBox: } u64:0
+                case some em3Expr/r: bufExtend /out putEm3Expr /r.
                 case none: nop.
-            putAsc /out b")".
+            bufExtend /out putAsc b")".
         case block l/em3Expr/ss:
-            putAsc /out b"{\n".
+            bufExtend /out putAsc b"{/n".
             foreach em3Expr/st: /ss
-                putAsc /out b"    ".
-                putEm3Expr /out /st.
-                putAsc /out b";\n".
-            putAsc /out b"}".
+                bufExtend /out putAsc b"    ".
+                bufExtend /out putEm3Expr /st.
+                bufExtend /out putAsc b";/n".
+            bufExtend /out putAsc b"}".
         case retExpr l/em3Expr/rb:
-            putAsc /out b"return".
+            bufExtend /out putAsc b"return".
             match get /rb u64:0
                 case some em3Expr/rv:
-                    putAsc /out b" ".
-                    putEm3Expr /out /rv.
+                    bufExtend /out putAsc b" ".
+                    bufExtend /out putEm3Expr /rv.
                 case none: nop.
         case throwExpr l/em3Expr/tb:
-            putAsc /out b"throw ".
+            bufExtend /out putAsc b"throw ".
             match get /tb u64:0
-                case some em3Expr/tv: putEm3Expr /out /tv.
+                case some em3Expr/tv: bufExtend /out putEm3Expr /tv.
                 case none: nop.
         case bind em3BindData/bd:
-            putAsc /out
-                if field /bd isMut:
-                    if field /bd isShadow: b"relet " b"let "
-                else
-                    if field /bd isShadow: b"reimmu " b"immu ".
+            bufExtend /out
+                putAsc
+                    if field /bd isMut:
+                        if field /bd isShadow: } b"relet " b"let ".
+                    elif field /bd isShadow:
+                        b"reimmu ".
+                    else
+                        b"immu ".
             match field /bd ty:
                 case some em3Type/t:
-                    putEm3Type /out /t.
-                    putAsc /out b" ".
+                    bufExtend /out putEm3Type /t.
+                    bufExtend /out putAsc b" ".
                 case none: nop.
             match field /bd name:
-                case none: putAsc /out b"_".
+                case none: bufExtend /out putAsc b"_".
                 case some dcs/nm:
-                    putSigil /out field /bd mode:.
+                    bufExtend /out putSigil field /bd mode:.
                     bufExtend /out conv l/dc: /nm.
-            match get field /bd initBox: u64:0
+            match get field /bd initBox: } u64:0
                 case some em3Expr/inE:
-                    putAsc /out b" = ".
-                    putEm3Expr /out /inE.
+                    bufExtend /out putAsc b" = ".
+                    bufExtend /out putEm3Expr /inE.
                 case none: nop.
         case assign em3AssignData/ad:
-            match get field /ad placeBox: u64:0
-                case some em3Expr/pl: putEm3Expr /out /pl.
+            match get field /ad placeBox: } u64:0
+                case some em3Expr/pl: bufExtend /out putEm3Expr /pl.
                 case none: nop.
-            putAsc /out b" = ".
-            match get field /ad rhsBox: u64:0
-                case some em3Expr/rh: putEm3Expr /out /rh.
+            bufExtend /out putAsc b" = ".
+            match get field /ad rhsBox: } u64:0
+                case some em3Expr/rh: bufExtend /out putEm3Expr /rh.
                 case none: nop.
         case ifExpr em3IfData/id:
-            putAsc /out b"if (".
-            match get field /id condBox: u64:0
-                case some em3Expr/c: putEm3Expr /out /c.
+            bufExtend /out putAsc b"if (".
+            match get field /id condBox: } u64:0
+                case some em3Expr/c: bufExtend /out putEm3Expr /c.
                 case none: nop.
-            putAsc /out b") ".
-            match get field /id thenBox: u64:0
-                case some em3Expr/t: putEm3Expr /out /t.
+            bufExtend /out putAsc b") ".
+            match get field /id thenBox: } u64:0
+                case some em3Expr/t: bufExtend /out putEm3Expr /t.
                 case none: nop.
-            putAsc /out b" else ".
-            match get field /id elseBox: u64:0
-                case some em3Expr/el: putEm3Expr /out /el.
+            bufExtend /out putAsc b" else ".
+            match get field /id elseBox: } u64:0
+                case some em3Expr/el: bufExtend /out putEm3Expr /el.
                 case none: nop.
-        else: putAsc /out b"()".
+        else bufExtend /out putAsc b"()".
+    bufFreeze /out.
 
-: Formats unary operator expressions (`?`, `-`, `!`, `~'`, `&`, `&mut`,
+: Formats unary operator expressions (`?`, `-`, `!`, `~'`, `&`,
+: `&mut`,
 : `.to()`, `.copy()`, etc.).
-v/void/putUnaryExpr buf/dc/out em3UnaryData/ud
+v/l/dc/putUnaryExpr em3UnaryData/ud
+    let buf/dc/out bufNew dc: u64:16.
     immu u32/sid
         match dcShort field /ud opDc:
             case some u32/s: /s.
             case none: u32:0.
     if eq /sid u32:2459
-        putAsc /out b"(".
-        match get field /ud operandBox: u64:0
-            case some em3Expr/e: putEm3Expr /out /e.
+        bufExtend /out putAsc b"(".
+        match get field /ud operandBox: } u64:0
+            case some em3Expr/e: bufExtend /out putEm3Expr /e.
             case none: nop.
-        putAsc /out b")?".
-        return.
+        bufExtend /out putAsc b")?".
+        return bufFreeze /out.
     if eq /sid u32:2636
-        putAsc /out b"(".
-        match get field /ud operandBox: u64:0
-            case some em3Expr/e: putEm3Expr /out /e.
+        bufExtend /out putAsc b"(".
+        match get field /ud operandBox: } u64:0
+            case some em3Expr/e: bufExtend /out putEm3Expr /e.
             case none: nop.
-        putAsc /out b").to()".
-        return.
-    if eq /sid u32:2287 } putAsc /out b"&".
-    elif eq /sid u32:2288 } putAsc /out b"&mut ".
-    elif eq /sid u32:2559 } putAsc /out b"-".
-    elif eq /sid u32:2532 } putAsc /out b"!".
-    elif eq /sid u32:2524 } putAsc /out b"~' ".
-    match get field /ud operandBox: u64:0
-        case some em3Expr/e: putEm3Expr /out /e.
+        bufExtend /out putAsc b").to()".
+        return bufFreeze /out.
+    if eq /sid u32:2287
+        bufExtend /out putAsc b"&".
+    elif eq /sid u32:2288
+        bufExtend /out putAsc b"&mut ".
+    elif eq /sid u32:2559
+        bufExtend /out putAsc b"-".
+    elif eq /sid u32:2532
+        bufExtend /out putAsc b"!".
+    elif eq /sid u32:2524
+        bufExtend /out putAsc b"~' ".
+    match get field /ud operandBox: } u64:0
+        case some em3Expr/e: bufExtend /out putEm3Expr /e.
         case none: nop.
+    bufFreeze /out.
 
-: Formats a complete [`em3Module`] into canonical `@EM3Syntax(Strict 3.0)`
+: Formats a complete [`em3Module`] into canonical `@EM3Syntax(Strict
+: 3.0)`
 : `dcs` source for Pass 1 round-trip verification.
 pub v/dcs/formatEm3ModuleStrict em3Module/m
     let buf/dc/out bufNew dc: u64:256.
     match field /m syntaxHdr:
         case some em3SyntaxHdr/h:
             if field /h hadShebang:
-                putAsc /out b"#!/usr/bin/env ctoolbox\n".
+                bufExtend /out putAsc b"#!//usr//bin//env ctoolbox/n".
         case none: nop.
     match field /m pin:
         case some em3PinDesc/p:
-            putAsc /out b"@pin(".
+            bufExtend /out putAsc b"@pin(".
             immu u64/n len field /p clauses:.
             let u64/i u64:0.
             while lt /i /n
-                if gt /i u64:0 } putAsc /out b", ".
-                match get field /p clauses: /i
+                if gt /i u64:0 } bufExtend /out putAsc b", ".
+                match get field /p clauses: } /i
                     case some em3PinClause/cl:
                         bufExtend /out
-                            conv l/dc: dcsFromS formatDcShorthand field /cl keyDc:.
-                        putAsc /out b": ".
+                            conv l/dc:
+                                dcsFromS
+                                    formatDcShorthand
+                                        field /cl keyDc:.
+                        bufExtend /out putAsc b": ".
                         bufExtend /out
-                            conv l/dc: dcsFromS formatDcShorthand field /cl targetDc:.
+                            conv l/dc:
+                                dcsFromS
+                                    formatDcShorthand
+                                        field /cl targetDc:.
                     case none: break.
                 set /i wrapAdd /i u64:1.
-            putAsc /out b")\n".
+            bufExtend /out putAsc b")/n".
         case none: nop.
-    putAsc /out b"@EM3Syntax(Strict 3.0)\n".
+    bufExtend /out putAsc b"@EM3Syntax(Strict 3.0)/n".
     match field /m nsPath:
         case some l/dcs/segs:
-            putAsc /out b"ns ".
+            bufExtend /out putAsc b"ns ".
             immu u64/n len /segs.
             let u64/i u64:0.
             while lt /i /n
-                if gt /i u64:0 } putAsc /out b"/".
+                if gt /i u64:0 } bufExtend /out putAsc b"//".
                 match get /segs /i
                     case some dcs/s: bufExtend /out conv l/dc: /s.
                     case none: break.
                 set /i wrapAdd /i u64:1.
-            putAsc /out b";\n".
+            bufExtend /out putAsc b";/n".
         case none: nop.
     foreach em3ModItem/it: field /m items:
         match /it
             case innerDoc dcs/d:
-                putAsc /out b"//! ".
+                bufExtend /out putAsc b"////! ".
                 bufExtend /out conv l/dc: /d.
-                putAsc /out b"\n".
+                bufExtend /out putAsc b"/n".
             case fnDecl em3FnDecl/fd:
                 match field /fd dcId:
                     case some dc/id:
-                        putAsc /out b"// @dc ".
-                        bufExtend /out conv l/dc: dcsFromS formatDcShorthand /id.
-                        putAsc /out b"\n".
+                        bufExtend /out putAsc b"//// @dc ".
+                        bufExtend /out
+                            conv l/dc: dcsFromS formatDcShorthand /id.
+                        bufExtend /out putAsc b"/n".
                     case none: nop.
-                if field /fd isPub: } putAsc /out b"pub ".
-                putAsc /out b"fn ".
-                putSym /out field /fd name:.
-                putGenParams /out field /fd generics:.
-                putParams /out field /fd params: field /fd isSlurpy:.
-                putAsc /out b": ".
-                putEm3Type /out field /fd retType:.
-                putRoutineMods /out field /fd mods:.
-                putAsc /out b" ".
-                match get field /fd bodyBox: u64:0
-                    case some em3Expr/bd: putEm3Expr /out /bd.
-                    case none: putAsc /out b"{}".
-                putAsc /out b"\n".
+                if field /fd isPub: } bufExtend /out putAsc b"pub ".
+                bufExtend /out putAsc b"fn ".
+                bufExtend /out putSym field /fd name:.
+                bufExtend /out putGenParams field /fd generics:.
+                bufExtend /out
+                    putParams field /fd params: } field /fd isSlurpy:.
+                bufExtend /out putAsc b": ".
+                bufExtend /out putEm3Type field /fd retType:.
+                bufExtend /out putRoutineMods field /fd mods:.
+                bufExtend /out putAsc b" ".
+                match get field /fd bodyBox: } u64:0
+                    case some em3Expr/bd:
+                        bufExtend /out putEm3Expr /bd.
+                    case none: bufExtend /out putAsc b"{}".
+                bufExtend /out putAsc b"/n".
             case stmt em3Expr/e:
-                putEm3Expr /out /e.
-                putAsc /out b";\n".
-            else: nop.
+                bufExtend /out putEm3Expr /e.
+                bufExtend /out putAsc b";/n".
+            else nop.
     conv dcs: bufFreeze /out.

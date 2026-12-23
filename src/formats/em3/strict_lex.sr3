@@ -36,8 +36,8 @@ use std/formats/em3/diag:
     em3Span em3Diag em3DiagKind makeSpan makeDiag zeroSpan
 }.
 use std/formats/em3/chars:
-    escStep isAsciiDigitDc isIdentStartDc isIdentContDc
-    isHorizSpaceDc isNewlineDc isSpaceDc decodeAtShorthand
+    escStep isAsciiDigitDc isIdentStartDc isIdentContDc isHorizSpaceDc
+    isNewlineDc isSpaceDc decodeAtShorthand
 }.
 use std/formats/em3/ast:
     em3PinClause em3PinDesc em3SyntaxHdr em3IntLit em3RatLit
@@ -49,10 +49,9 @@ use std/formats/em3/lexer_spelled:
     spelledStep scanDisiBody scanSpelledIdentBody
 }.
 use std/formats/em3/strict_lex_lit:
-    sCur sTokStep sTokStepRes sIdentStep sIdentRes initCur peekU
-    advTo spanTo okTok errTok scanIdentDcs scanStrictNumber
-    scanSingleQuote scanBytesLit scanDcCharLit scanDoubleQuote
-    scanTemplateBlock
+    sCur sTokStep sTokStepRes sIdentStep sIdentRes initCur peekU advTo
+    spanTo okTok errTok scanIdentDcs scanStrictNumber scanSingleQuote
+    scanBytesLit scanDcCharLit scanDoubleQuote scanTemplateBlock
 }.
 
 : Checks that every physical line of `src` is `<= 79` Dc columns (with
@@ -85,7 +84,10 @@ struct shebangStep:
 
 : Skips optional line-1 `#!...` shebang.
 v/shebangStep/skipShebang dcs/src
-    if and eq peekU /src u64:0 } u128:35 } eq peekU /src u64:1 } u128:33
+    if
+        and
+            eq peekU /src u64:0 } u128:35
+            eq peekU /src u64:1 } u128:33
         let u64/i u64:2.
         while lt /i len /src
             if eq peekU /src /i } u128:10
@@ -97,10 +99,7 @@ v/shebangStep/skipShebang dcs/src
                 hadShebang: true
                 cur: advTo /src initCur } /i
             }.
-    structNew shebangStep:
-        hadShebang: false
-        cur: initCur
-    }.
+    structNew shebangStep: hadShebang: false cur: initCur } }.
 
 : Skips whitespace and comments, advancing cursor; records whether
 : whitespace or a newline preceded the next token.
@@ -139,10 +138,7 @@ v/u64/skipWsPos dcs/src u64/pos
     while lt /i len /src
         match get /src /i
             case some dc/ch:
-                if isSpaceDc /ch
-                    set /i wrapAdd /i u64:1.
-                else
-                    break.
+                if isSpaceDc /ch } set /i wrapAdd /i u64:1 } } break.
             case none: break.
     /i.
 
@@ -167,7 +163,10 @@ v/sTokStepRes/scanPinHeader dcs/src sCur/c0
         case err em3Diag/d: return sTokStepRes:err /d.
         case ok sIdentStep/st:
             if not dcsEqAsciiIgnoreCase field /st name: } b"pin"
-                return errTok /c0 field /st nextPos: } em3DiagKind:invalidHeader.
+                return
+                    errTok /c0
+                        field /st nextPos:
+                        em3DiagKind:invalidHeader.
             let u64/i field /st nextPos:.
             if ne peekU /src /i } u128:40
                 return errTok /c0 /i em3DiagKind:invalidHeader.
@@ -182,8 +181,11 @@ v/sTokStepRes/scanPinHeader dcs/src sCur/c0
                     break.
                 immu u64/kStart /i.
                 while
-                    and lt /i len /src
-                        and ne peekU /src /i } u128:58 } ne peekU /src /i } u128:41
+                    and
+                        lt /i len /src
+                        and
+                            ne peekU /src /i } u128:58
+                            ne peekU /src /i } u128:41
                     set /i wrapAdd /i u64:1.
                 if ne peekU /src /i } u128:58
                     return errTok /c0 /i em3DiagKind:invalidHeader.
@@ -195,12 +197,18 @@ v/sTokStepRes/scanPinHeader dcs/src sCur/c0
                     match parseDcShorthand sFromDcs /kDcs
                         case ok dc/d: /d.
                         case err error/_e:
-                            return errTok /c0 /i em3DiagKind:invalidHeader.
+                            return
+                                errTok /c0
+                                    /i
+                                    em3DiagKind:invalidHeader.
                 set /i skipWsPos /src wrapAdd /i u64:1.
                 immu u64/vStart /i.
                 while lt /i len /src
                     immu u128/vu peekU /src /i.
-                    if or eq /vu u128:44 } or eq /vu u128:41 } eq /vu u128:32
+                    if
+                        or
+                            eq /vu u128:44
+                            or eq /vu u128:41 } eq /vu u128:32
                         break.
                     set /i wrapAdd /i u64:1.
                 immu dcs/vDcs
@@ -211,7 +219,10 @@ v/sTokStepRes/scanPinHeader dcs/src sCur/c0
                     match parseDcShorthand sFromDcs /vDcs
                         case ok dc/d: /d.
                         case err error/_e:
-                            return errTok /c0 /i em3DiagKind:invalidHeader.
+                            return
+                                errTok /c0
+                                    /i
+                                    em3DiagKind:invalidHeader.
                 bufPush /cls
                     structNew em3PinClause:
                         keyDc: /keyDc
@@ -237,7 +248,10 @@ v/sTokStepRes/scanSyntaxHdr dcs/src sCur/c0 b/hadShebang
         case err em3Diag/d: return sTokStepRes:err /d.
         case ok sIdentStep/st:
             if not dcsEqAsciiIgnoreCase field /st name: } b"EM3Syntax"
-                return errTok /c0 field /st nextPos: } em3DiagKind:invalidHeader.
+                return
+                    errTok /c0
+                        field /st nextPos:
+                        em3DiagKind:invalidHeader.
             let u64/i field /st nextPos:.
             if ne peekU /src /i } u128:40
                 return errTok /c0 /i em3DiagKind:invalidHeader.
@@ -250,26 +264,47 @@ v/sTokStepRes/scanSyntaxHdr dcs/src sCur/c0 b/hadShebang
             immu dc/profFmt
                 if dcsEqAsciiIgnoreCase field /pst name: } b"Strict"
                     /fmtEm3Strict.
-                elif dcsEqAsciiIgnoreCase field /pst name: } b"Flexible"
+                elif
+                    dcsEqAsciiIgnoreCase
+                        field /pst name:
+                        b"Flexible"
                     /fmtEm3Flexible.
-                elif dcsEqAsciiIgnoreCase field /pst name: } b"Literate"
+                elif
+                    dcsEqAsciiIgnoreCase
+                        field /pst name:
+                        b"Literate"
                     /fmtEm3Literate.
                 elif dcsEqAsciiIgnoreCase field /pst name: } b"Shell"
                     /fmtEm3Shell.
-                elif dcsEqAsciiIgnoreCase field /pst name: } b"Template"
+                elif
+                    dcsEqAsciiIgnoreCase
+                        field /pst name:
+                        b"Template"
                     /fmtEm3Template.
-                elif dcsEqAsciiIgnoreCase field /pst name: } b"Speakable"
+                elif
+                    dcsEqAsciiIgnoreCase
+                        field /pst name:
+                        b"Speakable"
                     /fmtEm3Speakable.
-                elif dcsEqAsciiIgnoreCase field /pst name: } b"SpeakableOnly"
+                elif
+                    dcsEqAsciiIgnoreCase
+                        field /pst name:
+                        b"SpeakableOnly"
                     /fmtEm3SpeakableOnly.
                 else
-                    return errTok /c0 field /pst nextPos: } em3DiagKind:invalidHeader.
+                    return
+                        errTok /c0
+                            field /pst nextPos:
+                            em3DiagKind:invalidHeader.
             set /i skipHorizPos /src field /pst nextPos:.
             let u64/maj u64:0.
             let b/anyMaj false.
             while
-                and lt /i len /src
-                    and ge peekU /src /i } u128:48 } le peekU /src /i } u128:57
+                and
+                    lt /i len /src
+                    and
+                        ge peekU /src /i } u128:48
+                        le peekU /src /i } u128:57
                 immu u64/dv
                     match conv u64: wrapSub peekU /src /i } u128:48
                         case ok u64/d: /d.
@@ -283,8 +318,11 @@ v/sTokStepRes/scanSyntaxHdr dcs/src sCur/c0 b/hadShebang
             let u64/min u64:0.
             let b/anyMin false.
             while
-                and lt /i len /src
-                    and ge peekU /src /i } u128:48 } le peekU /src /i } u128:57
+                and
+                    lt /i len /src
+                    and
+                        ge peekU /src /i } u128:48
+                        le peekU /src /i } u128:57
                 immu u64/dv
                     match conv u64: wrapSub peekU /src /i } u128:48
                         case ok u64/d: /d.
@@ -306,11 +344,15 @@ v/sTokStepRes/scanSyntaxHdr dcs/src sCur/c0 b/hadShebang
                 match /mr
                     case err em3Diag/d: return sTokStepRes:err /d.
                     case ok sIdentStep/mst:
-                        if dcsEqAsciiIgnoreCase field /mst name: } b"Lang_En"
+                        if
+                            dcsEqAsciiIgnoreCase
+                                field /mst name:
+                                b"Lang_En"
                             bufPush /mods /fmtLangEn.
                         else
                             return
-                                errTok /c0 field /mst nextPos:
+                                errTok /c0
+                                    field /mst nextPos:
                                     em3DiagKind:invalidHeader.
                         set /i field /mst nextPos:.
             if not /closed
@@ -379,9 +421,12 @@ v/sTokStepRes/scanSlashComment dcs/src sCur/c0 b/sp b/ls
     while and lt /i /end } eq peekU /src /i } u128:32
         set /i wrapAdd /i u64:1.
     if
-        and eq peekU /src /i } u128:64
-            and eq peekU /src wrapAdd /i u64:1 } } u128:100
-                and eq peekU /src wrapAdd /i u64:2 } } u128:99
+        and
+            eq peekU /src /i } u128:64
+            and
+                eq peekU /src wrapAdd /i u64:1 } } u128:100
+                and
+                    eq peekU /src wrapAdd /i u64:2 } } u128:99
                     eq peekU /src wrapAdd /i u64:3 } } u128:32
         let u64/as wrapAdd /i u64:4.
         while and lt /as /end } eq peekU /src /as } u128:32
@@ -395,7 +440,8 @@ v/sTokStepRes/scanSlashComment dcs/src sCur/c0 b/sp b/ls
                 case none: conv dcs: l/dc: }.
         match parseDcShorthand sFromDcs /sh
             case ok dc/d:
-                return okTok /src /c0 /end sTokKind:dcAnnot /d } /sp /ls.
+                return
+                    okTok /src /c0 /end sTokKind:dcAnnot /d } /sp /ls.
             case err error/_e:
                 return errTok /c0 /ae em3DiagKind:invalidDcShorthand.
     okTok /src /c0 /end sTokKind:eof } /sp /ls.
@@ -430,34 +476,86 @@ v/sTokStepRes/scanOneTok dcs/src sCur/c0 b/sp b/ls b/prevWasVal
     if eq /u0 u128:39
         return scanSingleQuote /src /c0 /p0 false /sp /ls.
     if and eq /u0 u128:63 } eq /u1 u128:62
-        return scanTemplateBlock /src /c0 wrapAdd /p0 u64:2 } false false /sp /ls.
+        return
+            scanTemplateBlock /src
+                /c0
+                wrapAdd /p0 u64:2
+                false
+                false
+                /sp
+                /ls.
     if and eq /u0 u128:124 } and eq /u1 u128:63 } eq /u2 u128:62
-        return scanTemplateBlock /src /c0 wrapAdd /p0 u64:3 } false true /sp /ls.
+        return
+            scanTemplateBlock /src
+                /c0
+                wrapAdd /p0 u64:3
+                false
+                true
+                /sp
+                /ls.
     if and eq /u0 u128:64 } eq /u1 u128:62
-        return scanTemplateBlock /src /c0 wrapAdd /p0 u64:2 } true false /sp /ls.
+        return
+            scanTemplateBlock /src
+                /c0
+                wrapAdd /p0 u64:2
+                true
+                false
+                /sp
+                /ls.
     if and eq /u0 u128:124 } and eq /u1 u128:64 } eq /u2 u128:62
-        return scanTemplateBlock /src /c0 wrapAdd /p0 u64:3 } true true /sp /ls.
+        return
+            scanTemplateBlock /src
+                /c0
+                wrapAdd /p0 u64:3
+                true
+                true
+                /sp
+                /ls.
     if eq /u0 u128:36
         if eq /u1 u128:126
-            return errTok /c0 wrapAdd /p0 u64:2 } em3DiagKind:unsupportedConstruct.
+            return
+                errTok /c0
+                    wrapAdd /p0 u64:2
+                    em3DiagKind:unsupportedConstruct.
         match scanIdentDcs /src /c0 wrapAdd /p0 u64:1
             case err em3Diag/d: return sTokStepRes:err /d.
             case ok sIdentStep/st:
                 return
-                    okTok /src /c0 field /st nextPos:
+                    okTok /src
+                        /c0
+                        field /st nextPos:
                         sTokKind:dollarIdent field /st name:
-                        /sp /ls.
+                        /sp
+                        /ls.
     if eq /u0 u128:38
         if eq /u1 u128:38
-            return okTok /src /c0 wrapAdd /p0 u64:2 } sTokKind:andAnd } /sp /ls.
+            return
+                okTok /src
+                    /c0
+                    wrapAdd /p0 u64:2
+                    sTokKind:andAnd
+                    /sp
+                    /ls.
         if eq /u1 u128:39
-            return okTok /src /c0 wrapAdd /p0 u64:2 } sTokKind:bitAnd } /sp /ls.
+            return
+                okTok /src
+                    /c0
+                    wrapAdd /p0 u64:2
+                    sTokKind:bitAnd
+                    /sp
+                    /ls.
         if eq /u1 u128:33
-            return errTok /c0 wrapAdd /p0 u64:2 } em3DiagKind:unsupportedConstruct.
+            return
+                errTok /c0
+                    wrapAdd /p0 u64:2
+                    em3DiagKind:unsupportedConstruct.
         if
-            and eq /u1 u128:109
-                and eq /u2 u128:117
-                    and eq peekU /src wrapAdd /p0 u64:3 } } u128:116
+            and
+                eq /u1 u128:109
+                and
+                    eq /u2 u128:117
+                    and
+                        eq peekU /src wrapAdd /p0 u64:3 } } u128:116
                         eq peekU /src wrapAdd /p0 u64:4 } } u128:32
             let u64/ms wrapAdd /p0 u64:5.
             while eq peekU /src /ms } u128:32
@@ -466,9 +564,12 @@ v/sTokStepRes/scanOneTok dcs/src sCur/c0 b/sp b/ls b/prevWasVal
                 case err em3Diag/d: return sTokStepRes:err /d.
                 case ok sIdentStep/st:
                     return
-                        okTok /src /c0 field /st nextPos:
+                        okTok /src
+                            /c0
+                            field /st nextPos:
                             sTokKind:ampMutIdent field /st name:
-                            /sp /ls.
+                            /sp
+                            /ls.
         match get /src wrapAdd /p0 u64:1
             case some dc/ch:
                 if isIdentStartDc /ch
@@ -476,15 +577,23 @@ v/sTokStepRes/scanOneTok dcs/src sCur/c0 b/sp b/ls b/prevWasVal
                         case err em3Diag/d: return sTokStepRes:err /d.
                         case ok sIdentStep/st:
                             return
-                                okTok /src /c0 field /st nextPos:
+                                okTok /src
+                                    /c0
+                                    field /st nextPos:
                                     sTokKind:ampIdent field /st name:
-                                    /sp /ls.
+                                    /sp
+                                    /ls.
             case none: nop.
-        immu sTokKind/ak if /sp sTokKind:spacedAmp } sTokKind:tightAmp.
+        immu sTokKind/ak
+            if /sp sTokKind:spacedAmp } sTokKind:tightAmp.
         return okTok /src /c0 wrapAdd /p0 u64:1 } /ak /sp /ls.
     if eq /u0 u128:64
         match decodeAtShorthand /src /p0
-            case none: return errTok /c0 wrapAdd /p0 u64:1 } em3DiagKind:invalidDcShorthand.
+            case none:
+                return
+                    errTok /c0
+                        wrapAdd /p0 u64:1
+                        em3DiagKind:invalidDcShorthand.
             case some escStep/es:
                 immu u64/ep field /es nextPos:.
                 immu b/cont
@@ -493,23 +602,35 @@ v/sTokStepRes/scanOneTok dcs/src sCur/c0 b/sp b/ls b/prevWasVal
                         case none: false.
                 if not /cont
                     return
-                        okTok /src /c0 /ep
+                        okTok /src
+                            /c0
+                            /ep
                             sTokKind:atomShorthand field /es ch:
-                            /sp /ls.
+                            /sp
+                            /ls.
                 match scanIdentDcs /src /c0 /p0
                     case err em3Diag/d: return sTokStepRes:err /d.
                     case ok sIdentStep/st:
                         return
-                            okTok /src /c0 field /st nextPos:
+                            okTok /src
+                                /c0
+                                field /st nextPos:
                                 sTokKind:ident field /st name:
-                                /sp /ls.
+                                /sp
+                                /ls.
     if and ge /u0 u128:48 } le /u0 u128:57
         return scanStrictNumber /src /c0 /p0 false /sp /ls.
     if
-        and eq /u0 u128:45
-            and not /prevWasVal
-                and ge /u1 u128:48 } le /u1 u128:57
-        return scanStrictNumber /src /c0 wrapAdd /p0 u64:1 } true /sp /ls.
+        and
+            eq /u0 u128:45
+            and not /prevWasVal } and ge /u1 u128:48 } le /u1 u128:57
+        return
+            scanStrictNumber /src
+                /c0
+                wrapAdd /p0 u64:1
+                true
+                /sp
+                /ls.
     match get /src /p0
         case some dc/ch:
             if isIdentStartDc /ch
@@ -557,32 +678,46 @@ v/sTokStepRes/scanIdentOrPrefixedStrict dcs/src sCur/c0 b/sp b/ls
                     case none: conv dcs: l/dc: }.
             match parseDcShorthand sFromDcs /sh
                 case ok dc/d:
-                    return okTok /src /c0 /e sTokKind:dcLit /d } /sp /ls.
+                    return
+                        okTok /src /c0 /e sTokKind:dcLit /d } /sp /ls.
                 case err error/_e:
-                    return errTok /c0 /e em3DiagKind:invalidDcShorthand.
+                    return
+                        errTok /c0 /e em3DiagKind:invalidDcShorthand.
     if dcsEqAsciiIgnoreCase /nm b"disi"
         match scanDisiBody /src /after
             case ok spelledStep/ss:
                 return
-                    okTok /src /c0 field /ss nextPos:
+                    okTok /src
+                        /c0
+                        field /ss nextPos:
                         sTokKind:dcsLit field /ss text:
-                        /sp /ls.
+                        /sp
+                        /ls.
             case err error/_e:
-                return errTok /c0 /after em3DiagKind:invalidDcShorthand.
+                return
+                    errTok /c0 /after em3DiagKind:invalidDcShorthand.
     if dcsEqAsciiIgnoreCase /nm b"spelled"
-        immu wsSkipStep/ws skipSpaces /src advTo /src /c0 /after } false.
-        match scanIdentDcs /src field /ws cur: } field field /ws cur: } pos:
+        immu wsSkipStep/ws
+            skipSpaces /src advTo /src /c0 /after } false.
+        match
+            scanIdentDcs /src
+                field /ws cur:
+                field field /ws cur: } pos:
             case ok sIdentStep/k2:
                 if dcsEqAsciiIgnoreCase field /k2 name: } b"ident"
                     match scanSpelledIdentBody /src field /k2 nextPos:
                         case ok spelledStep/ss:
                             return
-                                okTok /src /c0 field /ss nextPos:
+                                okTok /src
+                                    /c0
+                                    field /ss nextPos:
                                     sTokKind:ident field /ss text:
-                                    /sp /ls.
+                                    /sp
+                                    /ls.
                         case err error/_e:
                             return
-                                errTok /c0 field /k2 nextPos:
+                                errTok /c0
+                                    field /k2 nextPos:
                                     em3DiagKind:expectedIdentifier.
             case err em3Diag/_d: nop.
     okTok /src /c0 /after sTokKind:ident /nm } /sp /ls.
@@ -594,17 +729,27 @@ v/sTokStepRes/scanOperatorTok dcs/src sCur/c0 u128/u0 u128/u1 u128/u2
     immu u64/p1 wrapAdd /p0 u64:1.
     immu u64/p2 wrapAdd /p0 u64:2.
     immu u64/p3 wrapAdd /p0 u64:3.
-    if eq /u0 u128:40 } return okTok /src /c0 /p1 sTokKind:lParen } /sp /ls.
-    if eq /u0 u128:41 } return okTok /src /c0 /p1 sTokKind:rParen } /sp /ls.
-    if eq /u0 u128:91 } return okTok /src /c0 /p1 sTokKind:lBracket } /sp /ls.
-    if eq /u0 u128:93 } return okTok /src /c0 /p1 sTokKind:rBracket } /sp /ls.
-    if eq /u0 u128:123 } return okTok /src /c0 /p1 sTokKind:lBrace } /sp /ls.
-    if eq /u0 u128:125 } return okTok /src /c0 /p1 sTokKind:rBrace } /sp /ls.
-    if eq /u0 u128:44 } return okTok /src /c0 /p1 sTokKind:comma } /sp /ls.
-    if eq /u0 u128:59 } return okTok /src /c0 /p1 sTokKind:semi } /sp /ls.
-    if eq /u0 u128:63 } return okTok /src /c0 /p1 sTokKind:qMark } /sp /ls.
+    if eq /u0 u128:40
+        return okTok /src /c0 /p1 sTokKind:lParen } /sp /ls.
+    if eq /u0 u128:41
+        return okTok /src /c0 /p1 sTokKind:rParen } /sp /ls.
+    if eq /u0 u128:91
+        return okTok /src /c0 /p1 sTokKind:lBracket } /sp /ls.
+    if eq /u0 u128:93
+        return okTok /src /c0 /p1 sTokKind:rBracket } /sp /ls.
+    if eq /u0 u128:123
+        return okTok /src /c0 /p1 sTokKind:lBrace } /sp /ls.
+    if eq /u0 u128:125
+        return okTok /src /c0 /p1 sTokKind:rBrace } /sp /ls.
+    if eq /u0 u128:44
+        return okTok /src /c0 /p1 sTokKind:comma } /sp /ls.
+    if eq /u0 u128:59
+        return okTok /src /c0 /p1 sTokKind:semi } /sp /ls.
+    if eq /u0 u128:63
+        return okTok /src /c0 /p1 sTokKind:qMark } /sp /ls.
     if eq /u0 u128:58
-        if eq /u1 u128:58 } return okTok /src /c0 /p2 sTokKind:doubleColon } /sp /ls.
+        if eq /u1 u128:58
+            return okTok /src /c0 /p2 sTokKind:doubleColon } /sp /ls.
         return okTok /src /c0 /p1 sTokKind:colon } /sp /ls.
     if eq /u0 u128:46
         if and eq /u1 u128:46 } eq /u2 u128:46
@@ -615,65 +760,92 @@ v/sTokStepRes/scanOperatorTok dcs/src sCur/c0 u128/u0 u128/u1 u128/u2
             return okTok /src /c0 /p2 sTokKind:dotDot } /sp /ls.
         if eq /u1 u128:61
             return okTok /src /c0 /p2 sTokKind:dotEq } /sp /ls.
-        immu sTokKind/dk if /sp sTokKind:spacedDot } sTokKind:tightDot.
+        immu sTokKind/dk
+            if /sp sTokKind:spacedDot } sTokKind:tightDot.
         return okTok /src /c0 /p1 /dk /sp /ls.
     if eq /u0 u128:47
-        if eq /u1 u128:60 } return okTok /src /c0 /p2 sTokKind:slashLt } /sp /ls.
+        if eq /u1 u128:60
+            return okTok /src /c0 /p2 sTokKind:slashLt } /sp /ls.
         if and eq /u1 u128:61 } eq /u2 u128:63
             return okTok /src /c0 /p3 sTokKind:divEqProp } /sp /ls.
-        if eq /u1 u128:63 } return okTok /src /c0 /p2 sTokKind:divProp } /sp /ls.
-        if eq /u1 u128:33 } return errTok /c0 /p2 em3DiagKind:unsupportedConstruct.
+        if eq /u1 u128:63
+            return okTok /src /c0 /p2 sTokKind:divProp } /sp /ls.
+        if eq /u1 u128:33
+            return errTok /c0 /p2 em3DiagKind:unsupportedConstruct.
         return okTok /src /c0 /p1 sTokKind:divOp } /sp /ls.
     if eq /u0 u128:43
         if and eq /u1 u128:61 } eq /u2 u128:63
             return okTok /src /c0 /p3 sTokKind:plusEqProp } /sp /ls.
-        if eq /u1 u128:61 } return okTok /src /c0 /p2 sTokKind:plusEq } /sp /ls.
-        if eq /u1 u128:63 } return okTok /src /c0 /p2 sTokKind:plusProp } /sp /ls.
-        if eq /u1 u128:33 } return errTok /c0 /p2 em3DiagKind:unsupportedConstruct.
+        if eq /u1 u128:61
+            return okTok /src /c0 /p2 sTokKind:plusEq } /sp /ls.
+        if eq /u1 u128:63
+            return okTok /src /c0 /p2 sTokKind:plusProp } /sp /ls.
+        if eq /u1 u128:33
+            return errTok /c0 /p2 em3DiagKind:unsupportedConstruct.
         return okTok /src /c0 /p1 sTokKind:plus } /sp /ls.
     if eq /u0 u128:45
         if and eq /u1 u128:61 } eq /u2 u128:63
             return okTok /src /c0 /p3 sTokKind:minusEqProp } /sp /ls.
-        if eq /u1 u128:61 } return okTok /src /c0 /p2 sTokKind:minusEq } /sp /ls.
-        if eq /u1 u128:63 } return okTok /src /c0 /p2 sTokKind:minusProp } /sp /ls.
-        if eq /u1 u128:33 } return errTok /c0 /p2 em3DiagKind:unsupportedConstruct.
+        if eq /u1 u128:61
+            return okTok /src /c0 /p2 sTokKind:minusEq } /sp /ls.
+        if eq /u1 u128:63
+            return okTok /src /c0 /p2 sTokKind:minusProp } /sp /ls.
+        if eq /u1 u128:33
+            return errTok /c0 /p2 em3DiagKind:unsupportedConstruct.
         immu sTokKind/mk if /sp sTokKind:minus } sTokKind:tightMinus.
         return okTok /src /c0 /p1 /mk /sp /ls.
     if eq /u0 u128:42
         if and eq /u1 u128:61 } eq /u2 u128:63
             return okTok /src /c0 /p3 sTokKind:starEqProp } /sp /ls.
-        if eq /u1 u128:61 } return okTok /src /c0 /p2 sTokKind:starEq } /sp /ls.
-        if eq /u1 u128:63 } return okTok /src /c0 /p2 sTokKind:starProp } /sp /ls.
-        if eq /u1 u128:33 } return errTok /c0 /p2 em3DiagKind:unsupportedConstruct.
+        if eq /u1 u128:61
+            return okTok /src /c0 /p2 sTokKind:starEq } /sp /ls.
+        if eq /u1 u128:63
+            return okTok /src /c0 /p2 sTokKind:starProp } /sp /ls.
+        if eq /u1 u128:33
+            return errTok /c0 /p2 em3DiagKind:unsupportedConstruct.
         return okTok /src /c0 /p1 sTokKind:star } /sp /ls.
     if eq /u0 u128:37
         if and eq /u1 u128:61 } eq /u2 u128:63
-            return okTok /src /c0 /p3 sTokKind:percentEqProp } /sp /ls.
-        if eq /u1 u128:63 } return okTok /src /c0 /p2 sTokKind:percentProp } /sp /ls.
-        if eq /u1 u128:33 } return errTok /c0 /p2 em3DiagKind:unsupportedConstruct.
+            return
+                okTok /src /c0 /p3 sTokKind:percentEqProp } /sp /ls.
+        if eq /u1 u128:63
+            return okTok /src /c0 /p2 sTokKind:percentProp } /sp /ls.
+        if eq /u1 u128:33
+            return errTok /c0 /p2 em3DiagKind:unsupportedConstruct.
         return okTok /src /c0 /p1 sTokKind:percent } /sp /ls.
     if eq /u0 u128:94
-        if eq /u1 u128:39 } return okTok /src /c0 /p2 sTokKind:bitXor } /sp /ls.
-        if eq /u1 u128:63 } return okTok /src /c0 /p2 sTokKind:caretProp } /sp /ls.
-        if eq /u1 u128:33 } return errTok /c0 /p2 em3DiagKind:unsupportedConstruct.
+        if eq /u1 u128:39
+            return okTok /src /c0 /p2 sTokKind:bitXor } /sp /ls.
+        if eq /u1 u128:63
+            return okTok /src /c0 /p2 sTokKind:caretProp } /sp /ls.
+        if eq /u1 u128:33
+            return errTok /c0 /p2 em3DiagKind:unsupportedConstruct.
         return okTok /src /c0 /p1 sTokKind:caret } /sp /ls.
     if eq /u0 u128:61
-        if eq /u1 u128:61 } return okTok /src /c0 /p2 sTokKind:eqEq } /sp /ls.
-        if eq /u1 u128:62 } return okTok /src /c0 /p2 sTokKind:fatArrow } /sp /ls.
+        if eq /u1 u128:61
+            return okTok /src /c0 /p2 sTokKind:eqEq } /sp /ls.
+        if eq /u1 u128:62
+            return okTok /src /c0 /p2 sTokKind:fatArrow } /sp /ls.
         return okTok /src /c0 /p1 sTokKind:eq } /sp /ls.
     if eq /u0 u128:33
-        if eq /u1 u128:61 } return okTok /src /c0 /p2 sTokKind:notEq } /sp /ls.
+        if eq /u1 u128:61
+            return okTok /src /c0 /p2 sTokKind:notEq } /sp /ls.
         return okTok /src /c0 /p1 sTokKind:bang } /sp /ls.
     if eq /u0 u128:60
-        if eq /u1 u128:61 } return okTok /src /c0 /p2 sTokKind:le } /sp /ls.
+        if eq /u1 u128:61
+            return okTok /src /c0 /p2 sTokKind:le } /sp /ls.
         return okTok /src /c0 /p1 sTokKind:lt } /sp /ls.
     if eq /u0 u128:62
-        if eq /u1 u128:61 } return okTok /src /c0 /p2 sTokKind:ge } /sp /ls.
+        if eq /u1 u128:61
+            return okTok /src /c0 /p2 sTokKind:ge } /sp /ls.
         return okTok /src /c0 /p1 sTokKind:gt } /sp /ls.
     if eq /u0 u128:124
-        if eq /u1 u128:124 } return okTok /src /c0 /p2 sTokKind:orOr } /sp /ls.
-        if eq /u1 u128:39 } return okTok /src /c0 /p2 sTokKind:bitOr } /sp /ls.
-        immu sTokKind/pk if /sp sTokKind:spacedPipe } sTokKind:tightPipe.
+        if eq /u1 u128:124
+            return okTok /src /c0 /p2 sTokKind:orOr } /sp /ls.
+        if eq /u1 u128:39
+            return okTok /src /c0 /p2 sTokKind:bitOr } /sp /ls.
+        immu sTokKind/pk
+            if /sp sTokKind:spacedPipe } sTokKind:tightPipe.
         return okTok /src /c0 /p1 /pk /sp /ls.
     if and eq /u0 u128:126 } eq /u1 u128:39
         return okTok /src /c0 /p2 sTokKind:bitNot } /sp /ls.
@@ -708,17 +880,20 @@ pub v/sLexRes/lexStrictEm3Dcs dcs/src
     else
         return
             sLexRes:err
-                makeDiag em3DiagKind:invalidHeader
+                makeDiag
+                    em3DiagKind:invalidHeader
                     spanTo /cur field /cur pos:.
     let b/atStart false.
     let b/prevVal false.
     while lt field /cur pos: } len /src
         immu wsSkipStep/ws skipSpaces /src /cur /atStart.
         set /cur field /ws cur:.
-        if ge field /cur pos: } len /src
-            break.
+        if ge field /cur pos: } len /src } } break.
         match
-            scanOneTok /src /cur field /ws hadSpace: } field /ws atLineStart:
+            scanOneTok /src
+                /cur
+                field /ws hadSpace:
+                field /ws atLineStart:
                 /prevVal
             case err em3Diag/d: return sLexRes:err /d.
             case ok sTokStep/st:
@@ -730,7 +905,12 @@ pub v/sLexRes/lexStrictEm3Dcs dcs/src
                         set /prevVal endsValueTok field /tk kind:.
                 set /cur field /st next:.
                 set /atStart false.
-    bufPush /out mkSTok sTokKind:eof } spanTo /cur field /cur pos: } } true true.
+    bufPush /out
+        mkSTok
+            sTokKind:eof
+            spanTo /cur field /cur pos:
+            true
+            true.
     sLexRes:ok bufFreeze /out.
 
 : Lexes a `Strict 3.0` expression fragment (used for interpolated
@@ -744,10 +924,12 @@ pub v/sLexRes/lexStrictExprFrag dcs/src
     while lt field /cur pos: } len /src
         immu wsSkipStep/ws skipSpaces /src /cur /atStart.
         set /cur field /ws cur:.
-        if ge field /cur pos: } len /src
-            break.
+        if ge field /cur pos: } len /src } } break.
         match
-            scanOneTok /src /cur field /ws hadSpace: } field /ws atLineStart:
+            scanOneTok /src
+                /cur
+                field /ws hadSpace:
+                field /ws atLineStart:
                 /prevVal
             case err em3Diag/d: return sLexRes:err /d.
             case ok sTokStep/st:
@@ -759,5 +941,10 @@ pub v/sLexRes/lexStrictExprFrag dcs/src
                         set /prevVal endsValueTok field /tk kind:.
                 set /cur field /st next:.
                 set /atStart false.
-    bufPush /out mkSTok sTokKind:eof } spanTo /cur field /cur pos: } } true true.
+    bufPush /out
+        mkSTok
+            sTokKind:eof
+            spanTo /cur field /cur pos:
+            true
+            true.
     sLexRes:ok bufFreeze /out.
