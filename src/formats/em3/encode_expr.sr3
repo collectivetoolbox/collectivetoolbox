@@ -1,0 +1,656 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: Canonical EM3 AST -> Token Document Character (`l/dc`) encoder for
+: expressions, statements, declarations, and modules
+: (`std/formats/em3/encode_expr`).
+ns std/formats/em3/encode_expr.
+use std/dctf:
+    dcBool tokAtomDc tokDcNumberU64 tokBinaryBytes
+}.
+use std/dc:
+    dcAssignPlace dcBeginCodeBlock dcBeginDestructureBind
+    dcBeginEm3Call dcBeginEm3EnumDecl dcBeginEm3EnumVariantDecl
+    dcBeginEm3FileSig dcBeginEm3ForEach dcBeginEm3List
+    dcBeginEm3MapLit dcBeginEm3Match dcBeginEm3MatchArm
+    dcBeginEm3MethodCall dcBeginEm3Module dcBeginEm3NominalDecl
+    dcBeginEm3Routine dcBeginEm3RoutineDecl dcBeginEm3StructDecl
+    dcBeginImplBlock dcBeginInterpSeq dcBeginKvPair
+    dcBeginModuleTestBlock dcBeginTestBlock dcBeginTestCase
+    dcBeginTryCatch dcBeginTuple dcBeginTypeAliasDecl
+    dcBeginUseImport dcCatchArm dcCompoundAssignPlace
+    dcConstEvalBlock dcContextualOptionNone dcDeclareEm3Const
+    dcDeclareEm3Immu dcDeclareEm3Let dcDeferCleanup dcEm3Break
+    dcEm3Continue dcEm3Loop dcEm3ModuleName dcEm3ModulePath
+    dcEm3NamedArg dcEm3ResultErr dcEm3ResultOk dcEm3RoutineParam
+    dcEm3StructFieldDecl dcEm3WhileLoop dcEnclosingRoutine
+    dcEnclosingScope dcEndCodeBlock dcEndDestructureBind
+    dcEndEm3Call dcEndEm3EnumDecl dcEndEm3EnumVariantDecl
+    dcEndEm3FileSig dcEndEm3ForEach dcEndEm3List dcEndEm3MapLit
+    dcEndEm3Match dcEndEm3MatchArm dcEndEm3MethodCall
+    dcEndEm3Module dcEndEm3NominalDecl dcEndEm3Routine
+    dcEndEm3RoutineDecl dcEndEm3StructDecl dcEndImplBlock
+    dcEndInterpSeq dcEndKvPair dcEndModuleTestBlock dcEndTestBlock
+    dcEndTestCase dcEndTryCatch dcEndTuple dcEndTypeAliasDecl
+    dcEndUseImport dcExclusiveRangeEndpoint dcFaultTrap
+    dcFrameSubdocumentOp dcGetNamedFieldOp dcGetPositionalFieldOp
+    dcIfConditional dcInnerDocComment dcInterpFramedSlot
+    dcInterpRawSlot dcListElementSeparator dcNamespaceDecl dcNoOp
+    dcOptionSomeValue dcOptionalAbsent dcParamSlurpy dcReturnRoutine
+    dcSourcePresentationHint dcTestExpectedOut dcThrowError
+    dcTypeAny dcTypeAtomDc dcTypeGraphNode dcTypeString
+    dcUseImportItem dcUseModuleImport dcValueRange dcValueSigilRef
+    dcWildcardPattern dcWithNamedFieldOp dcWithPositionalFieldOp
+    dcBeginList dcEndList dcBeginTypeDef dcEndTypeDef
+}.
+use std/formats/em3/ast:
+    em3Sym em3PinDesc em3SyntaxHdr em3RoutineMod em3Type
+    em3GenericParam em3BindSlot em3IntLit em3RatLit em3ScopedRef
+    em3Pat
+}.
+use std/formats/em3/ast_expr:
+    em3Param em3CallArg em3CallData em3MethodCallData em3InterpChunk
+    em3InterpData em3ListData em3MapEntry em3MapData em3ResultCtorData
+    em3OptSomeData em3UnaryData em3BinaryData em3TernaryData
+    em3RangeData em3TypedOpData em3NamedFieldData em3PosFieldData
+    em3FrameData em3AssignData em3BindData em3DestructData em3IfData
+    em3MatchArm em3MatchData em3LoopData em3JumpData em3CatchArm
+    em3TryData em3DeferData em3ClosureData em3TestCase em3FnDecl
+    em3FieldDecl em3StructDecl em3VariantDecl em3EnumDecl
+    em3NominalDecl em3AliasDecl em3ImplDecl em3ConstDecl em3UseItem
+    em3UseDecl em3ModTestBlock em3FileSig em3ExprKind em3Expr
+    em3ModItem em3Module
+}.
+use std/formats/em3/encode_type:
+    emitIdentDcs emitSym emitOptAtomDc emitOptIdentDcs emitSigilMode
+    emitPinDesc emitAtomList emitSyntaxHdr emitIntLit emitRatLit
+    emitTypedLitDcs emitSingleAtomLit emitEm3Type emitTypeList
+    emitRoutineMod emitGenericParam emitBindSlot emitScopedRef
+    emitEm3Pat
+}.
+
+: Appends an optional boxed expression (`Dc 316` when empty).
+v/void/emitOptBoxExpr buf/dc/out l/em3Expr/box
+    match get /box u64:0
+        case none: bufPush /out /dcOptionalAbsent.
+        case some em3Expr/e: emitEm3Expr /out /e.
+
+: Appends a required boxed expression (`Dc 2455` fallback if empty).
+v/void/emitReqBoxExpr buf/dc/out l/em3Expr/box
+    match get /box u64:0
+        case none: bufPush /out /dcNoOp.
+        case some em3Expr/e: emitEm3Expr /out /e.
+
+: Appends a `Dc 1963` module path from path segment identifiers.
+v/void/emitModPath buf/dc/out l/dcs/segs
+    bufPush /out /dcEm3ModulePath.
+    bufPush /out /dcBeginList.
+    bufPush /out /dcBeginTypeDef.
+    bufPush /out /dcTypeAny.
+    bufPush /out /dcEndTypeDef.
+    immu u64/n len /segs.
+    let u64/i u64:0.
+    while lt /i /n
+        if gt /i u64:0
+            bufPush /out /dcListElementSeparator.
+        match get /segs /i
+            case none: break.
+            case some dcs/seg:
+                bufPush /out /dcEm3ModuleName.
+                emitTypedLitDcs /out /dcTypeString /seg.
+        set /i wrapAdd /i u64:1.
+    bufPush /out /dcEndList.
+
+: Appends formal parameters (`Dc 2256`, with optional `Dc 274` on
+: the final parameter when `isSlurpy` is true).
+v/void/emitParams buf/dc/out l/em3Param/params b/isSlurpy
+    immu u64/n len /params.
+    let u64/i u64:0.
+    while lt /i /n
+        match get /params /i
+            case none: break.
+            case some em3Param/p:
+                if and /isSlurpy eq wrapAdd /i u64:1 } /n
+                    bufPush /out /dcParamSlurpy.
+                bufPush /out /dcEm3RoutineParam.
+                emitSigilMode /out field /p mode:.
+                emitEm3Type /out field /p ty:.
+                emitIdentDcs /out field /p name:.
+                emitOptBoxExpr /out field /p defaultBox:.
+        set /i wrapAdd /i u64:1.
+
+: Appends call arguments (`em_expr` or `Dc 2297` named arg).
+v/void/emitCallArgs buf/dc/out l/em3CallArg/args
+    foreach em3CallArg/a: /args
+        match field /a name:
+            case none: emitEm3Expr /out field /a val:.
+            case some em3Sym/nm:
+                bufPush /out /dcEm3NamedArg.
+                emitSym /out /nm.
+                emitEm3Expr /out field /a val:.
+
+: Appends an optional `[list]` of explicit generic type arguments.
+v/void/emitOptTypeArgs buf/dc/out l/em3Type/targs
+    if eq len /targs } u64:0
+        bufPush /out /dcOptionalAbsent.
+    else
+        emitTypeList /out /targs.
+
+: Appends an [`em3FnDecl`] (`Dc 2252..2253`).
+pub v/void/emitFnDecl buf/dc/out em3FnDecl/fd
+    bufPush /out /dcBeginEm3RoutineDecl.
+    bufPush /out dcBool field /fd isPub:.
+    emitOptAtomDc /out field /fd dcId:.
+    emitSym /out field /fd name:.
+    foreach em3GenericParam/gp: field /fd generics:
+        emitGenericParam /out /gp.
+    emitParams /out field /fd params: field /fd isSlurpy:.
+    emitEm3Type /out field /fd retType:.
+    foreach em3RoutineMod/m: field /fd mods:
+        emitRoutineMod /out /m.
+    if gt len field /fd tests: } u64:0
+        bufPush /out /dcBeginTestBlock.
+        foreach em3TestCase/tc: field /fd tests:
+            bufPush /out /dcBeginTestCase.
+            foreach em3Expr/inp: field /tc inputs:
+                emitEm3Expr /out /inp.
+            bufPush /out /dcTestExpectedOut.
+            emitOptBoxExpr /out field /tc expectedBox:.
+            bufPush /out /dcEndTestCase.
+        bufPush /out /dcEndTestBlock.
+    emitReqBoxExpr /out field /fd bodyBox:.
+    bufPush /out /dcEndEm3RoutineDecl.
+
+: Appends an [`em3StructDecl`] (`Dc 2266..2267`).
+pub v/void/emitStructDecl buf/dc/out em3StructDecl/sd
+    bufPush /out /dcBeginEm3StructDecl.
+    bufPush /out dcBool field /sd isPub:.
+    emitOptAtomDc /out field /sd dcId:.
+    emitSym /out field /sd name:.
+    foreach em3GenericParam/gp: field /sd generics:
+        emitGenericParam /out /gp.
+    foreach em3FieldDecl/fl: field /sd fields:
+        bufPush /out /dcEm3StructFieldDecl.
+        emitOptAtomDc /out field /fl dcId:.
+        emitEm3Type /out field /fl ty:.
+        emitSym /out field /fl name:.
+        emitOptBoxExpr /out field /fl defaultBox:.
+    bufPush /out /dcEndEm3StructDecl.
+
+: Appends an [`em3EnumDecl`] (`Dc 2269..2270`).
+pub v/void/emitEnumDecl buf/dc/out em3EnumDecl/ed
+    bufPush /out /dcBeginEm3EnumDecl.
+    bufPush /out dcBool field /ed isPub:.
+    bufPush /out dcBool field /ed isIndirect:.
+    emitOptAtomDc /out field /ed dcId:.
+    emitSym /out field /ed name:.
+    foreach em3GenericParam/gp: field /ed generics:
+        emitGenericParam /out /gp.
+    foreach em3VariantDecl/vd: field /ed variants:
+        bufPush /out /dcBeginEm3EnumVariantDecl.
+        bufPush /out dcBool field /vd isIndirect:.
+        emitOptAtomDc /out field /vd dcId:.
+        emitSym /out field /vd name:.
+        foreach em3Type/pt: field /vd payloads:
+            emitEm3Type /out /pt.
+        bufPush /out /dcEndEm3EnumVariantDecl.
+    bufPush /out /dcEndEm3EnumDecl.
+
+: Appends an [`em3NominalDecl`] (`Dc 2273..2274`).
+pub v/void/emitNominalDecl buf/dc/out em3NominalDecl/nd
+    bufPush /out /dcBeginEm3NominalDecl.
+    bufPush /out dcBool field /nd isPub:.
+    bufPush /out dcBool field /nd isOpaque:.
+    emitOptAtomDc /out field /nd dcId:.
+    emitSym /out field /nd name:.
+    foreach em3GenericParam/gp: field /nd generics:
+        emitGenericParam /out /gp.
+    emitEm3Type /out field /nd reprType:.
+    emitAtomList /out field /nd derives:.
+    emitOptBoxExpr /out field /nd whereBox:.
+    bufPush /out /dcEndEm3NominalDecl.
+
+: Appends an [`em3AliasDecl`] (`Dc 2275..2276`).
+pub v/void/emitAliasDecl buf/dc/out em3AliasDecl/ad
+    bufPush /out /dcBeginTypeAliasDecl.
+    bufPush /out dcBool field /ad isPub:.
+    emitOptAtomDc /out field /ad dcId:.
+    emitSym /out field /ad name:.
+    foreach em3GenericParam/gp: field /ad generics:
+        emitGenericParam /out /gp.
+    emitEm3Type /out field /ad targetType:.
+    bufPush /out /dcEndTypeAliasDecl.
+
+: Appends an [`em3ImplDecl`] (`Dc 2277..2278`).
+pub v/void/emitImplDecl buf/dc/out em3ImplDecl/id
+    bufPush /out /dcBeginImplBlock.
+    foreach em3GenericParam/gp: field /id generics:
+        emitGenericParam /out /gp.
+    match field /id traitType:
+        case none: bufPush /out /dcOptionalAbsent.
+        case some em3Type/tt: emitEm3Type /out /tt.
+    emitEm3Type /out field /id targetType:.
+    foreach em3FnDecl/m: field /id methods:
+        emitFnDecl /out /m.
+    bufPush /out /dcEndImplBlock.
+
+: Appends an [`em3ConstDecl`] (`Dc 2279`).
+pub v/void/emitConstDecl buf/dc/out em3ConstDecl/cd
+    bufPush /out /dcDeclareEm3Const.
+    bufPush /out dcBool field /cd isPub:.
+    bufPush /out dcBool field /cd isShadow:.
+    emitOptAtomDc /out field /cd dcId:.
+    match field /cd ty:
+        case none: bufPush /out /dcOptionalAbsent.
+        case some em3Type/t: emitEm3Type /out /t.
+    emitSym /out field /cd name:.
+    emitReqBoxExpr /out field /cd initBox:.
+
+: Appends an [`em3Expr`] (`[em_expr]`).
+pub v/void/emitEm3Expr buf/dc/out em3Expr/expr
+    match field /expr kind:
+        case boolLit b/bv: bufPush /out dcBool /bv.
+        case intLit em3IntLit/il: emitIntLit /out /il.
+        case ratLit em3RatLit/rl: emitRatLit /out /rl.
+        case strLit dcs/sl:
+            emitTypedLitDcs /out /dcTypeString /sl.
+        case dcsLit dcs/dl:
+            emitTypedLitDcs /out /dcTypeAtomDc /dl.
+        case bytesLit l/u8/bs: bufExtend /out tokBinaryBytes /bs.
+        case dcLit dc/d: emitSingleAtomLit /out /dcTypeAtomDc /d.
+        case nodeLit dc/nd:
+            emitSingleAtomLit /out /dcTypeGraphNode /nd.
+        case coreErrLit dc/ed: bufPush /out /ed.
+        case valRef em3Sym/s:
+            bufPush /out /dcValueSigilRef.
+            emitSym /out /s.
+        case superRef: bufPush /out /dcEnclosingScope.
+        case nop: bufPush /out /dcNoOp.
+        case fault: bufPush /out /dcFaultTrap.
+        case noneLit: bufPush /out /dcContextualOptionNone.
+        case scopedRef em3ScopedRef/sr: emitScopedRef /out /sr.
+        case call em3CallData/cd: emitCallExpr /out /cd.
+        case methodCall em3MethodCallData/mc:
+            bufPush /out /dcBeginEm3MethodCall.
+            emitReqBoxExpr /out field /mc recvBox:.
+            emitSym /out field /mc method:.
+            emitOptTypeArgs /out field /mc typeArgs:.
+            emitCallArgs /out field /mc args:.
+            bufPush /out /dcEndEm3MethodCall.
+        case interp em3InterpData/id: emitInterpExpr /out /id.
+        case listLit em3ListData/ld:
+            bufPush /out /dcBeginEm3List.
+            match field /ld elemType:
+                case none: bufPush /out /dcOptionalAbsent.
+                case some em3Type/et: emitEm3Type /out /et.
+            foreach em3Expr/el: field /ld elems:
+                emitEm3Expr /out /el.
+            bufPush /out /dcEndEm3List.
+        case mapLit em3MapData/md: emitMapExpr /out /md.
+        case tupleLit l/em3Expr/es: emitTupleExpr /out /es.
+        case optSome em3OptSomeData/os:
+            bufPush /out /dcOptionSomeValue.
+            match field /os elemType:
+                case none: bufPush /out /dcOptionalAbsent.
+                case some em3Type/et: emitEm3Type /out /et.
+            emitReqBoxExpr /out field /os valBox:.
+        case resCtor em3ResultCtorData/rc:
+            bufPush /out
+                if field /rc isErr: /dcEm3ResultErr /dcEm3ResultOk.
+            match field /rc okType:
+                case none: bufPush /out /dcOptionalAbsent.
+                case some em3Type/t: emitEm3Type /out /t.
+            match field /rc errType:
+                case none: bufPush /out /dcOptionalAbsent.
+                case some em3Type/e: emitEm3Type /out /e.
+            emitReqBoxExpr /out field /rc valBox:.
+        case unary em3UnaryData/ud:
+            bufPush /out field /ud opDc:.
+            emitReqBoxExpr /out field /ud operandBox:.
+        case binary em3BinaryData/bd:
+            bufPush /out field /bd opDc:.
+            emitReqBoxExpr /out field /bd lhsBox:.
+            emitReqBoxExpr /out field /bd rhsBox:.
+        case ternary em3TernaryData/td:
+            bufPush /out field /td opDc:.
+            emitReqBoxExpr /out field /td aBox:.
+            emitReqBoxExpr /out field /td bBox:.
+            emitReqBoxExpr /out field /td cBox:.
+        case rangeLit em3RangeData/rd:
+            bufPush /out /dcValueRange.
+            emitReqBoxExpr /out field /rd startBox:.
+            if not field /rd inclusive:
+                bufPush /out /dcExclusiveRangeEndpoint.
+            emitReqBoxExpr /out field /rd endBox:.
+        case typedOp em3TypedOpData/to:
+            bufPush /out field /to opDc:.
+            emitReqBoxExpr /out field /to exprBox:.
+            emitEm3Type /out field /to targetType:.
+        case namedField em3NamedFieldData/nf:
+            if gt len field /nf valBox: } u64:0
+                bufPush /out /dcWithNamedFieldOp.
+                emitReqBoxExpr /out field /nf baseBox:.
+                emitSym /out field /nf fieldSym:.
+                emitReqBoxExpr /out field /nf valBox:.
+            else
+                bufPush /out /dcGetNamedFieldOp.
+                emitReqBoxExpr /out field /nf baseBox:.
+                emitSym /out field /nf fieldSym:.
+        case posField em3PosFieldData/pf:
+            if gt len field /pf valBox: } u64:0
+                bufPush /out /dcWithPositionalFieldOp.
+                emitReqBoxExpr /out field /pf baseBox:.
+                bufExtend /out tokDcNumberU64 field /pf index:.
+                emitReqBoxExpr /out field /pf valBox:.
+            else
+                bufPush /out /dcGetPositionalFieldOp.
+                emitReqBoxExpr /out field /pf baseBox:.
+                bufExtend /out tokDcNumberU64 field /pf index:.
+        case frameSubdoc em3FrameData/fd:
+            bufPush /out /dcFrameSubdocumentOp.
+            emitReqBoxExpr /out field /fd valBox:.
+            emitOptBoxExpr /out field /fd optsBox:.
+        case assign em3AssignData/ad: emitAssignExpr /out /ad.
+        case bind em3BindData/bd: emitBindExpr /out /bd.
+        case destruct em3DestructData/dd:
+            bufPush /out /dcBeginDestructureBind.
+            bufPush /out dcBool field /dd isMut:.
+            bufPush /out dcBool field /dd isShadow:.
+            bufPush /out dcBool field /dd checked:.
+            foreach em3BindSlot/sl: field /dd slots:
+                emitBindSlot /out /sl.
+            emitReqBoxExpr /out field /dd srcBox:.
+            bufPush /out /dcEndDestructureBind.
+        case block l/em3Expr/stmts:
+            bufPush /out /dcBeginCodeBlock.
+            foreach em3Expr/st: /stmts
+                emitEm3Expr /out /st.
+            bufPush /out /dcEndCodeBlock.
+        case constBlock l/em3Expr/bx:
+            bufPush /out /dcConstEvalBlock.
+            emitReqBoxExpr /out /bx.
+        case ifExpr em3IfData/ifd:
+            bufPush /out /dcIfConditional.
+            emitReqBoxExpr /out field /ifd condBox:.
+            emitReqBoxExpr /out field /ifd thenBox:.
+            emitReqBoxExpr /out field /ifd elseBox:.
+        case matchExpr em3MatchData/md: emitMatchExpr /out /md.
+        case loopExpr em3LoopData/ld: emitLoopExpr /out /ld.
+        case jump em3JumpData/jd:
+            if field /jd isBreak:
+                bufPush /out /dcEm3Break.
+                emitOptIdentDcs /out field /jd label:.
+                emitOptBoxExpr /out field /jd valBox:.
+            else
+                bufPush /out /dcEm3Continue.
+                emitOptIdentDcs /out field /jd label:.
+        case retExpr l/em3Expr/rb:
+            bufPush /out /dcReturnRoutine.
+            emitOptBoxExpr /out /rb.
+        case throwExpr l/em3Expr/tb:
+            bufPush /out /dcThrowError.
+            emitReqBoxExpr /out /tb.
+        case tryExpr em3TryData/td:
+            bufPush /out /dcBeginTryCatch.
+            emitReqBoxExpr /out field /td bodyBox:.
+            foreach em3CatchArm/ca: field /td catches:
+                bufPush /out /dcCatchArm.
+                emitEm3Type /out field /ca errType:.
+                match field /ca bindName:
+                    case none: bufPush /out /dcWildcardPattern.
+                    case some dcs/nm: emitIdentDcs /out /nm.
+                emitEm3Expr /out field /ca body:.
+            bufPush /out /dcEndTryCatch.
+        case deferExpr em3DeferData/dd:
+            bufPush /out /dcDeferCleanup.
+            bufPush /out dcBool field /dd isErrDefer:.
+            emitReqBoxExpr /out field /dd bodyBox:.
+        case closure em3ClosureData/cd:
+            bufPush /out /dcBeginEm3Routine.
+            foreach em3GenericParam/gp: field /cd generics:
+                emitGenericParam /out /gp.
+            emitParams /out field /cd params: field /cd isSlurpy:.
+            emitEm3Type /out field /cd retType:.
+            foreach em3RoutineMod/m: field /cd mods:
+                emitRoutineMod /out /m.
+            emitReqBoxExpr /out field /cd bodyBox:.
+            bufPush /out /dcEndEm3Routine.
+        case localFn em3FnDecl/fd: emitFnDecl /out /fd.
+        case localStruct em3StructDecl/sd: emitStructDecl /out /sd.
+        case localEnum em3EnumDecl/ed: emitEnumDecl /out /ed.
+        case localNominal em3NominalDecl/nd:
+            emitNominalDecl /out /nd.
+        case localAlias em3AliasDecl/ad: emitAliasDecl /out /ad.
+        case localImpl em3ImplDecl/id: emitImplDecl /out /id.
+        case localConst em3ConstDecl/cd: emitConstDecl /out /cd.
+        case presentHint dcs/h:
+            bufPush /out /dcSourcePresentationHint.
+            emitTypedLitDcs /out /dcTypeString /h.
+
+: Appends a `Dc 2293..2294` call expression.
+v/void/emitCallExpr buf/dc/out em3CallData/cd
+    bufPush /out /dcBeginEm3Call.
+    if field /cd calleeIsRec:
+        bufPush /out /dcEnclosingRoutine.
+    elif gt len field /cd calleeExprBox: } u64:0
+        emitReqBoxExpr /out field /cd calleeExprBox:.
+    else
+        emitSym /out field /cd calleeSym:.
+    emitOptTypeArgs /out field /cd typeArgs:.
+    emitCallArgs /out field /cd args:.
+    bufPush /out /dcEndEm3Call.
+
+: Appends a `Dc 2299..2300` interpolated sequence.
+v/void/emitInterpExpr buf/dc/out em3InterpData/id
+    bufPush /out /dcBeginInterpSeq.
+    bufExtend /out tokAtomDc field /id kindDc:.
+    foreach em3InterpChunk/ch: field /id chunks:
+        match /ch
+            case lit dcs/s: emitTypedLitDcs /out /dcTypeString /s.
+            case framed em3Expr/e:
+                bufPush /out /dcInterpFramedSlot.
+                emitEm3Expr /out /e.
+            case raw em3Expr/e:
+                bufPush /out /dcInterpRawSlot.
+                emitEm3Expr /out /e.
+    bufPush /out /dcEndInterpSeq.
+
+: Appends a `Dc 2305..2306` ordered map literal.
+v/void/emitMapExpr buf/dc/out em3MapData/md
+    bufPush /out /dcBeginEm3MapLit.
+    match field /md keyType:
+        case none: bufPush /out /dcOptionalAbsent.
+        case some em3Type/kt: emitEm3Type /out /kt.
+    match field /md valType:
+        case none: bufPush /out /dcOptionalAbsent.
+        case some em3Type/vt: emitEm3Type /out /vt.
+    foreach em3MapEntry/me: field /md entries:
+        bufPush /out /dcBeginKvPair.
+        emitEm3Expr /out field /me key:.
+        bufPush /out /dcListElementSeparator.
+        emitEm3Expr /out field /me val:.
+        bufPush /out /dcEndKvPair.
+    bufPush /out /dcEndEm3MapLit.
+
+: Appends a `Dc 2215..2216` tuple literal (0 type headers).
+v/void/emitTupleExpr buf/dc/out l/em3Expr/es
+    bufPush /out /dcBeginTuple.
+    bufExtend /out tokDcNumberU64 len /es.
+    immu u64/n len /es.
+    let u64/i u64:0.
+    while lt /i /n
+        if gt /i u64:0
+            bufPush /out /dcListElementSeparator.
+        match get /es /i
+            case none: break.
+            case some em3Expr/e: emitEm3Expr /out /e.
+        set /i wrapAdd /i u64:1.
+    bufPush /out /dcEndTuple.
+
+: Appends a `Dc 2289` or `Dc 2290` place assignment.
+v/void/emitAssignExpr buf/dc/out em3AssignData/ad
+    match field /ad opDc:
+        case none:
+            bufPush /out /dcAssignPlace.
+            emitReqBoxExpr /out field /ad placeBox:.
+            emitReqBoxExpr /out field /ad rhsBox:.
+        case some dc/op:
+            bufPush /out /dcCompoundAssignPlace.
+            bufExtend /out tokAtomDc /op.
+            bufPush /out dcBool field /ad propagate:.
+            emitReqBoxExpr /out field /ad placeBox:.
+            emitReqBoxExpr /out field /ad rhsBox:.
+
+: Appends a `Dc 2281` (`immu`) or `Dc 2282` (`let`) local binding.
+v/void/emitBindExpr buf/dc/out em3BindData/bd
+    bufPush /out
+        if field /bd isMut: /dcDeclareEm3Let /dcDeclareEm3Immu.
+    bufPush /out dcBool field /bd isShadow:.
+    emitSigilMode /out field /bd mode:.
+    match field /bd ty:
+        case none: bufPush /out /dcOptionalAbsent.
+        case some em3Type/t: emitEm3Type /out /t.
+    match field /bd name:
+        case none: bufPush /out /dcWildcardPattern.
+        case some dcs/nm: emitIdentDcs /out /nm.
+    if field /bd isMut:
+        emitOptBoxExpr /out field /bd initBox:.
+    else
+        emitReqBoxExpr /out field /bd initBox:.
+
+: Appends a `Dc 2460..2461` EM3 `match` expression.
+v/void/emitMatchExpr buf/dc/out em3MatchData/md
+    bufPush /out /dcBeginEm3Match.
+    emitReqBoxExpr /out field /md scrutineeBox:.
+    foreach em3MatchArm/arm: field /md arms:
+        bufPush /out /dcBeginEm3MatchArm.
+        if field /arm isCondArm:
+            foreach em3Expr/c: field /arm conds:
+                emitEm3Expr /out /c.
+        else
+            foreach em3Pat/p: field /arm pats:
+                emitEm3Pat /out /p.
+        emitEm3Expr /out field /arm body:.
+        bufPush /out /dcEndEm3MatchArm.
+    emitOptBoxExpr /out field /md elseBox:.
+    bufPush /out /dcEndEm3Match.
+
+: Appends a `Dc 2464` (`loop`), `Dc 2465` (`while`), or `Dc 2466`
+: (`foreach`) loop expression.
+v/void/emitLoopExpr buf/dc/out em3LoopData/ld
+    immu u8/k field /ld loopKind:.
+    if eq /k u8:0
+        bufPush /out /dcEm3Loop.
+        emitOptIdentDcs /out field /ld label:.
+        emitReqBoxExpr /out field /ld bodyBox:.
+    elif eq /k u8:1
+        bufPush /out /dcEm3WhileLoop.
+        emitOptIdentDcs /out field /ld label:.
+        emitReqBoxExpr /out field /ld condOrIterBox:.
+        emitReqBoxExpr /out field /ld bodyBox:.
+        emitOptBoxExpr /out field /ld elseBox:.
+    else
+        bufPush /out /dcBeginEm3ForEach.
+        emitOptIdentDcs /out field /ld label:.
+        bufPush /out dcBool field /ld checkedPull:.
+        match field /ld keySlot:
+            case none: bufPush /out /dcOptionalAbsent.
+            case some em3BindSlot/ks: emitBindSlot /out /ks.
+        match field /ld valSlot:
+            case none: bufPush /out /dcOptionalAbsent.
+            case some em3BindSlot/vs: emitBindSlot /out /vs.
+        emitReqBoxExpr /out field /ld condOrIterBox:.
+        emitReqBoxExpr /out field /ld bodyBox:.
+        emitOptBoxExpr /out field /ld elseBox:.
+        bufPush /out /dcEndEm3ForEach.
+
+: Appends an [`em3ModItem`] (`em3_module_item`).
+pub v/void/emitModItem buf/dc/out em3ModItem/item
+    match /item
+        case innerDoc dcs/doc:
+            bufPush /out /dcInnerDocComment.
+            emitTypedLitDcs /out /dcTypeString /doc.
+        case useDecl em3UseDecl/ud: emitUseDecl /out /ud.
+        case testBlock em3ModTestBlock/tb:
+            bufPush /out /dcBeginModuleTestBlock.
+            match field /tb label:
+                case none: bufPush /out /dcOptionalAbsent.
+                case some dcs/lb:
+                    emitTypedLitDcs /out /dcTypeString /lb.
+            foreach em3ModItem/it: field /tb items:
+                emitModItem /out /it.
+            bufPush /out /dcEndModuleTestBlock.
+        case fnDecl em3FnDecl/fd: emitFnDecl /out /fd.
+        case structDecl em3StructDecl/sd: emitStructDecl /out /sd.
+        case enumDecl em3EnumDecl/ed: emitEnumDecl /out /ed.
+        case nominalDecl em3NominalDecl/nd:
+            emitNominalDecl /out /nd.
+        case aliasDecl em3AliasDecl/ad: emitAliasDecl /out /ad.
+        case implDecl em3ImplDecl/id: emitImplDecl /out /id.
+        case constDecl em3ConstDecl/cd: emitConstDecl /out /cd.
+        case stmt em3Expr/e: emitEm3Expr /out /e.
+
+: Appends a `Dc 2195` or `Dc 2247` `use` import declaration.
+v/void/emitUseDecl buf/dc/out em3UseDecl/ud
+    if field /ud isWholeFile:
+        bufPush /out /dcUseModuleImport.
+        match field /ud targetDc:
+            case some dc/td: bufExtend /out tokAtomDc /td.
+            case none: emitModPath /out field /ud pathSegs:.
+        emitOptIdentDcs /out field /ud aliasName:.
+    else
+        bufPush /out /dcBeginUseImport.
+        emitModPath /out field /ud pathSegs:.
+        foreach em3UseItem/ui: field /ud items:
+            bufPush /out /dcUseImportItem.
+            emitSym /out field /ui item:.
+            emitOptIdentDcs /out field /ui aliasName:.
+        bufPush /out /dcEndUseImport.
+
+: Encodes a complete [`em3Module`] (`Dc 2243..2244` + optional
+: leading `@pin` `Dc 1965..1966`) into canonical Token Dcs (`l/dc`).
+pub v/l/dc/encodeEm3Module em3Module/modAst
+    let buf/dc/out bufNew dc: u64:128.
+    match field /modAst pin:
+        case none: nop.
+        case some em3PinDesc/p: emitPinDesc /out /p.
+    bufPush /out /dcBeginEm3Module.
+    match field /modAst syntaxHdr:
+        case none: bufPush /out /dcOptionalAbsent.
+        case some em3SyntaxHdr/h: emitSyntaxHdr /out /h.
+    match field /modAst fileSig:
+        case none: bufPush /out /dcOptionalAbsent.
+        case some em3FileSig/fs:
+            bufPush /out /dcBeginEm3FileSig.
+            emitParams /out field /fs params: field /fs isSlurpy:.
+            emitEm3Type /out field /fs retType:.
+            foreach em3RoutineMod/m: field /fs mods:
+                emitRoutineMod /out /m.
+            bufPush /out /dcEndEm3FileSig.
+    match field /modAst nsPath:
+        case none: bufPush /out /dcOptionalAbsent.
+        case some l/dcs/segs:
+            bufPush /out /dcNamespaceDecl.
+            emitModPath /out /segs.
+    foreach em3ModItem/it: field /modAst items:
+        emitModItem /out /it.
+    bufPush /out /dcEndEm3Module.
+    bufFreeze /out.

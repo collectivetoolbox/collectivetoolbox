@@ -1,0 +1,205 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: Core EM3 Strict 3.0 AST types for symbols, pins, syntax headers,
+: static types, sigil modes, routine modifiers, and patterns
+: (`std/formats/em3/ast`).
+ns std/formats/em3/ast.
+use std/formats/em3/diag: em3Span }.
+
+: Identifier (`dcs`), resolved graph `dc`, or omitted (`absent`)
+: symbol target used across EM3 AST nodes.
+pub enum em3Sym:
+    dcs/ident.
+    dc/dcId.
+    :absent.
+
+: Noun-sigil passing or binding mode (`$` value, `&` shared borrow,
+: `&mut` mutable borrow).
+pub enum em3Sigil:
+    :val.
+    :ref.
+    :mutRef.
+
+: One `@pin(...)` clause (`Dc 641`, `Dc 1946`, or `Dc 1967`)
+: pairing its clause Short Dc with its target `atom_dc`.
+pub struct em3PinClause:
+    dc/keyDc.
+    dc/targetDc.
+
+: Optional leading `@pin(...)` frame (`Dc 1965..1966`).
+pub struct em3PinDesc:
+    l/em3PinClause/clauses.
+    em3Span/span.
+
+: `@EM3Syntax(...)` header (`Dc 2245`).
+pub struct em3SyntaxHdr:
+    b/hadShebang.
+    dc/profileFmt.
+    u64/major.
+    u64/minor.
+    l/dc/modifiers.
+    em3Span/span.
+
+: Routine, closure, file-signature, or function-type modifier
+: (`Dc 2257..2264`).
+pub enum em3RoutineMod:
+    :isStatic.
+    :isMut.
+    em3Type/throwsType.
+    l/dc/capSet.
+    :noalloc.
+    :conststack.
+    :halts.
+
+: Formal parameter `(mode, type)` inside a `fn(...)` type
+: (`Dc 2685..2686`).
+pub struct em3FnTypeParam:
+    em3Sigil/mode.
+    em3Type/ty.
+
+: Payload for `fn(params...): Ret [mods...]` (`Dc 2685..2686`).
+pub struct em3FnTypeData:
+    l/em3FnTypeParam/params.
+    l/em3Type/retBox.
+    l/em3RoutineMod/mods.
+
+: Payload for `Foo/<T1, T2>` (`Dc 2687..2688`).
+pub struct em3GenericAppData:
+    em3Sym/base.
+    l/em3Type/args.
+
+: Payload for `T[N]` (`Dc 2682`).
+pub struct em3FixedArrayData:
+    l/em3Type/elemBox.
+    u64/lenVal.
+
+: Payload for `result/<T, E>` (`Dc 2680`) or `r/<K, V>` (`Dc 2681`).
+pub struct em3BinaryTypeData:
+    l/em3Type/firstBox.
+    l/em3Type/secondBox.
+
+: EM3 static type expression (`em_type`).
+pub enum em3TypeKind:
+    dc/primDc.
+    em3Sym/namedStruct.
+    em3Sym/nominal.
+    l/em3Type/listElem.
+    l/em3Type/optElem.
+    l/em3Type/rangeElem.
+    em3BinaryTypeData/typedResult.
+    em3BinaryTypeData/orderedMap.
+    em3FixedArrayData/fixedArray.
+    l/em3Type/tupleSlots.
+    l/em3Type/unionParts.
+    l/em3Type/interParts.
+    em3FnTypeData/fnType.
+    em3GenericAppData/genericApp.
+
+: Spanned EM3 static type node.
+pub struct em3Type:
+    em3TypeKind/kind.
+    em3Span/span.
+
+: Generic type parameter `<T>` or `<T: Bound>` (`Dc 2265`).
+pub struct em3GenericParam:
+    dcs/name.
+    option/em3Type/bound.
+    em3Span/span.
+
+: Binding slot `(mode, optType, optName)` (`Dc 2285`; `none` name
+: represents `Dc 600` wildcard `_`).
+pub struct em3BindSlot:
+    em3Sigil/mode.
+    option/em3Type/ty.
+    option/dcs/name.
+    em3Span/span.
+
+: Exact integer literal (`fmtId = 0` for contextual `Dc 2298`).
+pub struct em3IntLit:
+    u32/fmtId.
+    b/isNeg.
+    int/mag.
+
+: Exact rational literal (`num / den`, `den > 0`, `f345`).
+pub struct em3RatLit:
+    int/num.
+    int/den.
+
+: Pattern binding (`$x`, `&x`, `&mut x`, `Dc 2310`).
+pub struct em3PatBind:
+    em3Sigil/mode.
+    dcs/name.
+
+: Scoped item reference `Base::Member` (`Dc 2292`).
+pub struct em3ScopedRef:
+    option/em3Type/baseType.
+    em3Sym/baseSym.
+    b/baseIsSuper.
+    em3Sym/member.
+
+: One positional or named (`field: pat`) sub-pattern inside
+: `Dc 2311..2312`.
+pub struct em3PatField:
+    option/em3Sym/fieldName.
+    em3Pat/pat.
+
+: Constructor / variant / struct pattern (`Dc 2311..2312`).
+pub struct em3CtorPatData:
+    option/em3Type/headType.
+    option/em3ScopedRef/headScoped.
+    em3Sym/headSym.
+    l/em3PatField/fields.
+
+: Element of a sequence pattern (`Dc 2313..2315`).
+pub enum em3SeqPatItem:
+    em3Pat/elem.
+    option/em3PatBind/rest.
+
+: EM3 match pattern (`em3_pattern`).
+pub enum em3PatKind:
+    :wildcard.
+    b/boolLit.
+    em3IntLit/intLit.
+    em3RatLit/ratLit.
+    dcs/strLit.
+    dcs/dcsLit.
+    l/u8/bytesLit.
+    dc/dcLit.
+    :noneLit.
+    em3PatBind/binding.
+    em3ScopedRef/scopedConst.
+    l/em3Pat/tuplePats.
+    em3CtorPatData/ctorPat.
+    l/em3SeqPatItem/seqPats.
+
+: Spanned EM3 match pattern node.
+pub struct em3Pat:
+    em3PatKind/kind.
+    em3Span/span.
+
+: Constructs a spanned [`em3Type`].
+pub v/em3Type/mkEm3Type em3TypeKind/kind em3Span/span
+    structNew em3Type: kind: /kind span: /span }.
+
+: Constructs a spanned [`em3Pat`].
+pub v/em3Pat/mkEm3Pat em3PatKind/kind em3Span/span
+    structNew em3Pat: kind: /kind span: /span }.
