@@ -646,14 +646,14 @@ pub struct TransactionManifest {
     /// Total node count in the baseline graph prior to this transaction.
     pub baseline_node_count: usize,
     /// Expected SHA-256 digest of the baseline `.ctbnodes` directory.
-    #[serde(rename = "baseline_ledger_sha256")]
+    #[serde(alias = "baseline_ledger_sha256")]
     pub baseline_graph_sha256: String,
     /// Highest node ID in the graph after this transaction completes.
     pub final_last_id: u128,
     /// Total node count in the graph after this transaction completes.
     pub final_node_count: usize,
     /// Expected SHA-256 digest of the `.ctbnodes` directory after this transaction completes.
-    #[serde(rename = "final_ledger_sha256")]
+    #[serde(alias = "final_ledger_sha256")]
     pub final_graph_sha256: String,
     /// Pinned SHA-256 digests of all input files (`nodes/inbox/*.dcsh` or CSV tables).
     pub pinned_input_sha256s: BTreeMap<String, String>,
@@ -673,12 +673,12 @@ pub struct JournalRecord {
     /// Highest node ID before this batch.
     pub baseline_last_id: u128,
     /// SHA-256 digest of `.ctbnodes` chunks before this batch.
-    #[serde(rename = "baseline_ledger_sha256")]
+    #[serde(alias = "baseline_ledger_sha256")]
     pub baseline_graph_sha256: String,
     /// Highest node ID after this batch.
     pub final_last_id: u128,
     /// SHA-256 digest of `.ctbnodes` chunks after this batch.
-    #[serde(rename = "final_ledger_sha256")]
+    #[serde(alias = "final_ledger_sha256")]
     pub final_graph_sha256: String,
     /// Optional SHA-256 digest of the required `TransactionManifest` bytes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -720,6 +720,26 @@ impl JournalRecord {
         Ok(sha256_bytes_hex(json.as_bytes()))
     }
 
+    /// Computes the expected `record_sha256` using legacy pre-rename JSON keys
+    /// (`baseline_ledger_sha256` / `final_ledger_sha256`) for historical journal lines.
+    fn compute_legacy_expected_sha256(&self) -> Result<String> {
+        let mut clone = self.clone();
+        clone.record_sha256.clear();
+        let json = serde_json::to_string(&clone)
+            .context("Failed to serialize JournalRecord for legacy checksum")?
+            .replacen(
+                "\"baseline_graph_sha256\":",
+                "\"baseline_ledger_sha256\":",
+                1,
+            )
+            .replacen(
+                "\"final_graph_sha256\":",
+                "\"final_ledger_sha256\":",
+                1,
+            );
+        Ok(sha256_bytes_hex(json.as_bytes()))
+    }
+
     /// Populates `self.record_sha256` with the computed digest and returns `self`.
     pub fn with_computed_sha256(mut self) -> Result<Self> {
         self.record_sha256 = self.compute_expected_sha256()?;
@@ -728,13 +748,30 @@ impl JournalRecord {
 
     /// Verifies that `self.record_sha256` matches `compute_expected_sha256()`.
     pub fn verify_sha256(&self) -> Result<()> {
+        self.verify_sha256_inner(false)
+    }
+
+    /// Verifies `self.record_sha256` against the exact key names present in `raw_line`
+    /// so pre-rename lines (`baseline_ledger_sha256` / `final_ledger_sha256`) continue
+    /// to verify strictly while new lines use `baseline_graph_sha256` / `final_graph_sha256`.
+    pub fn verify_sha256_for_line(&self, raw_line: &str) -> Result<()> {
+        let uses_legacy_keys = raw_line.contains("\"baseline_ledger_sha256\":")
+            || raw_line.contains("\"final_ledger_sha256\":");
+        self.verify_sha256_inner(uses_legacy_keys)
+    }
+
+    fn verify_sha256_inner(&self, uses_legacy_keys: bool) -> Result<()> {
         ensure!(
             !self.record_sha256.is_empty(),
             "JournalRecord (batch_id={}, state={}) has empty record_sha256",
             self.batch_id,
             self.state
         );
-        let expected = self.compute_expected_sha256()?;
+        let expected = if uses_legacy_keys {
+            self.compute_legacy_expected_sha256()?
+        } else {
+            self.compute_expected_sha256()?
+        };
         ensure!(
             self.record_sha256 == expected,
             "CRITICAL: JournalRecord checksum mismatch for batch_id={} state={}: expected {}, found {}",
@@ -1354,7 +1391,7 @@ pub fn inspect_graph_journal(journal_path: &Path) -> Result<ParsedJournal> {
                             journal_path.display()
                         )
                     })?;
-                rec.verify_sha256().with_context(|| {
+                rec.verify_sha256_for_line(line_str).with_context(|| {
                     format!(
                         "CRITICAL: Checksum failure in complete journal record in {} at byte offset {offset}",
                         journal_path.display()
