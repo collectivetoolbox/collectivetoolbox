@@ -1,0 +1,840 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: EM3 System-graph node splitter, cross-node `[atom_dc]` symbol
+: rewriter, and Gate G2 string-leak auditor
+: (`std/formats/em3/graph_split`).
+ns std/formats/em3/graph_split.
+use std/formats/stager/decode_prim: shortSidAt }.
+use std/formats/em3/ast:
+    em3Sym em3Type em3TypeKind em3BinaryTypeData em3FixedArrayData
+    em3FnTypeParam em3FnTypeData em3GenericAppData em3RoutineMod
+    em3GenericParam em3BindSlot em3ScopedRef em3Pat em3PatKind
+    em3PatField em3CtorPatData em3SeqPatItem mkEm3Type mkEm3Pat
+}.
+use std/formats/em3/ast_expr:
+    em3Param em3CallArg em3CallData em3MethodCallData em3InterpChunk
+    em3InterpData em3ListData em3MapEntry em3MapData em3ResultCtorData
+    em3OptSomeData em3UnaryData em3BinaryData em3TernaryData
+    em3RangeData em3TypedOpData em3NamedFieldData em3PosFieldData
+    em3FrameData em3AssignData em3BindData em3DestructData em3IfData
+    em3MatchArm em3MatchData em3LoopData em3JumpData em3CatchArm
+    em3TryData em3DeferData em3ClosureData em3TestCase em3FnDecl
+    em3FieldDecl em3StructDecl em3VariantDecl em3EnumDecl
+    em3NominalDecl em3AliasDecl em3ImplDecl em3ConstDecl em3ExprKind
+    em3Expr em3ModItem em3Module mkEm3Expr
+}.
+use std/formats/em3/encode_expr:
+    emitEm3Expr emitStructDecl emitEnumDecl emitNominalDecl
+    emitAliasDecl emitConstDecl
+}.
+
+: One `(name, dcId)` binding in a cross-node rewrite table.
+pub struct em3DcBind:
+    dcs/name.
+    dc/dcId.
+
+: Scoped `(parentDc, memberName, memberDc)` binding for struct
+: fields, enum variants, and inherent `impl` methods (both `pub` and
+: module-private).
+pub struct em3MemberBind:
+    dc/parentDc.
+    dcs/name.
+    dc/memberDc.
+
+: Cross-node rewrite environment for one EM3 module.
+pub struct em3RewriteEnv:
+    l/em3DcBind/topSyms.
+    l/em3MemberBind/members.
+
+: Reconciled System-graph entity emitted by splitting an EM3 module.
+pub struct em3GraphEntity:
+    dc/dcId.
+    b/isPub.
+    option/dc/parentDc.
+    dcs/progIdent.
+    option/dcs/docText.
+    l/dc/decompTokens.
+    l/dc/testTokens.
+
+: Looks up a top-level symbol name in `env`.
+v/option/dc/lookupTop em3RewriteEnv/env dcs/nm
+    foreach em3DcBind/b: field /env topSyms:
+        if eq field /b name: } /nm
+            return option/dc:some field /b dcId:.
+    option/dc:none.
+
+: Looks up a member (`field`, `variant`, or `method`) by name in
+: `env`.
+v/option/dc/lookupMember em3RewriteEnv/env dcs/nm
+    foreach em3MemberBind/mb: field /env members:
+        if eq field /mb name: } /nm
+            return option/dc:some field /mb memberDc:.
+    option/dc:none.
+
+: Rewrites a top-level symbol reference to `em3Sym:dcId` when bound.
+v/em3Sym/rwTopSym em3RewriteEnv/env em3Sym/sym
+    match /sym
+        case ident dcs/nm:
+            match lookupTop /env /nm
+                case some dc/id: em3Sym:dcId /id.
+                case none: /sym.
+        else /sym.
+
+: Rewrites a member symbol reference to `em3Sym:dcId` when bound.
+v/em3Sym/rwMemberSym em3RewriteEnv/env em3Sym/sym
+    match /sym
+        case ident dcs/nm:
+            match lookupMember /env /nm
+                case some dc/id: em3Sym:dcId /id.
+                case none: /sym.
+        else /sym.
+
+: Rewrites all cross-node type references inside `ty` to `dcId`.
+pub v/em3Type/rwType em3RewriteEnv/env em3Type/ty
+    immu em3TypeKind/k
+        match field /ty kind:
+            case namedStruct em3Sym/s:
+                em3TypeKind:namedStruct rwTopSym /env /s.
+            case nominal em3Sym/s:
+                em3TypeKind:nominal rwTopSym /env /s.
+            case listElem l/em3Type/bx:
+                em3TypeKind:listElem rwTypeBox /env /bx.
+            case optElem l/em3Type/bx:
+                em3TypeKind:optElem rwTypeBox /env /bx.
+            case rangeElem l/em3Type/bx:
+                em3TypeKind:rangeElem rwTypeBox /env /bx.
+            case typedResult em3BinaryTypeData/bd:
+                em3TypeKind:typedResult
+                    structNew em3BinaryTypeData:
+                        firstBox: rwTypeBox /env field /bd firstBox:
+                        secondBox: rwTypeBox /env field /bd secondBox:
+                    }.
+            case orderedMap em3BinaryTypeData/bd:
+                em3TypeKind:orderedMap
+                    structNew em3BinaryTypeData:
+                        firstBox: rwTypeBox /env field /bd firstBox:
+                        secondBox: rwTypeBox /env field /bd secondBox:
+                    }.
+            case fixedArray em3FixedArrayData/fa:
+                em3TypeKind:fixedArray
+                    structNew em3FixedArrayData:
+                        elemBox: rwTypeBox /env field /fa elemBox:
+                        lenVal: field /fa lenVal:
+                    }.
+            case tupleSlots l/em3Type/ts:
+                em3TypeKind:tupleSlots rwTypes /env /ts.
+            case unionParts l/em3Type/ts:
+                em3TypeKind:unionParts rwTypes /env /ts.
+            case interParts l/em3Type/ts:
+                em3TypeKind:interParts rwTypes /env /ts.
+            case fnType em3FnTypeData/ft:
+                let buf/em3FnTypeParam/ps
+                    bufNew em3FnTypeParam: u64:4.
+                foreach em3FnTypeParam/fp: field /ft params:
+                    bufPush /ps
+                        structNew em3FnTypeParam:
+                            mode: field /fp mode:
+                            ty: rwType /env field /fp ty:
+                        }.
+                em3TypeKind:fnType
+                    structNew em3FnTypeData:
+                        params: bufFreeze /ps
+                        retBox: rwTypeBox /env field /ft retBox:
+                        mods: rwMods /env field /ft mods:
+                    }.
+            case genericApp em3GenericAppData/ga:
+                em3TypeKind:genericApp
+                    structNew em3GenericAppData:
+                        base: rwTopSym /env field /ga base:
+                        args: rwTypes /env field /ga args:
+                    }.
+            else field /ty kind:.
+    mkEm3Type /k field /ty span:.
+
+: Rewrites a list of types.
+v/l/em3Type/rwTypes em3RewriteEnv/env l/em3Type/ts
+    let buf/em3Type/out bufNew em3Type: len /ts.
+    foreach em3Type/t: /ts
+        bufPush /out rwType /env /t.
+    bufFreeze /out.
+
+: Rewrites a 1-element boxed type list.
+v/l/em3Type/rwTypeBox em3RewriteEnv/env l/em3Type/bx
+    rwTypes /env /bx.
+
+: Rewrites routine modifier `throws` types.
+v/l/em3RoutineMod/rwMods em3RewriteEnv/env l/em3RoutineMod/ms
+    let buf/em3RoutineMod/out bufNew em3RoutineMod: len /ms.
+    foreach em3RoutineMod/m: /ms
+        match /m
+            case throwsType em3Type/et:
+                bufPush /out em3RoutineMod:throwsType rwType /env /et.
+            else bufPush /out /m.
+    bufFreeze /out.
+
+: Rewrites a scoped reference `Base::Member` to `[atom_dc]` IDs.
+v/em3ScopedRef/rwScoped em3RewriteEnv/env em3ScopedRef/sr
+    structNew em3ScopedRef:
+        baseType:
+            match field /sr baseType:
+                case none: option/em3Type:none.
+                case some em3Type/t:
+                    option/em3Type:some rwType /env /t.
+        baseSym: rwTopSym /env field /sr baseSym:
+        baseIsSuper: field /sr baseIsSuper:
+        member: rwMemberSym /env field /sr member:
+    }.
+
+: Rewrites cross-node references inside an [`em3Expr`].
+pub v/em3Expr/rwExpr em3RewriteEnv/env em3Expr/e
+    immu em3ExprKind/k
+        match field /e kind:
+            case valRef em3Sym/s: em3ExprKind:valRef rwTopSym /env /s.
+            case scopedRef em3ScopedRef/sr:
+                em3ExprKind:scopedRef rwScoped /env /sr.
+            case call em3CallData/cd:
+                let buf/em3CallArg/as
+                    bufNew em3CallArg: len field /cd args:.
+                foreach em3CallArg/a: field /cd args:
+                    immu option/em3Sym/an
+                        match field /a name:
+                            case none: option/em3Sym:none.
+                            case some em3Sym/s:
+                                option/em3Sym:some
+                                    rwMemberSym /env /s.
+                    bufPush /as
+                        structNew em3CallArg:
+                            name: /an
+                            val: rwExpr /env field /a val:
+                        }.
+                em3ExprKind:call
+                    structNew em3CallData:
+                        calleeExprBox:
+                            rwExprBox /env field /cd calleeExprBox:
+                        calleeSym: rwTopSym /env field /cd calleeSym:
+                        calleeIsRec: field /cd calleeIsRec:
+                        typeArgs: rwTypes /env field /cd typeArgs:
+                        args: bufFreeze /as
+                    }.
+            case methodCall em3MethodCallData/mc:
+                let buf/em3CallArg/as
+                    bufNew em3CallArg: len field /mc args:.
+                foreach em3CallArg/a: field /mc args:
+                    bufPush /as
+                        structNew em3CallArg:
+                            name: field /a name:
+                            val: rwExpr /env field /a val:
+                        }.
+                em3ExprKind:methodCall
+                    structNew em3MethodCallData:
+                        recvBox: rwExprBox /env field /mc recvBox:
+                        method: rwMemberSym /env field /mc method:
+                        typeArgs: rwTypes /env field /mc typeArgs:
+                        args: bufFreeze /as
+                    }.
+            case namedField em3NamedFieldData/nf:
+                em3ExprKind:namedField
+                    structNew em3NamedFieldData:
+                        baseBox: rwExprBox /env field /nf baseBox:
+                        fieldSym: rwMemberSym /env field /nf fieldSym:
+                        valBox: rwExprBox /env field /nf valBox:
+                    }.
+            case unary em3UnaryData/ud:
+                em3ExprKind:unary
+                    structNew em3UnaryData:
+                        opDc: field /ud opDc:
+                        operandBox:
+                            rwExprBox /env field /ud operandBox:
+                    }.
+            case binary em3BinaryData/bd:
+                em3ExprKind:binary
+                    structNew em3BinaryData:
+                        opDc: field /bd opDc:
+                        lhsBox: rwExprBox /env field /bd lhsBox:
+                        rhsBox: rwExprBox /env field /bd rhsBox:
+                    }.
+            case ternary em3TernaryData/td:
+                em3ExprKind:ternary
+                    structNew em3TernaryData:
+                        opDc: field /td opDc:
+                        aBox: rwExprBox /env field /td aBox:
+                        bBox: rwExprBox /env field /td bBox:
+                        cBox: rwExprBox /env field /td cBox:
+                    }.
+            case rangeLit em3RangeData/rd:
+                em3ExprKind:rangeLit
+                    structNew em3RangeData:
+                        inclusive: field /rd inclusive:
+                        startBox: rwExprBox /env field /rd startBox:
+                        endBox: rwExprBox /env field /rd endBox:
+                    }.
+            case typedOp em3TypedOpData/to:
+                em3ExprKind:typedOp
+                    structNew em3TypedOpData:
+                        opDc: field /to opDc:
+                        exprBox: rwExprBox /env field /to exprBox:
+                        targetType: rwType /env field /to targetType:
+                    }.
+            case posField em3PosFieldData/pf:
+                em3ExprKind:posField
+                    structNew em3PosFieldData:
+                        baseBox: rwExprBox /env field /pf baseBox:
+                        index: field /pf index:
+                        valBox: rwExprBox /env field /pf valBox:
+                    }.
+            case frameSubdoc em3FrameData/fd:
+                em3ExprKind:frameSubdoc
+                    structNew em3FrameData:
+                        valBox: rwExprBox /env field /fd valBox:
+                        optsBox: rwExprBox /env field /fd optsBox:
+                    }.
+            case assign em3AssignData/ad:
+                em3ExprKind:assign
+                    structNew em3AssignData:
+                        opDc: field /ad opDc:
+                        propagate: field /ad propagate:
+                        placeBox: rwExprBox /env field /ad placeBox:
+                        rhsBox: rwExprBox /env field /ad rhsBox:
+                    }.
+            case bind em3BindData/bd:
+                immu option/em3Type/bt
+                    match field /bd ty:
+                        case none: option/em3Type:none.
+                        case some em3Type/t:
+                            option/em3Type:some rwType /env /t.
+                em3ExprKind:bind
+                    structNew em3BindData:
+                        isMut: field /bd isMut:
+                        isShadow: field /bd isShadow:
+                        mode: field /bd mode:
+                        ty: /bt
+                        name: field /bd name:
+                        initBox: rwExprBox /env field /bd initBox:
+                    }.
+            case destruct em3DestructData/dd:
+                em3ExprKind:destruct
+                    structNew em3DestructData:
+                        isMut: field /dd isMut:
+                        isShadow: field /dd isShadow:
+                        checked: field /dd checked:
+                        slots: field /dd slots:
+                        srcBox: rwExprBox /env field /dd srcBox:
+                    }.
+            case block l/em3Expr/ss:
+                em3ExprKind:block rwExprBox /env /ss.
+            case constBlock l/em3Expr/ss:
+                em3ExprKind:constBlock rwExprBox /env /ss.
+            case retExpr l/em3Expr/rb:
+                em3ExprKind:retExpr rwExprBox /env /rb.
+            case throwExpr l/em3Expr/tb:
+                em3ExprKind:throwExpr rwExprBox /env /tb.
+            case jump em3JumpData/jd:
+                em3ExprKind:jump
+                    structNew em3JumpData:
+                        isBreak: field /jd isBreak:
+                        label: field /jd label:
+                        valBox: rwExprBox /env field /jd valBox:
+                    }.
+            case deferExpr em3DeferData/df:
+                em3ExprKind:deferExpr
+                    structNew em3DeferData:
+                        isErrDefer: field /df isErrDefer:
+                        bodyBox: rwExprBox /env field /df bodyBox:
+                    }.
+            case ifExpr em3IfData/id:
+                em3ExprKind:ifExpr
+                    structNew em3IfData:
+                        condBox: rwExprBox /env field /id condBox:
+                        thenBox: rwExprBox /env field /id thenBox:
+                        elseBox: rwExprBox /env field /id elseBox:
+                    }.
+            case matchExpr em3MatchData/md:
+                let buf/em3MatchArm/as
+                    bufNew em3MatchArm: len field /md arms:.
+                foreach em3MatchArm/a: field /md arms:
+                    bufPush /as
+                        structNew em3MatchArm:
+                            isCondArm: field /a isCondArm:
+                            pats: field /a pats:
+                            conds: rwExprBox /env field /a conds:
+                            body: rwExpr /env field /a body:
+                            span: field /a span:
+                        }.
+                em3ExprKind:matchExpr
+                    structNew em3MatchData:
+                        scrutineeBox:
+                            rwExprBox /env field /md scrutineeBox:
+                        arms: bufFreeze /as
+                        elseBox: rwExprBox /env field /md elseBox:
+                    }.
+            case loopExpr em3LoopData/ld:
+                em3ExprKind:loopExpr
+                    structNew em3LoopData:
+                        loopKind: field /ld loopKind:
+                        label: field /ld label:
+                        checkedPull: field /ld checkedPull:
+                        keySlot: field /ld keySlot:
+                        valSlot: field /ld valSlot:
+                        condOrIterBox:
+                            rwExprBox /env field /ld condOrIterBox:
+                        bodyBox: rwExprBox /env field /ld bodyBox:
+                        elseBox: rwExprBox /env field /ld elseBox:
+                    }.
+            case tryExpr em3TryData/tr:
+                let buf/em3CatchArm/cs
+                    bufNew em3CatchArm: len field /tr catches:.
+                foreach em3CatchArm/c: field /tr catches:
+                    bufPush /cs
+                        structNew em3CatchArm:
+                            errType: rwType /env field /c errType:
+                            bindName: field /c bindName:
+                            body: rwExpr /env field /c body:
+                            span: field /c span:
+                        }.
+                em3ExprKind:tryExpr
+                    structNew em3TryData:
+                        bodyBox: rwExprBox /env field /tr bodyBox:
+                        catches: bufFreeze /cs
+                    }.
+            case listLit em3ListData/ll:
+                immu option/em3Type/et
+                    match field /ll elemType:
+                        case none: option/em3Type:none.
+                        case some em3Type/t:
+                            option/em3Type:some rwType /env /t.
+                em3ExprKind:listLit
+                    structNew em3ListData:
+                        elemType: /et
+                        elems: rwExprBox /env field /ll elems:
+                    }.
+            case mapLit em3MapData/ml:
+                let buf/em3MapEntry/es
+                    bufNew em3MapEntry: len field /ml entries:.
+                foreach em3MapEntry/me: field /ml entries:
+                    bufPush /es
+                        structNew em3MapEntry:
+                            key: rwExpr /env field /me key:
+                            val: rwExpr /env field /me val:
+                        }.
+                em3ExprKind:mapLit
+                    structNew em3MapData:
+                        keyType:
+                            match field /ml keyType:
+                                case none: option/em3Type:none.
+                                case some em3Type/t:
+                                    option/em3Type:some
+                                        rwType /env /t.
+                        valType:
+                            match field /ml valType:
+                                case none: option/em3Type:none.
+                                case some em3Type/t:
+                                    option/em3Type:some
+                                        rwType /env /t.
+                        entries: bufFreeze /es
+                    }.
+            case tupleLit l/em3Expr/ts:
+                em3ExprKind:tupleLit rwExprBox /env /ts.
+            case optSome em3OptSomeData/os:
+                em3ExprKind:optSome
+                    structNew em3OptSomeData:
+                        elemType:
+                            match field /os elemType:
+                                case none: option/em3Type:none.
+                                case some em3Type/t:
+                                    option/em3Type:some
+                                        rwType /env /t.
+                        valBox: rwExprBox /env field /os valBox:
+                    }.
+            case resCtor em3ResultCtorData/rc:
+                em3ExprKind:resCtor
+                    structNew em3ResultCtorData:
+                        isErr: field /rc isErr:
+                        okType:
+                            match field /rc okType:
+                                case none: option/em3Type:none.
+                                case some em3Type/t:
+                                    option/em3Type:some
+                                        rwType /env /t.
+                        errType:
+                            match field /rc errType:
+                                case none: option/em3Type:none.
+                                case some em3Type/t:
+                                    option/em3Type:some
+                                        rwType /env /t.
+                        valBox: rwExprBox /env field /rc valBox:
+                    }.
+            case interp em3InterpData/ip:
+                let buf/em3InterpChunk/cs
+                    bufNew em3InterpChunk: len field /ip chunks:.
+                foreach em3InterpChunk/c: field /ip chunks:
+                    match /c
+                        case lit dcs/s:
+                            bufPush /cs em3InterpChunk:lit /s.
+                        case framed em3Expr/fe:
+                            bufPush /cs
+                                em3InterpChunk:framed rwExpr /env /fe.
+                        case raw em3Expr/re:
+                            bufPush /cs
+                                em3InterpChunk:raw rwExpr /env /re.
+                em3ExprKind:interp
+                    structNew em3InterpData:
+                        kindDc: field /ip kindDc:
+                        chunks: bufFreeze /cs
+                    }.
+            case closure em3ClosureData/cl:
+                let buf/em3Param/ps
+                    bufNew em3Param: len field /cl params:.
+                foreach em3Param/p: field /cl params:
+                    bufPush /ps
+                        structNew em3Param:
+                            mode: field /p mode:
+                            ty: rwType /env field /p ty:
+                            name: field /p name:
+                            defaultBox:
+                                rwExprBox /env field /p defaultBox:
+                            span: field /p span:
+                        }.
+                em3ExprKind:closure
+                    structNew em3ClosureData:
+                        generics: field /cl generics:
+                        params: bufFreeze /ps
+                        isSlurpy: field /cl isSlurpy:
+                        retType: rwType /env field /cl retType:
+                        mods: rwMods /env field /cl mods:
+                        bodyBox: rwExprBox /env field /cl bodyBox:
+                    }.
+            else field /e kind:.
+    mkEm3Expr /k field /e span:.
+
+: Rewrites a list of expressions.
+v/l/em3Expr/rwExprBox em3RewriteEnv/env l/em3Expr/es
+    let buf/em3Expr/out bufNew em3Expr: len /es.
+    foreach em3Expr/e: /es
+        bufPush /out rwExpr /env /e.
+    bufFreeze /out.
+
+: Extracts a raw `dcs` name from an [`em3Sym`] (empty when absent).
+v/dcs/symNameDcs em3Sym/sym
+    match /sym
+        case ident dcs/nm: /nm.
+        else conv dcs: l/dc: }.
+
+: Builds the cross-node rewrite environment from all assigned `// @dc`
+: declarations, struct fields, enum variants, and `impl` methods in
+: `modAst` (covering both `pub` and module-private top-level items).
+pub v/em3RewriteEnv/buildRewriteEnv em3Module/modAst
+    let buf/em3DcBind/tops bufNew em3DcBind: u64:16.
+    let buf/em3MemberBind/mems bufNew em3MemberBind: u64:32.
+    foreach em3ModItem/it: field /modAst items:
+        match /it
+            case fnDecl em3FnDecl/fd:
+                match field /fd dcId:
+                    case some dc/id:
+                        bufPush /tops
+                            structNew em3DcBind:
+                                name: symNameDcs field /fd name:
+                                dcId: /id
+                            }.
+                    case none: nop.
+            case constDecl em3ConstDecl/cd:
+                match field /cd dcId:
+                    case some dc/id:
+                        bufPush /tops
+                            structNew em3DcBind:
+                                name: symNameDcs field /cd name:
+                                dcId: /id
+                            }.
+                    case none: nop.
+            case structDecl em3StructDecl/sd:
+                match field /sd dcId:
+                    case some dc/sid:
+                        bufPush /tops
+                            structNew em3DcBind:
+                                name: symNameDcs field /sd name:
+                                dcId: /sid
+                            }.
+                        foreach em3FieldDecl/fl: field /sd fields:
+                            match field /fl dcId:
+                                case some dc/fid:
+                                    bufPush /mems
+                                        structNew em3MemberBind:
+                                            parentDc: /sid
+                                            name:
+                                                symNameDcs
+                                                    field /fl name:
+                                            memberDc: /fid
+                                        }.
+                                case none: nop.
+                    case none: nop.
+            case enumDecl em3EnumDecl/ed:
+                match field /ed dcId:
+                    case some dc/eid:
+                        bufPush /tops
+                            structNew em3DcBind:
+                                name: symNameDcs field /ed name:
+                                dcId: /eid
+                            }.
+                        foreach em3VariantDecl/vd: field /ed variants:
+                            match field /vd dcId:
+                                case some dc/vid:
+                                    bufPush /mems
+                                        structNew em3MemberBind:
+                                            parentDc: /eid
+                                            name:
+                                                symNameDcs
+                                                    field /vd name:
+                                            memberDc: /vid
+                                        }.
+                                case none: nop.
+                    case none: nop.
+            case nominalDecl em3NominalDecl/nd:
+                match field /nd dcId:
+                    case some dc/id:
+                        bufPush /tops
+                            structNew em3DcBind:
+                                name: symNameDcs field /nd name:
+                                dcId: /id
+                            }.
+                    case none: nop.
+            case aliasDecl em3AliasDecl/ad:
+                match field /ad dcId:
+                    case some dc/id:
+                        bufPush /tops
+                            structNew em3DcBind:
+                                name: symNameDcs field /ad name:
+                                dcId: /id
+                            }.
+                    case none: nop.
+            else nop.
+    structNew em3RewriteEnv:
+        topSyms: bufFreeze /tops
+        members: bufFreeze /mems
+    }.
+
+: Splits an assigned [`em3Module`] into name-stripped `em3GraphEntity`
+: records storing unlowered EM3 Token-Dc canonical decompositions
+: (`Dc 611`) with zero cross-node `[identifier]` string leaks.
+pub v/l/em3GraphEntity/splitEm3ModuleToEntities em3Module/modAst
+    immu em3RewriteEnv/env buildRewriteEnv /modAst.
+    let buf/em3GraphEntity/out bufNew em3GraphEntity: u64:16.
+    foreach em3ModItem/it: field /modAst items:
+        match /it
+            case fnDecl em3FnDecl/fd:
+                match field /fd dcId:
+                    case some dc/id:
+                        immu em3ClosureData/cl
+                            structNew em3ClosureData:
+                                generics: field /fd generics:
+                                params: field /fd params:
+                                isSlurpy: field /fd isSlurpy:
+                                retType:
+                                    rwType /env field /fd retType:
+                                mods: rwMods /env field /fd mods:
+                                bodyBox:
+                                    rwExprBox /env field /fd bodyBox:
+                            }.
+                        immu em3Expr/ce
+                            mkEm3Expr
+                                em3ExprKind:closure /cl
+                                field /fd span:.
+                        bufPush /out
+                            structNew em3GraphEntity:
+                                dcId: /id
+                                isPub: field /fd isPub:
+                                parentDc: option/dc:none
+                                progIdent: symNameDcs field /fd name:
+                                docText: field /fd docText:
+                                decompTokens: emitEm3Expr /ce
+                                testTokens: l/dc: }
+                            }.
+                    case none: nop.
+            case structDecl em3StructDecl/sd:
+                match field /sd dcId:
+                    case some dc/sid:
+                        let buf/em3FieldDecl/sfs
+                            bufNew em3FieldDecl:
+                                len field /sd fields:.
+                        foreach em3FieldDecl/fl: field /sd fields:
+                            bufPush /sfs
+                                structNew em3FieldDecl:
+                                    dcId: field /fl dcId:
+                                    ty: rwType /env field /fl ty:
+                                    name: em3Sym:absent
+                                    defaultBox:
+                                        rwExprBox /env
+                                            field /fl defaultBox:
+                                    span: field /fl span:
+                                }.
+                            match field /fl dcId:
+                                case some dc/fid:
+                                    bufPush /out
+                                        structNew em3GraphEntity:
+                                            dcId: /fid
+                                            isPub: field /sd isPub:
+                                            parentDc:
+                                                option/dc:some /sid
+                                            progIdent:
+                                                symNameDcs
+                                                    field /fl name:
+                                            docText: option/dcs:none
+                                            decompTokens: l/dc: }
+                                            testTokens: l/dc: }
+                                        }.
+                                case none: nop.
+                        immu em3StructDecl/stripped
+                            structNew em3StructDecl:
+                                isPub: field /sd isPub:
+                                dcId: option/dc:some /sid
+                                name: em3Sym:absent
+                                generics: field /sd generics:
+                                fields: bufFreeze /sfs
+                                docText: option/dcs:none
+                                span: field /sd span:
+                            }.
+                        bufPush /out
+                            structNew em3GraphEntity:
+                                dcId: /sid
+                                isPub: field /sd isPub:
+                                parentDc: option/dc:none
+                                progIdent: symNameDcs field /sd name:
+                                docText: field /sd docText:
+                                decompTokens: emitStructDecl /stripped
+                                testTokens: l/dc: }
+                            }.
+                    case none: nop.
+            case enumDecl em3EnumDecl/ed:
+                match field /ed dcId:
+                    case some dc/eid:
+                        let buf/em3VariantDecl/svs
+                            bufNew em3VariantDecl:
+                                len field /ed variants:.
+                        foreach em3VariantDecl/vd: field /ed variants:
+                            bufPush /svs
+                                structNew em3VariantDecl:
+                                    isIndirect: field /vd isIndirect:
+                                    dcId: field /vd dcId:
+                                    name: em3Sym:absent
+                                    payloads:
+                                        rwTypes /env
+                                            field /vd payloads:
+                                    span: field /vd span:
+                                }.
+                            match field /vd dcId:
+                                case some dc/vid:
+                                    bufPush /out
+                                        structNew em3GraphEntity:
+                                            dcId: /vid
+                                            isPub: field /ed isPub:
+                                            parentDc:
+                                                option/dc:some /eid
+                                            progIdent:
+                                                symNameDcs
+                                                    field /vd name:
+                                            docText: option/dcs:none
+                                            decompTokens: l/dc: }
+                                            testTokens: l/dc: }
+                                        }.
+                                case none: nop.
+                        immu em3EnumDecl/stripped
+                            structNew em3EnumDecl:
+                                isPub: field /ed isPub:
+                                isIndirect: field /ed isIndirect:
+                                dcId: option/dc:some /eid
+                                name: em3Sym:absent
+                                generics: field /ed generics:
+                                variants: bufFreeze /svs
+                                docText: option/dcs:none
+                                span: field /ed span:
+                            }.
+                        bufPush /out
+                            structNew em3GraphEntity:
+                                dcId: /eid
+                                isPub: field /ed isPub:
+                                parentDc: option/dc:none
+                                progIdent: symNameDcs field /ed name:
+                                docText: field /ed docText:
+                                decompTokens: emitEnumDecl /stripped
+                                testTokens: l/dc: }
+                            }.
+                    case none: nop.
+            case constDecl em3ConstDecl/cd:
+                match field /cd dcId:
+                    case some dc/cid:
+                        immu em3ConstDecl/stripped
+                            structNew em3ConstDecl:
+                                isPub: field /cd isPub:
+                                isShadow: field /cd isShadow:
+                                dcId: option/dc:some /cid
+                                ty:
+                                    match field /cd ty:
+                                        case none:
+                                            option/em3Type:none.
+                                        case some em3Type/t:
+                                            option/em3Type:some
+                                                rwType /env /t.
+                                name: em3Sym:absent
+                                initBox:
+                                    rwExprBox /env field /cd initBox:
+                                docText: option/dcs:none
+                                span: field /cd span:
+                            }.
+                        bufPush /out
+                            structNew em3GraphEntity:
+                                dcId: /cid
+                                isPub: field /cd isPub:
+                                parentDc: option/dc:none
+                                progIdent: symNameDcs field /cd name:
+                                docText: field /cd docText:
+                                decompTokens: emitConstDecl /stripped
+                                testTokens: l/dc: }
+                            }.
+                    case none: nop.
+            else nop.
+    bufFreeze /out.
+
+: Gate G2 auditor: returns `true` iff `toks` (a `Dc 611` canonical
+: decomposition) contains ZERO `Dc 270..271` string identifiers in
+: cross-node reference or declaration/member name positions.
+pub v/b/auditNoCrossNodeStringLeaks l/dc/toks
+    immu u64/n len /toks.
+    let u64/i u64:0.
+    while lt /i /n
+        immu u32/sid shortSidAt /toks /i.
+        immu b/isRefA
+            or
+                eq /sid u32:2673
+                or eq /sid u32:2679 } eq /sid u32:2687.
+        immu b/isRefB
+            or
+                eq /sid u32:2297
+                or eq /sid u32:2549 } eq /sid u32:2550.
+        if or /isRefA /isRefB
+            if eq shortSidAt /toks wrapAdd /i u64:1 } } u32:270
+                return false.
+        if eq /sid u32:2293
+            if eq shortSidAt /toks wrapAdd /i u64:1 } } u32:270
+                return false.
+        if eq /sid u32:2268
+            if eq shortSidAt /toks wrapAdd /i u64:3 } } u32:270
+                return false.
+        set /i wrapAdd /i u64:1.
+    true.

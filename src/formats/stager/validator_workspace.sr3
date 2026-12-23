@@ -580,8 +580,7 @@ v/option/s/sStripPrefix s/text s/prefix
     immu l/dc/pc conv l/dc: dcsFromS /prefix.
     if lt len /tc } len /pc } } return option/s:none.
     match slice /tc u64:0 len /pc
-        case some l/dc/head:
-            if ne /head /pc } return option/s:none.
+        case some l/dc/head: if ne /head /pc } return option/s:none.
         case none: return option/s:none.
     match slice /tc len /pc } len /tc
         case some l/dc/tail: option/s:some sFromDcs conv dcs: /tail.
@@ -594,8 +593,7 @@ v/option/s/sSplitAfter s/text s/needle
     immu l/dc/nc conv l/dc: dcsFromS /needle.
     immu u64/tlen len /tc.
     immu u64/nlen len /nc.
-    if or eq /nlen u64:0 } lt /tlen /nlen
-        return option/s:none.
+    if or eq /nlen u64:0 } lt /tlen /nlen } } return option/s:none.
     let u64/i u64:0.
     while le wrapAdd /i /nlen } /tlen
         match slice /tc /i wrapAdd /i /nlen
@@ -640,8 +638,7 @@ pub v/option/u8/stageRankForSourcePath option/s/sourcePath
             match sSplitAfter /norm "//bootstrap//stage3//"
                 case some s/_r: return option/u8:some u8:2.
                 case none: nop.
-            if sHasPrefix /norm "src//"
-                return option/u8:some u8:3.
+            if sHasPrefix /norm "src//" } return option/u8:some u8:3.
             foreach s/seg: splitSlashSegs /norm
                 if eq /seg "stage_1_impls"
                     return option/u8:some u8:1.

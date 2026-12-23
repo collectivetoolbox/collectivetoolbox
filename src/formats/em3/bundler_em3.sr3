@@ -1,0 +1,107 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: Multi-module Token-Dc stream splitter and pinned System-graph
+: bundler for `BootstrapEm3ToStageR3` (`std/formats/em3/bundler_em3`).
+ns std/formats/em3/bundler_em3.
+use std/formats/stager/decode_prim: shortSidAt }.
+use std/formats/em3/ast: em3PinDesc }.
+use std/formats/em3/ast_expr: em3Module }.
+use std/formats/em3/decode_type: em3PinStep readPinDesc }.
+use std/formats/em3/decode_expr: em3ModStep decodeEm3ModuleAt }.
+
+: Unpacked multi-module input stream for `f1685` containing optional
+: outer `@pin` (`Dc 1965..1966`), pass-through StageL 3 (`Dc 2192`)
+: and StageR 3 (`Dc 2221`) raw module token slices, and decoded EM3
+: (`Dc 2243..2244`) modules in topological order.
+pub struct em3BundledStream:
+    option/em3PinDesc/pin.
+    l/l/dc/passthroughMods.
+    l/em3Module/em3Mods.
+
+: Scans past one balanced module frame (`openSid`..`closeSid`, e.g.
+: `2192..2193` or `2221..2222`), respecting `Dc 260..261` literals
+: and `Dc 270..271` identifiers.
+v/result/u64/skipBalancedModule l/dc/toks u64/pos u32/openSid
+        u32/closeSid
+    immu u64/n len /toks.
+    if ne shortSidAt /toks /pos } /openSid
+        return result/u64:err error:parseFailure.
+    let u64/i wrapAdd /pos u64:1.
+    let u32/depth u32:1.
+    while and gt /depth u32:0 } lt /i /n
+        immu u32/sid shortSidAt /toks /i.
+        if eq /sid u32:255
+            set /i wrapAdd /i u64:2.
+        elif eq /sid /openSid
+            set /depth wrapAdd /depth u32:1.
+            set /i wrapAdd /i u64:1.
+        elif eq /sid /closeSid
+            set /depth wrapSub /depth u32:1.
+            set /i wrapAdd /i u64:1.
+        else
+            set /i wrapAdd /i u64:1.
+    if ne /depth u32:0 } return result/u64:err error:parseFailure.
+    result/u64:ok /i.
+
+: Splits a single or multi-module Token-Dc stream (`Dc 1965..1966`
+: optional pin + any mix of `Dc 2192..2193` StageL, `Dc 2221..2222`
+: StageR, and `Dc 2243..2244` EM3 modules) into [`em3BundledStream`].
+pub v/result/em3BundledStream/unpackEm3Stream l/dc/toks
+    let u64/p u64:0.
+    immu u64/n len /toks.
+    let option/em3PinDesc/pin option/em3PinDesc:none.
+    if eq shortSidAt /toks /p } u32:1965
+        immu em3PinStep/ps readPinDesc? /toks /p.
+        set /pin option/em3PinDesc:some field /ps val:.
+        set /p field /ps nextPos:.
+    let buf/l/dc/passMods bufNew l/dc: u64:4.
+    let buf/em3Module/em3s bufNew em3Module: u64:4.
+    while lt /p /n
+        immu u32/sid shortSidAt /toks /p.
+        if eq /sid u32:2192
+            immu u64/endP
+                skipBalancedModule? /toks /p u32:2192 u32:2193.
+            immu l/dc/sl
+                okOr? slice /toks /p /endP } error:parseFailure.
+            bufPush /passMods /sl.
+            set /p /endP.
+        elif eq /sid u32:2221
+            immu u64/endP
+                skipBalancedModule? /toks /p u32:2221 u32:2222.
+            immu l/dc/sr
+                okOr? slice /toks /p /endP } error:parseFailure.
+            bufPush /passMods /sr.
+            set /p /endP.
+        elif or eq /sid u32:2243 } eq /sid u32:1965
+            immu em3ModStep/ms decodeEm3ModuleAt? /toks /p.
+            bufPush /em3s field /ms val:.
+            set /p field /ms nextPos:.
+        else
+            return result/em3BundledStream:err error:parseFailure.
+    if eq len /em3s } u64:0
+        return result/em3BundledStream:err error:parseFailure.
+    result/em3BundledStream:ok
+        structNew em3BundledStream:
+            pin: /pin
+            passthroughMods: bufFreeze /passMods
+            em3Mods: bufFreeze /em3s
+        }.
