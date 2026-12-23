@@ -83,7 +83,7 @@ def set_exact_lock_flags(path: str, want_immutable: bool, want_append: bool) -> 
 def is_journal_pending(journal_dir: str | None) -> bool:
     if not journal_dir:
         return False
-    journal_path = os.path.join(journal_dir, "ledger-journal.jsonl")
+    journal_path = os.path.join(journal_dir, "graph-journal.jsonl")
     if not os.path.isfile(journal_path):
         return False
     try:
