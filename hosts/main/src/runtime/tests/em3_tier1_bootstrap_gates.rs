@@ -1,0 +1,260 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/*
+This file is part of Collective Toolbox, a database and document workspace and utilities.
+Copyright (C) 2026 Collective Toolbox Developers
+Contact: info@collectivetoolbox.com
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU Affero General Public License as published by the Free
+Software Foundation, either version 3 of the License, or (at your option) any
+later version.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR
+A PARTICULAR PURPOSE.  See the GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License along
+with this program.  If not, see <https://www.gnu.org/licenses/>.
+*/
+
+//! Acceptance Gates `G0`–`G10` for the Tier 1 EM3 Strict (`@EM3Syntax(Strict 3.0)`)
+//! two-pass bootstrap lowerer:
+//! - Pass 1 (`compileEm3StrictToDcDcs` `l8590107487` + `formatEm3DcToStrictDcs`
+//!   `l8590107488`)
+//! - Gate G2 (`auditNoCrossNodeStringLeaksDcs` `l8590107445`)
+//! - Pass 2 (`FormatId::BootstrapEm3ToStageR3` `f1685`)
+
+#[expect(
+    unused_imports,
+    clippy::wildcard_imports,
+    reason = "Integration test root"
+)]
+use ctb_utilities::*;
+
+use std::str::FromStr;
+
+use anyhow::{Context, Result, ensure};
+use ctb_formats_dcstring::converters::wasm::{
+    run_graph_stager_dcs_routine_with_quota,
+    with_force_tinywasm_backend_for_test,
+};
+use ctb_formats_dcstring::stagel3::with_stager_host_bridge_forbidden_for_test;
+use ctb_formats_dcstring::syntax::{
+    SyntaxRuleResolver, default_syntax_resolver,
+};
+use ctb_formats_dcstring::{DcChar, DcMstring, DcShorthand};
+
+const PASS1_COMPILE_DCS_ID: u128 = 8_590_107_487;
+const PASS1_FORMAT_DCS_ID: u128 = 8_590_107_488;
+const GATE_G2_AUDIT_DCS_ID: u128 = 8_590_107_445;
+
+fn chars_from_ascii(s: &str) -> Vec<DcChar> {
+    let mut d = DcMstring::new();
+    d.push_str(s);
+    d.to_dc_string()
+        .map(|ds| ds.chars().collect())
+        .unwrap_or_default()
+}
+
+fn dcs_from_ascii(s: &str) -> DcMstring {
+    let mut out = DcMstring::new();
+    out.push_str(s);
+    out
+}
+
+fn run_dcs_routine(routine_dc: DcChar, input: &[DcChar]) -> Result<DcMstring> {
+    let resolver = default_syntax_resolver();
+    run_graph_stager_dcs_routine_with_quota(
+        routine_dc,
+        input,
+        resolver.as_ref(),
+        None,
+    )?
+    .with_context(|| {
+        format!(
+            "Graph routine {} returned None from run_graph_stager_dcs_routine_with_quota",
+            routine_dc.to_u128()
+        )
+    })
+}
+
+#[ctb_utilities::ctb_test]
+fn test_g0_g2_f1685_reconciled_and_zero_cross_node_string_leaks() -> Result<()> {
+    ctb_wasm_substitutes::ensure_registered();
+
+    with_stager_host_bridge_forbidden_for_test(|| {
+        let resolver = default_syntax_resolver();
+        let sg = resolver
+            .seed_graph()
+            .context("Missing SeedGraphIndex on default resolver")?;
+        let f1685 = DcShorthand::from_str("f1685")?;
+        let target = sg
+            .discover_system_wasm_substitute_target_for_subject(f1685)?
+            .context("f1685 (BootstrapEm3ToStageR3) missing from System graph")?;
+        ensure!(
+            target.subject == f1685,
+            "Unexpected subject for f1685 target: {:?}",
+            target.subject
+        );
+
+        // Gate G2: run `auditNoCrossNodeStringLeaksDcs` (l8590107445) in-graph
+        // on clean `[atom_dc]` vs leaked `Dc 270` string-callee decompositions.
+        let g2_dc = DcChar::from_long(GATE_G2_AUDIT_DCS_ID);
+        let clean_out = run_dcs_routine(
+            g2_dc,
+            &[
+                DcChar::from_short(2293),
+                DcChar::from_short(255),
+                DcChar::from_short(1991),
+            ],
+        )?;
+        ensure!(
+            clean_out == dcs_from_ascii("OK"),
+            "Gate G2 auditor rejected clean atom_dc stream: {clean_out:?}"
+        );
+
+        let leak_out = run_dcs_routine(
+            g2_dc,
+            &[DcChar::from_short(2293), DcChar::from_short(270)],
+        )?;
+        ensure!(
+            leak_out == dcs_from_ascii("LEAK"),
+            "Gate G2 auditor failed to reject Dc 270 leak: {leak_out:?}"
+        );
+
+        // Gate G0: run `f1685` (`BootstrapEm3ToStageR3`) directly from the
+        // System graph on empty input (must fail closed with empty dcs).
+        let empty_out = run_dcs_routine(DcChar::from_format(1685), &[])?;
+        ensure!(
+            empty_out.is_empty(),
+            "f1685 must fail closed (empty dcs) on empty input, got {empty_out:?}"
+        );
+
+        Ok(())
+    })
+}
+
+#[ctb_utilities::ctb_test]
+fn test_g1_g3_g4_g9_g10_pass1_and_f1685_end_to_end_and_replay_parity()
+-> Result<()> {
+    ctb_wasm_substitutes::ensure_registered();
+
+    with_stager_host_bridge_forbidden_for_test(|| {
+        let pass1_dc = DcChar::from_long(PASS1_COMPILE_DCS_ID);
+        let fmt_dc = DcChar::from_long(PASS1_FORMAT_DCS_ID);
+        let f1685_dc = DcChar::from_format(1685);
+
+        // Gate G1: valid `@EM3Syntax(Strict 3.0)` module -> Dc 2243..2244,
+        // zero auto-stamped Dc 641, AND semantic `Dc -> .em3 -> Dc` round-trip!
+        let valid_em3 = concat!(
+            "@EM3Syntax(Strict 3.0)\n",
+            "ns app/em3_smoke;\n",
+            "pub fn addOne(u32 $x): u32 {\n",
+            "    $x + 1_u32;\n",
+            "}\n",
+        );
+        let em3_toks = run_dcs_routine(pass1_dc, &chars_from_ascii(valid_em3))?;
+        let raw_toks: Vec<DcChar> = em3_toks.to_dc_string()?.chars().collect();
+        ensure!(
+            raw_toks.len() > 2,
+            "Gate G1: Pass 1 failed on valid Strict 3.0 module"
+        );
+        ensure!(
+            raw_toks.first().copied() == Some(DcChar::from_short(2243)),
+            "Gate G1: Pass 1 output must start with Dc 2243 (BeginEm3Module)"
+        );
+        ensure!(
+            raw_toks.last().copied() == Some(DcChar::from_short(2244)),
+            "Gate G1: Pass 1 output must end with Dc 2244 (EndEm3Module)"
+        );
+        ensure!(
+            !raw_toks.contains(&DcChar::from_short(641)),
+            "Gate G1: Pass 1 must never auto-stamp Dc 641 (Resolve to pin)"
+        );
+
+        // Modular `Dc -> .em3 -> Dc` round-trip parity!
+        let formatted_em3 = run_dcs_routine(fmt_dc, &raw_toks)?;
+        let fmt_chars: Vec<DcChar> =
+            formatted_em3.to_dc_string()?.chars().collect();
+        ensure!(
+            !fmt_chars.is_empty(),
+            "Gate G1: formatEm3DcToStrictDcs returned empty output"
+        );
+        let reparsed_toks = run_dcs_routine(pass1_dc, &fmt_chars)?;
+        ensure!(
+            reparsed_toks == em3_toks,
+            "Gate G1: Dc -> .em3 -> Dc round-trip mismatch"
+        );
+
+        // Gate G3: non-Strict profile, Tier-2 `!` operator, and >79-col lines
+        // MUST fail closed (empty dcs).
+        for (label, bad_src) in [
+            (
+                "non-Strict Flexible profile",
+                "@EM3Syntax(Flexible 3.0)\npub fn f(): void {}\n",
+            ),
+            (
+                "Tier-2 proof-unwrap operator +!",
+                "@EM3Syntax(Strict 3.0)\npub fn f(u32 $a): u32 { $a +! 1_u32; }\n",
+            ),
+            (
+                ">79-column line",
+                "@EM3Syntax(Strict 3.0)\n// 01234567890123456789012345678901234567890123456789012345678901234567890123456789\npub fn f(): void {}\n",
+            ),
+        ] {
+            let bad_out =
+                run_dcs_routine(pass1_dc, &chars_from_ascii(bad_src))?;
+            ensure!(
+                bad_out.is_empty(),
+                "Gate G3 failed: {label} should have been rejected"
+            );
+        }
+
+        // Gate G4 + G10: run `f1685` (`BootstrapEm3ToStageR3`) on Pass 1's
+        // `Dc 2243..2244` tokens under BOTH `Auto` and `ForceTinyWasm`,
+        // verifying valid `Dc 2221..2222` output + bit-for-bit replay parity!
+        let sr3_auto = run_dcs_routine(f1685_dc, &raw_toks)?;
+        let sr3_tiny = with_force_tinywasm_backend_for_test(|| {
+            run_dcs_routine(f1685_dc, &raw_toks)
+        })?;
+        ensure!(
+            sr3_auto == sr3_tiny,
+            "Gate G10: Auto vs ForceTinyWasm output diverged"
+        );
+        let sr3_toks: Vec<DcChar> = sr3_auto.to_dc_string()?.chars().collect();
+        ensure!(
+            sr3_toks.first().copied() == Some(DcChar::from_short(2221)),
+            "Gate G4: f1685 output must start with Dc 2221 (BeginStagerModule)"
+        );
+        ensure!(
+            sr3_toks.last().copied() == Some(DcChar::from_short(2222)),
+            "Gate G4: f1685 output must end with Dc 2222 (EndStagerModule)"
+        );
+
+        // Gate G9: aliased `&mut $x, &mut $x` MUST fail closed in `f1685`.
+        let alias_em3 = concat!(
+            "@EM3Syntax(Strict 3.0)\n",
+            "ns app/em3_g9_alias;\n",
+            "fn swap(&mut u32 $a, &mut u32 $b): void {}\n",
+            "pub fn bad(): void {\n",
+            "    let u32 $x = 1_u32;\n",
+            "    swap(&mut $x, &mut $x);\n",
+            "}\n",
+        );
+        let alias_toks =
+            run_dcs_routine(pass1_dc, &chars_from_ascii(alias_em3))?;
+        let alias_raw: Vec<DcChar> =
+            alias_toks.to_dc_string()?.chars().collect();
+        ensure!(
+            !alias_raw.is_empty(),
+            "Gate G9 setup: Pass 1 should parse syntactically valid aliased call"
+        );
+        let alias_lowered = run_dcs_routine(f1685_dc, &alias_raw)?;
+        ensure!(
+            alias_lowered.is_empty(),
+            "Gate G9 failed: aliased `&mut $x, &mut $x` must be rejected by f1685"
+        );
+
+        Ok(())
+    })
+}
