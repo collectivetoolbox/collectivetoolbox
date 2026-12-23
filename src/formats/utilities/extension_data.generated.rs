@@ -204,12 +204,24 @@ pub static EXTENSION_REGISTRY: &[ExtensionEntry] = &[
         rule: ExtensionRule::insensitive("rz"),
     },
     ExtensionEntry {
+        format_id: FormatId::Lrzip,
+        rule: ExtensionRule::insensitive("lrz"),
+    },
+    ExtensionEntry {
+        format_id: FormatId::Bzip3,
+        rule: ExtensionRule::insensitive("bz3"),
+    },
+    ExtensionEntry {
         format_id: FormatId::Lz4,
         rule: ExtensionRule::insensitive("lz4"),
     },
     ExtensionEntry {
         format_id: FormatId::Lzo,
         rule: ExtensionRule::insensitive("lzo"),
+    },
+    ExtensionEntry {
+        format_id: FormatId::Lzfse,
+        rule: ExtensionRule::insensitive("lzfse"),
     },
     ExtensionEntry {
         format_id: FormatId::Lzma,
@@ -298,6 +310,10 @@ pub static EXTENSION_REGISTRY: &[ExtensionEntry] = &[
     ExtensionEntry {
         format_id: FormatId::TarBz2,
         rule: ExtensionRule::insensitive("tbz2"),
+    },
+    ExtensionEntry {
+        format_id: FormatId::Zpaq,
+        rule: ExtensionRule::insensitive("zpaq"),
     },
     ExtensionEntry {
         format_id: FormatId::TarLzo,
@@ -964,6 +980,26 @@ pub static EXTENSION_REGISTRY: &[ExtensionEntry] = &[
         rule: ExtensionRule::insensitive("js"),
     },
     ExtensionEntry {
+        format_id: FormatId::AppleScript,
+        rule: ExtensionRule::insensitive("scpt"),
+    },
+    ExtensionEntry {
+        format_id: FormatId::AppleScript,
+        rule: ExtensionRule::insensitive("applescript"),
+    },
+    ExtensionEntry {
+        format_id: FormatId::TypeScript,
+        rule: ExtensionRule::insensitive("ts"),
+    },
+    ExtensionEntry {
+        format_id: FormatId::Perl,
+        rule: ExtensionRule::insensitive("pl"),
+    },
+    ExtensionEntry {
+        format_id: FormatId::Bash,
+        rule: ExtensionRule::insensitive("bash"),
+    },
+    ExtensionEntry {
         format_id: FormatId::C,
         rule: ExtensionRule::insensitive("c"),
     },
@@ -988,8 +1024,36 @@ pub static EXTENSION_REGISTRY: &[ExtensionEntry] = &[
         rule: ExtensionRule::insensitive("hpp"),
     },
     ExtensionEntry {
+        format_id: FormatId::Cs,
+        rule: ExtensionRule::insensitive("cs"),
+    },
+    ExtensionEntry {
+        format_id: FormatId::Java,
+        rule: ExtensionRule::insensitive("java"),
+    },
+    ExtensionEntry {
+        format_id: FormatId::Raku,
+        rule: ExtensionRule::insensitive("raku"),
+    },
+    ExtensionEntry {
+        format_id: FormatId::Rust,
+        rule: ExtensionRule::insensitive("rs"),
+    },
+    ExtensionEntry {
+        format_id: FormatId::Php,
+        rule: ExtensionRule::insensitive("php"),
+    },
+    ExtensionEntry {
+        format_id: FormatId::Sh,
+        rule: ExtensionRule::insensitive("sh"),
+    },
+    ExtensionEntry {
         format_id: FormatId::StageL,
         rule: ExtensionRule::insensitive("stagel"),
+    },
+    ExtensionEntry {
+        format_id: FormatId::Jq,
+        rule: ExtensionRule::insensitive("jq"),
     },
     ExtensionEntry {
         format_id: FormatId::StageL2,

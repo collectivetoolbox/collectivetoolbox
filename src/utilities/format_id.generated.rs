@@ -591,7 +591,7 @@ pub enum FormatId {
     Fletcher16,
     /// Fletcher32 (Short 254, Category: hash)
     Fletcher32,
-    /// CRC-321 (Short 255, Category: hash)
+    /// CRC-32 (Short 255, Category: hash)
     Crc32,
     /// `cksum` (Short 256, Category: hash)
     Cksum,
@@ -1455,18 +1455,18 @@ pub enum FormatId {
     Void,
     /// Never / uninhabited bottom type (Short 1426, Category: semantic)
     Never,
-    /// StageL 3 Dcs to WASM (Short 1680, Category: transformation)
-    StageL3ToWasm,
-    /// StageR 3 Dcs to StageL 3 Dcs (Short 1681, Category: transformation)
-    StageR3ToStageL3,
-    /// Dc string to StageR 3 Dcs (Short 1682, Category: transformation)
-    DcStringToStageR3,
+    /// Bootstrap transformation: StageL 3 Dcs to WASM (Short 1680, Category: transformation)
+    BootstrapStageL3ToWasm,
+    /// Bootstrap transformation: StageR 3 Dcs to StageL 3 Dcs (Short 1681, Category: transformation)
+    BootstrapStageR3ToStageL3,
+    /// Bootstrap transformation: Dc string to StageR 3 Dcs (Short 1682, Category: transformation)
+    BootstrapDcStringToStageR3,
     /// Bundle Stage 1 Dcs for WASM (Short 1683, Category: transformation)
     BundleStage1ForWasm,
     /// Bundle StageR bootstrap Dcs (Short 1684, Category: transformation)
     BundleStageRBootstrap,
-    /// EM3 Dcs to StageR 3 Dcs (Short 1685, Category: transformation)
-    Em3ToStageR3,
+    /// Bootstrap transformation: EM3 Dcs to StageR 3 Dcs (Short 1685, Category: transformation)
+    BootstrapEm3ToStageR3,
     /// Collective Toolbox csc journal, version 6 (Short 1936, Category: database)
     CscJournal6,
     /// Collective Toolbox csc archive, version 3 (Short 1937, Category: database)
@@ -2148,12 +2148,12 @@ impl FormatId {
             | Self::AlturaWinToMac
             | Self::UnicodeToShortDc
             | Self::AddSystemGraphMostRecent
-            | Self::StageL3ToWasm
-            | Self::StageR3ToStageL3
-            | Self::DcStringToStageR3
+            | Self::BootstrapStageL3ToWasm
+            | Self::BootstrapStageR3ToStageL3
+            | Self::BootstrapDcStringToStageR3
             | Self::BundleStage1ForWasm
             | Self::BundleStageRBootstrap
-            | Self::Em3ToStageR3 => FormatCategory::Transformation,
+            | Self::BootstrapEm3ToStageR3 => FormatCategory::Transformation,
             Self::DcBasenb
             | Self::DcBasenbFragment
             | Self::Csur
@@ -2869,12 +2869,12 @@ impl FormatId {
             "boolean" => Some(Self::Boolean),
             "void" => Some(Self::Void),
             "never" => Some(Self::Never),
-            "stagel3towasm" | "stage_l3_to_wasm" | "stagel3_to_wasm" => Some(Self::StageL3ToWasm),
-            "stager3tostagel3" | "stage_r3_to_stage_l3" | "stager3_to_stagel3" => Some(Self::StageR3ToStageL3),
-            "dcstringtostager3" | "dc_string_to_stage_r3" | "dc_string_to_stager3" => Some(Self::DcStringToStageR3),
+            "bootstrapstagel3towasm" | "bootstrap_stage_l3_to_wasm" | "stagel3_to_wasm" => Some(Self::BootstrapStageL3ToWasm),
+            "bootstrapstager3tostagel3" | "bootstrap_stage_r3_to_stage_l3" | "stager3_to_stagel3" => Some(Self::BootstrapStageR3ToStageL3),
+            "bootstrapdcstringtostager3" | "bootstrap_dc_string_to_stage_r3" | "dc_string_to_stager3" => Some(Self::BootstrapDcStringToStageR3),
             "bundlestage1forwasm" | "bundle_stage1_for_wasm" => Some(Self::BundleStage1ForWasm),
             "bundlestagerbootstrap" | "bundle_stage_rbootstrap" | "bundle_stager_bootstrap" => Some(Self::BundleStageRBootstrap),
-            "em3tostager3" | "em3_to_stage_r3" | "em3_to_stager3" => Some(Self::Em3ToStageR3),
+            "bootstrapem3tostager3" | "bootstrap_em3_to_stage_r3" | "em3_to_stager3" => Some(Self::BootstrapEm3ToStageR3),
             "cscjournal6" | "csc_journal6" => Some(Self::CscJournal6),
             "cscarchive3" | "csc_archive3" => Some(Self::CscArchive3),
             _ => None,
@@ -3572,12 +3572,12 @@ impl FormatId {
             Self::Boolean => "Boolean",
             Self::Void => "Void",
             Self::Never => "Never",
-            Self::StageL3ToWasm => "StageL3ToWasm",
-            Self::StageR3ToStageL3 => "StageR3ToStageL3",
-            Self::DcStringToStageR3 => "DcStringToStageR3",
+            Self::BootstrapStageL3ToWasm => "BootstrapStageL3ToWasm",
+            Self::BootstrapStageR3ToStageL3 => "BootstrapStageR3ToStageL3",
+            Self::BootstrapDcStringToStageR3 => "BootstrapDcStringToStageR3",
             Self::BundleStage1ForWasm => "BundleStage1ForWasm",
             Self::BundleStageRBootstrap => "BundleStageRBootstrap",
-            Self::Em3ToStageR3 => "Em3ToStageR3",
+            Self::BootstrapEm3ToStageR3 => "BootstrapEm3ToStageR3",
             Self::CscJournal6 => "CscJournal6",
             Self::CscArchive3 => "CscArchive3",
         }
@@ -4505,12 +4505,12 @@ impl FormatId {
             Self::Boolean => "f1424",
             Self::Void => "f1425",
             Self::Never => "f1426",
-            Self::StageL3ToWasm => "f1680",
-            Self::StageR3ToStageL3 => "f1681",
-            Self::DcStringToStageR3 => "f1682",
+            Self::BootstrapStageL3ToWasm => "f1680",
+            Self::BootstrapStageR3ToStageL3 => "f1681",
+            Self::BootstrapDcStringToStageR3 => "f1682",
             Self::BundleStage1ForWasm => "f1683",
             Self::BundleStageRBootstrap => "f1684",
-            Self::Em3ToStageR3 => "f1685",
+            Self::BootstrapEm3ToStageR3 => "f1685",
             Self::CscJournal6 => "f1936",
             Self::CscArchive3 => "f1937",
         }
@@ -5208,12 +5208,12 @@ impl FormatId {
             "f1424" => Some(Self::Boolean),
             "f1425" => Some(Self::Void),
             "f1426" => Some(Self::Never),
-            "f1680" => Some(Self::StageL3ToWasm),
-            "f1681" => Some(Self::StageR3ToStageL3),
-            "f1682" => Some(Self::DcStringToStageR3),
+            "f1680" => Some(Self::BootstrapStageL3ToWasm),
+            "f1681" => Some(Self::BootstrapStageR3ToStageL3),
+            "f1682" => Some(Self::BootstrapDcStringToStageR3),
             "f1683" => Some(Self::BundleStage1ForWasm),
             "f1684" => Some(Self::BundleStageRBootstrap),
-            "f1685" => Some(Self::Em3ToStageR3),
+            "f1685" => Some(Self::BootstrapEm3ToStageR3),
             "f1936" => Some(Self::CscJournal6),
             "f1937" => Some(Self::CscArchive3),
             _ => None,
@@ -5911,12 +5911,12 @@ impl FormatId {
             Self::Boolean => Some(2229648_u128),
             Self::Void => Some(2229649_u128),
             Self::Never => Some(2229650_u128),
-            Self::StageL3ToWasm => Some(2229904_u128),
-            Self::StageR3ToStageL3 => Some(2229905_u128),
-            Self::DcStringToStageR3 => Some(2229906_u128),
+            Self::BootstrapStageL3ToWasm => Some(2229904_u128),
+            Self::BootstrapStageR3ToStageL3 => Some(2229905_u128),
+            Self::BootstrapDcStringToStageR3 => Some(2229906_u128),
             Self::BundleStage1ForWasm => Some(2229907_u128),
             Self::BundleStageRBootstrap => Some(2229908_u128),
-            Self::Em3ToStageR3 => Some(2229909_u128),
+            Self::BootstrapEm3ToStageR3 => Some(2229909_u128),
             Self::CscJournal6 => Some(2230160_u128),
             Self::CscArchive3 => Some(2230161_u128),
         }
@@ -6626,12 +6626,12 @@ impl FormatId {
             2229648_u128 => Some(Self::Boolean),
             2229649_u128 => Some(Self::Void),
             2229650_u128 => Some(Self::Never),
-            2229904_u128 => Some(Self::StageL3ToWasm),
-            2229905_u128 => Some(Self::StageR3ToStageL3),
-            2229906_u128 => Some(Self::DcStringToStageR3),
+            2229904_u128 => Some(Self::BootstrapStageL3ToWasm),
+            2229905_u128 => Some(Self::BootstrapStageR3ToStageL3),
+            2229906_u128 => Some(Self::BootstrapDcStringToStageR3),
             2229907_u128 => Some(Self::BundleStage1ForWasm),
             2229908_u128 => Some(Self::BundleStageRBootstrap),
-            2229909_u128 => Some(Self::Em3ToStageR3),
+            2229909_u128 => Some(Self::BootstrapEm3ToStageR3),
             2230160_u128 => Some(Self::CscJournal6),
             2230161_u128 => Some(Self::CscArchive3),
             _ => None,
@@ -7149,7 +7149,7 @@ pub const DC_FLETCHER8: DcChar = DcChar::from_format(252);
 pub const DC_FLETCHER16: DcChar = DcChar::from_format(253);
 /// DcChar constant for Format `Fletcher32` (Short f254, Category: hash): Fletcher32
 pub const DC_FLETCHER32: DcChar = DcChar::from_format(254);
-/// DcChar constant for Format `Crc32` (Short f255, Category: hash): CRC-321
+/// DcChar constant for Format `Crc32` (Short f255, Category: hash): CRC-32
 pub const DC_CRC32: DcChar = DcChar::from_format(255);
 /// DcChar constant for Format `Cksum` (Short f256, Category: hash): `cksum`
 pub const DC_CKSUM: DcChar = DcChar::from_format(256);
@@ -8013,18 +8013,18 @@ pub const DC_BOOLEAN: DcChar = DcChar::from_format(1424);
 pub const DC_VOID: DcChar = DcChar::from_format(1425);
 /// DcChar constant for Format `Never` (Short f1426, Category: semantic): Never / uninhabited bottom type
 pub const DC_NEVER: DcChar = DcChar::from_format(1426);
-/// DcChar constant for Format `StageL3ToWasm` (Short f1680, Category: transformation): StageL 3 Dcs to WASM
-pub const DC_STAGE_L3_TO_WASM: DcChar = DcChar::from_format(1680);
-/// DcChar constant for Format `StageR3ToStageL3` (Short f1681, Category: transformation): StageR 3 Dcs to StageL 3 Dcs
-pub const DC_STAGE_R3_TO_STAGE_L3: DcChar = DcChar::from_format(1681);
-/// DcChar constant for Format `DcStringToStageR3` (Short f1682, Category: transformation): Dc string to StageR 3 Dcs
-pub const DC_DC_STRING_TO_STAGE_R3: DcChar = DcChar::from_format(1682);
+/// DcChar constant for Format `BootstrapStageL3ToWasm` (Short f1680, Category: transformation): Bootstrap transformation: StageL 3 Dcs to WASM
+pub const DC_BOOTSTRAP_STAGE_L3_TO_WASM: DcChar = DcChar::from_format(1680);
+/// DcChar constant for Format `BootstrapStageR3ToStageL3` (Short f1681, Category: transformation): Bootstrap transformation: StageR 3 Dcs to StageL 3 Dcs
+pub const DC_BOOTSTRAP_STAGE_R3_TO_STAGE_L3: DcChar = DcChar::from_format(1681);
+/// DcChar constant for Format `BootstrapDcStringToStageR3` (Short f1682, Category: transformation): Bootstrap transformation: Dc string to StageR 3 Dcs
+pub const DC_BOOTSTRAP_DC_STRING_TO_STAGE_R3: DcChar = DcChar::from_format(1682);
 /// DcChar constant for Format `BundleStage1ForWasm` (Short f1683, Category: transformation): Bundle Stage 1 Dcs for WASM
 pub const DC_BUNDLE_STAGE1_FOR_WASM: DcChar = DcChar::from_format(1683);
 /// DcChar constant for Format `BundleStageRBootstrap` (Short f1684, Category: transformation): Bundle StageR bootstrap Dcs
 pub const DC_BUNDLE_STAGE_RBOOTSTRAP: DcChar = DcChar::from_format(1684);
-/// DcChar constant for Format `Em3ToStageR3` (Short f1685, Category: transformation): EM3 Dcs to StageR 3 Dcs
-pub const DC_EM3_TO_STAGE_R3: DcChar = DcChar::from_format(1685);
+/// DcChar constant for Format `BootstrapEm3ToStageR3` (Short f1685, Category: transformation): Bootstrap transformation: EM3 Dcs to StageR 3 Dcs
+pub const DC_BOOTSTRAP_EM3_TO_STAGE_R3: DcChar = DcChar::from_format(1685);
 /// DcChar constant for Format `CscJournal6` (Short f1936, Category: database): Collective Toolbox csc journal, version 6
 pub const DC_CSC_JOURNAL6: DcChar = DcChar::from_format(1936);
 /// DcChar constant for Format `CscArchive3` (Short f1937, Category: database): Collective Toolbox csc archive, version 3

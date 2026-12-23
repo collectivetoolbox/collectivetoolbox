@@ -2064,18 +2064,18 @@ pub enum SupportedDcTransformation {
     /// Programmatic Dcs to text
     #[value(name = "codetotext", alias = "CodeToText", alias = "f20")]
     CodeToText,
-    /// Dc string to StageR 3 Dcs
-    #[value(name = "dc_string_to_stager3", alias = "dcstringtostager3", alias = "DcStringToStageR3", alias = "f1682")]
-    DcStringToStageR3,
+    /// Bootstrap transformation: Dc string to StageR 3 Dcs
+    #[value(name = "dc_string_to_stager3", alias = "bootstrapdcstringtostager3", alias = "BootstrapDcStringToStageR3", alias = "f1682")]
+    BootstrapDcStringToStageR3,
     /// Semantic Dcs to text
     #[value(name = "semantictotext", alias = "SemanticToText", alias = "f19")]
     SemanticToText,
-    /// StageL 3 Dcs to WASM
-    #[value(name = "stagel3_to_wasm", alias = "stagel3towasm", alias = "StageL3ToWasm", alias = "f1680")]
-    StageL3ToWasm,
-    /// StageR 3 Dcs to StageL 3 Dcs
-    #[value(name = "stager3_to_stagel3", alias = "stager3tostagel3", alias = "StageR3ToStageL3", alias = "f1681")]
-    StageR3ToStageL3,
+    /// Bootstrap transformation: StageL 3 Dcs to WASM
+    #[value(name = "stagel3_to_wasm", alias = "bootstrapstagel3towasm", alias = "BootstrapStageL3ToWasm", alias = "f1680")]
+    BootstrapStageL3ToWasm,
+    /// Bootstrap transformation: StageR 3 Dcs to StageL 3 Dcs
+    #[value(name = "stager3_to_stagel3", alias = "bootstrapstager3tostagel3", alias = "BootstrapStageR3ToStageL3", alias = "f1681")]
+    BootstrapStageR3ToStageL3,
     /// Unicode characters to equivalent short Dcs
     #[value(name = "unicode_to_short_dc", alias = "unicodetoshortdc", alias = "UnicodeToShortDc", alias = "f654")]
     UnicodeToShortDc,
@@ -2088,10 +2088,10 @@ impl SupportedDcTransformation {
         Self::BundleStage1ForWasm,
         Self::BundleStageRBootstrap,
         Self::CodeToText,
-        Self::DcStringToStageR3,
+        Self::BootstrapDcStringToStageR3,
         Self::SemanticToText,
-        Self::StageL3ToWasm,
-        Self::StageR3ToStageL3,
+        Self::BootstrapStageL3ToWasm,
+        Self::BootstrapStageR3ToStageL3,
         Self::UnicodeToShortDc,
     ];
 
@@ -2101,10 +2101,10 @@ impl SupportedDcTransformation {
         FormatId::BundleStage1ForWasm,
         FormatId::BundleStageRBootstrap,
         FormatId::CodeToText,
-        FormatId::DcStringToStageR3,
+        FormatId::BootstrapDcStringToStageR3,
         FormatId::SemanticToText,
-        FormatId::StageL3ToWasm,
-        FormatId::StageR3ToStageL3,
+        FormatId::BootstrapStageL3ToWasm,
+        FormatId::BootstrapStageR3ToStageL3,
         FormatId::UnicodeToShortDc,
     ];
 
@@ -2116,10 +2116,10 @@ impl SupportedDcTransformation {
             Self::BundleStage1ForWasm => "bundle_stage1_for_wasm",
             Self::BundleStageRBootstrap => "bundle_stager_bootstrap",
             Self::CodeToText => "codetotext",
-            Self::DcStringToStageR3 => "dc_string_to_stager3",
+            Self::BootstrapDcStringToStageR3 => "dc_string_to_stager3",
             Self::SemanticToText => "semantictotext",
-            Self::StageL3ToWasm => "stagel3_to_wasm",
-            Self::StageR3ToStageL3 => "stager3_to_stagel3",
+            Self::BootstrapStageL3ToWasm => "stagel3_to_wasm",
+            Self::BootstrapStageR3ToStageL3 => "stager3_to_stagel3",
             Self::UnicodeToShortDc => "unicode_to_short_dc",
         }
     }
@@ -2132,10 +2132,10 @@ impl SupportedDcTransformation {
             Self::BundleStage1ForWasm => FormatId::BundleStage1ForWasm,
             Self::BundleStageRBootstrap => FormatId::BundleStageRBootstrap,
             Self::CodeToText => FormatId::CodeToText,
-            Self::DcStringToStageR3 => FormatId::DcStringToStageR3,
+            Self::BootstrapDcStringToStageR3 => FormatId::BootstrapDcStringToStageR3,
             Self::SemanticToText => FormatId::SemanticToText,
-            Self::StageL3ToWasm => FormatId::StageL3ToWasm,
-            Self::StageR3ToStageL3 => FormatId::StageR3ToStageL3,
+            Self::BootstrapStageL3ToWasm => FormatId::BootstrapStageL3ToWasm,
+            Self::BootstrapStageR3ToStageL3 => FormatId::BootstrapStageR3ToStageL3,
             Self::UnicodeToShortDc => FormatId::UnicodeToShortDc,
         }
     }
@@ -2148,10 +2148,10 @@ impl SupportedDcTransformation {
             FormatId::BundleStage1ForWasm => Some(Self::BundleStage1ForWasm),
             FormatId::BundleStageRBootstrap => Some(Self::BundleStageRBootstrap),
             FormatId::CodeToText => Some(Self::CodeToText),
-            FormatId::DcStringToStageR3 => Some(Self::DcStringToStageR3),
+            FormatId::BootstrapDcStringToStageR3 => Some(Self::BootstrapDcStringToStageR3),
             FormatId::SemanticToText => Some(Self::SemanticToText),
-            FormatId::StageL3ToWasm => Some(Self::StageL3ToWasm),
-            FormatId::StageR3ToStageL3 => Some(Self::StageR3ToStageL3),
+            FormatId::BootstrapStageL3ToWasm => Some(Self::BootstrapStageL3ToWasm),
+            FormatId::BootstrapStageR3ToStageL3 => Some(Self::BootstrapStageR3ToStageL3),
             FormatId::UnicodeToShortDc => Some(Self::UnicodeToShortDc),
             _ => None,
         }

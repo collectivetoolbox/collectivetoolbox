@@ -1134,7 +1134,7 @@ pub dcVal/fmtFletcher16 structNew dcVal: u64:2228477 u64:0 }.
 : @dc l8590035504
 pub dcVal/fmtFletcher32 structNew dcVal: u64:2228478 u64:0 }.
 
-: CRC-321 (Dc f255).
+: CRC-32 (Dc f255).
 : @dc l8590035505
 pub dcVal/fmtCrc32 structNew dcVal: u64:2228479 u64:0 }.
 
@@ -3131,20 +3131,24 @@ pub dcVal/fmtVoid structNew dcVal: u64:2229649 u64:0 }.
 : @dc l8590035926
 pub dcVal/fmtNever structNew dcVal: u64:2229650 u64:0 }.
 
-: Compiles a StageL 3 Token-Dc module (Dc 2192..Dc 2193) into an
-: executable Dc-WASM program (Dc 1927..Dc 1928). (Dc f1680).
-: @dc l8590035927
-pub dcVal/fmtStageL3ToWasm structNew dcVal: u64:2229904 u64:0 }.
+: Bootstrap transformation compiling a well-formed StageL 3 Token-Dc
+: module (Dc 2192..Dc 2193) into an executable Dc-WASM program (Dc
+: 1927..Dc 1928); fails closed on malformed input. (Dc f1680).
+pub dcVal/fmtBootstrapStageL3ToWasm
+    structNew dcVal: u64:2229904 u64:0 }.
 
-: Lowers a StageR 3 Token-Dc module (Dc 2221..Dc 2222) into an
-: equivalent StageL 3 Token-Dc module (Dc 2192..Dc 2193). (Dc f1681).
-: @dc l8590035928
-pub dcVal/fmtStageR3ToStageL3 structNew dcVal: u64:2229905 u64:0 }.
+: Bootstrap transformation lowering a well-formed StageR 3 Token-Dc
+: module (Dc 2221..Dc 2222) into an equivalent StageL 3 Token-Dc
+: module (Dc 2192..Dc 2193); fails closed on malformed input. (Dc
+: f1681).
+pub dcVal/fmtBootstrapStageR3ToStageL3
+    structNew dcVal: u64:2229905 u64:0 }.
 
-: Lowers a Dc document into an executable StageR 3 Token-Dc module (Dc
-: 2221..Dc 2222). (Dc f1682).
-: @dc l8590035929
-pub dcVal/fmtDcStringToStageR3 structNew dcVal: u64:2229906 u64:0 }.
+: Bootstrap transformation lowering a well-formed Dc document into an
+: executable StageR 3 Token-Dc module (Dc 2221..Dc 2222); fails closed
+: on malformed or tag-soup input. (Dc f1682).
+pub dcVal/fmtBootstrapDcStringToStageR3
+    structNew dcVal: u64:2229906 u64:0 }.
 
 : Stage 0 bootstrap bundler resolving transitive pure Stage 1 StageL 3
 : module dependencies and prepending the Stage 0 WASM operator map (Dc
@@ -3159,10 +3163,11 @@ pub dcVal/fmtBundleStage1ForWasm structNew dcVal: u64:2229907 u64:0 }.
 pub dcVal/fmtBundleStageRBootstrap
     structNew dcVal: u64:2229908 u64:0 }.
 
-: Lowers an EM3 Token-Dc module (Dc 2243..Dc 2244) into an equivalent
-: StageR 3 Token-Dc module (Dc 2221..Dc 2222). (Dc f1685).
-: @dc l8590072762
-pub dcVal/fmtEm3ToStageR3 structNew dcVal: u64:2229909 u64:0 }.
+: Bootstrap transformation lowering a well-formed EM3 Token-Dc module
+: (Dc 2243..Dc 2244) into an equivalent StageR 3 Token-Dc module (Dc
+: 2221..Dc 2222); fails closed on malformed input. (Dc f1685).
+pub dcVal/fmtBootstrapEm3ToStageR3
+    structNew dcVal: u64:2229909 u64:0 }.
 
 : DcMixed3 document prepended with CTBCSCJ\06. Removing those eight
 : leading bytes yields a valid DcMixed3 document (magic 44 63 4D 4D 00
