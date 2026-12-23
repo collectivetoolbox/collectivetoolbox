@@ -34,7 +34,7 @@ use std/bootstrap_bundler/raw_client: rawClient }.
 use std/bootstrap_bundler/scan:
     graphDeclItem bundledMod flipDeclTokensPub extractTopUseItems
     buildSyntheticModuleTokens normalizeModuleStreamHdrMode
-    sortGraphDeclItems parseCallerModuleStream
+    scanTopDeclSigRefs sortGraphDeclItems parseCallerModuleStream
 }.
 use std/bootstrap_bundler/namespace:
     transitiveDepsRes collectTransitiveDepMods
@@ -529,6 +529,31 @@ v/l/l/u64/buildCombinedEmitDepAdj l/bundledMod/depsList
         set /i add /i u64:1.
     bufFreeze /outAdj.
 
+: Transitively closes `extRefSetIn` over nominal types referenced in
+: the signatures of externally referenced declarations in `finalMods`.
+v/l/l/u128Val/propagateExtRefSigTypes l/bundledMod/finalMods
+        l/l/u128Val/extRefSetIn
+    let l/l/u128Val/extSet /extRefSetIn.
+    let b/changed true.
+    while /changed
+        set /changed false.
+        foreach bundledMod/fm: /finalMods
+            foreach graphDeclItem/it: field /fm u32:13
+                if
+                    and
+                        not field /it u32:4
+                        u128SetContains /extSet field /it u32:1
+                    immu l/u128Val/sigRefs
+                        if eq field /it u32:5 } u8:0
+                            field /it u32:9.
+                        else
+                            scanTopDeclSigRefs field /it u32:10.
+                    foreach u128Val/srd: /sigRefs
+                        if not u128SetContains /extSet /srd
+                            set /extSet u128SetInsert /extSet /srd.
+                            set /changed true.
+    /extSet.
+
 : Phases 3 & 4: Renders `finalMods` with external visibility promotion
 : and emits them in topological order with `callerTokens`.
 : @dc l8590043956
@@ -540,6 +565,7 @@ pub v/l/dcVal/renderAndTopoEmitBundledMods l/bundledMod/callerMods
         set /extRefSet recordModExternalRefs /cm /extRefSet.
     foreach bundledMod/fm: /finalMods
         set /extRefSet recordModExternalRefs /fm /extRefSet.
+    set /extRefSet propagateExtRefSigTypes /finalMods /extRefSet.
     let buf/bundledMod/rendered bufNew bundledMod: len /finalMods.
     foreach bundledMod/fm: /finalMods
         immu l/dcVal/usesToks

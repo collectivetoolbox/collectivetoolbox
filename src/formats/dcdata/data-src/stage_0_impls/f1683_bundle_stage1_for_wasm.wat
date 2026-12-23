@@ -6113,6 +6113,117 @@
         (br $ilp)))
     (get $out_adj))
 
+  (func $scan_top_decl_sig_refs (param $tb i32) (result i32)
+    (local $n         i32)
+    (local $i         i32)
+    (local $head      i32)
+    (local $p         i32)
+    (local $sig_start i32)
+    (local $ty_end    i32)
+    (local $cp        i32)
+    (set $n (call $tok_count $tb))
+    (set $i (call $skip_all_comments $tb 0))
+    (when (i32.and (i32.lt_u $i $n) (i32.eq (call $tok_cp $tb $i) $DC_STAGE_L_INTERNAL_ITEM))
+      (set $i (call $skip_all_comments $tb (i32.add $i 1))))
+    (when (i32.ge_u $i $n) (return (call $tok_buf_new 2)))
+    (set $head (call $tok_cp $tb $i))
+    (when (i32.or (i32.eq $head $DC_DECLARE_CONST) (i32.eq $head $DC_DECLARE_PUB))
+      (set $p (i32.add $i 1))
+      (when (i32.eqz (call $read_tok_opt_atom $tb $p)) (return (call $tok_buf_new 2)))
+      (set $p $ret_i32_a)
+      (set $ty_end (call $skip_token_dc_type $tb $p))
+      (return
+        (call $scan_dc_refs_in_range
+          $tb
+          $p
+          (if (result i32) (i32.lt_u $ty_end $n) (then (get $ty_end)) (else (get $n))))))
+    (when (i32.ne $head $DC_BEGIN_ROUTINE_DECL) (return (call $tok_buf_new 2)))
+    (set $p (i32.add $i 2))
+    (when (i32.eqz (call $read_tok_opt_atom $tb $p)) (return (call $tok_buf_new 2)))
+    (set $sig_start $ret_i32_a)
+    (set $p (call $skip_all_comments $tb (call $skip_token_dc_type $tb $sig_start)))
+    (when (i32.lt_u $p $n)
+      (if (i32.eq (call $tok_cp $tb $p) $DC_OPTIONAL_ABSENT)
+        (then (set $p (i32.add $p 1)))
+        (else
+          (when (i32.eq (call $tok_cp $tb $p) $DC_BEGIN_IDENTIFIER)
+            (when (call $read_ident_bytes $tb $p) (set $p $ret_i32_b))))))
+    (block $pdone
+      (loop $plp
+        (set $p (call $skip_all_comments $tb $p))
+        (br_if $pdone (i32.ge_u $p $n))
+        (set $cp (call $tok_cp $tb $p))
+        (if (i32.eq $cp $DC_PARAM_SLURPY)
+          (then (set $p (call $skip_all_comments $tb (i32.add $p 1))))
+          (else (br_if $pdone (i32.ne $cp $DC_ROUTINE_PARAM))))
+        (br_if $pdone (i32.or (i32.ge_u $p $n) (i32.ne (call $tok_cp $tb $p) $DC_ROUTINE_PARAM)))
+        (set $p (call $skip_all_comments $tb (call $skip_token_dc_type $tb (i32.add $p 1))))
+        (when (i32.and (i32.lt_u $p $n) (i32.eq (call $tok_cp $tb $p) $DC_BEGIN_IDENTIFIER))
+          (when (call $read_ident_bytes $tb $p) (set $p $ret_i32_b)))
+        (br $plp)))
+    (call $scan_dc_refs_in_range
+      $tb
+      $sig_start
+      (if (result i32) (i32.lt_u $p $n) (then (get $p)) (else (get $n)))))
+
+  (func $propagate_ext_ref_sig_types (param $final_mods i32) (param $ext_set i32)
+    (local $fm_cnt   i32)
+    (local $changed  i32)
+    (local $mi       i32)
+    (local $fm       i32)
+    (local $items_b  i32)
+    (local $in       i32)
+    (local $ii       i32)
+    (local $it       i32)
+    (local $sig_refs i32)
+    (local $sn       i32)
+    (local $si       i32)
+    (local $slo      i64)
+    (local $shi      i64)
+    (set $fm_cnt (call $buf_count_i32 $final_mods))
+    (set $changed 1)
+    (block $odone
+      (loop $olp
+        (br_if $odone (i32.eqz $changed))
+        (set $changed 0)
+        (set $mi 0)
+        (block $mdone
+          (loop $mlp
+            (br_if $mdone (i32.ge_u $mi $fm_cnt))
+            (set $fm (call $buf_get_i32 $final_mods $mi))
+            (set $items_b (i32.load offset=44 $fm))
+            (set $in (call $buf_count_i32 $items_b))
+            (set $ii 0)
+            (block $idone
+              (loop $ilp
+                (br_if $idone (i32.ge_u $ii $in))
+                (set $it (call $buf_get_i32 $items_b $ii))
+                (when
+                  (i32.and
+                    (i32.eqz (i32.load offset=20 $it))
+                    (call $u128_set_contains $ext_set (i64.load $it) (i64.load offset=8 $it)))
+                  (set $sig_refs
+                    (if (result i32) (i32.eqz (i32.load offset=24 $it))
+                      (then (i32.load offset=40 $it))
+                      (else (call $scan_top_decl_sig_refs (i32.load offset=44 $it)))))
+                  (set $sn (call $tok_count $sig_refs))
+                  (set $si 0)
+                  (block $sdone
+                    (loop $slp
+                      (br_if $sdone (i32.ge_u $si $sn))
+                      (set $slo (call $tok_lo $sig_refs $si))
+                      (set $shi (call $tok_hi $sig_refs $si))
+                      (when (i32.eqz (call $u128_set_contains $ext_set $slo $shi))
+                        (call $u128_set_insert $ext_set $slo $shi)
+                        (set $changed 1))
+                      (set $si (i32.add $si 1))
+                      (br $slp))))
+                (set $ii (i32.add $ii 1))
+                (br $ilp)))
+            (set $mi (i32.add $mi 1))
+            (br $mlp)))
+        (br $olp))))
+
   ;; Phases 3 & 4: Renders `$final_mods` and emits in topological order with `$caller_mods` / `$caller_tb`.
   (func $render_and_topo_emit_mods (param $caller_mods i32) (param $final_mods i32) (param $caller_tb i32) (result i32)
     (local $ext_set    i32)
@@ -6154,6 +6265,7 @@
         (call $record_mod_external_refs (call $buf_get_i32 $final_mods $i) $ext_set)
         (set $i (i32.add $i 1))
         (br $f1lp)))
+    (call $propagate_ext_ref_sig_types $final_mods $ext_set)
 
     (set $i 0)
     (block $f2done

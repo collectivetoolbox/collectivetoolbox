@@ -1238,6 +1238,57 @@ pub v/b/tokensHasBufDc l/dc/tokens u64/start u64/end
         set /i wrapAdd /i u64:1.
     false.
 
+: Scans Dc references appearing in the type signature of a single
+: top-level routine (`Dc 2203`) or value (`Dc 2199` / `Dc 2200`)
+: declaration.
+pub v/l/u128/scanTopDeclSigRefs l/dc/tokens
+    immu u64/n len /tokens.
+    let u64/i skipAllComments /tokens u64:0.
+    if and lt /i /n } eq dcAtOr /tokens /i dc:0 } dc:2006
+        set /i skipAllComments /tokens wrapAdd /i u64:1.
+    if ge /i /n } return l/u128: }.
+    immu dc/head dcAtOr /tokens /i dc:0.
+    if or eq /head /dcDeclareConst } eq /head /dcDeclarePub
+        let u64/p wrapAdd /i u64:1.
+        match readTokOptAtom /tokens /p
+            case some u128Step/st: set /p field /st nextPos:.
+            case none: return l/u128: }.
+        immu u64/tyEnd skipTokenDcType /tokens /p.
+        return
+            scanDcRefsInRange /tokens /p if lt /tyEnd /n } /tyEnd /n.
+    if ne /head /dcBeginRoutineDecl } return l/u128: }.
+    let u64/p wrapAdd /i u64:2.
+    match readTokOptAtom /tokens /p
+        case some u128Step/st: set /p field /st nextPos:.
+        case none: return l/u128: }.
+    immu u64/sigStart /p.
+    set /p skipAllComments /tokens skipTokenDcType /tokens /p.
+    if lt /p /n
+        if eq dcAtOr /tokens /p dc:0 } /dcOptionalAbsent
+            set /p wrapAdd /p u64:1.
+        elif eq dcAtOr /tokens /p dc:0 } /dcBeginIdentifier
+            immu tup: b l/u8 u64 }/idr readIdentBytes /tokens /p.
+            set /p field /idr u32:2.
+    while lt /p /n
+        set /p skipAllComments /tokens /p.
+        if ge /p /n } break.
+        immu dc/pt dcAtOr /tokens /p dc:0.
+        if eq /pt /dcParamSlurpy
+            set /p skipAllComments /tokens wrapAdd /p u64:1.
+        elif ne /pt /dcRoutineParam
+            break.
+        if or ge /p /n } ne dcAtOr /tokens /p dc:0 } /dcRoutineParam
+            break.
+        set /p skipTokenDcType /tokens wrapAdd /p u64:1.
+        set /p skipAllComments /tokens /p.
+        if
+            and
+                lt /p /n
+                eq dcAtOr /tokens /p dc:0 } /dcBeginIdentifier
+            immu tup: b l/u8 u64 }/pidr readIdentBytes /tokens /p.
+            set /p field /pidr u32:2.
+    scanDcRefsInRange /tokens /sigStart if lt /p /n } /p /n.
+
 : Scans local declaration Dc IDs inside `tokens[start..end]`,
 : detecting StageR
 : constructs too.

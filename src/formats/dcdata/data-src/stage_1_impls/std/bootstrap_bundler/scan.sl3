@@ -514,6 +514,54 @@ pub v/b/tokensHasBufDc l/dcVal/tokens u64/start u64/end
             set /i add /i u64:1.
     false.
 
+: Scans Dc references appearing in the type signature of a single
+: top-level routine (`Dc 2203`) or value (`Dc 2199` / `Dc 2200`)
+: declaration.
+pub v/l/u128Val/scanTopDeclSigRefs l/dcVal/tokens
+    immu u64/n len /tokens.
+    let u64/i skipAllComments /tokens u64:0.
+    if and lt /i /n } eq get /tokens /i } dcNew u64:1116118 u64:0
+        set /i skipAllComments /tokens add /i u64:1.
+    if ge /i /n } return l/u128Val: }.
+    immu dcVal/head get /tokens /i.
+    if or eq /head /dcDeclareConst } eq /head /dcDeclarePub
+        let u64/p add /i u64:1.
+        immu tup: b b u128Val u64 }/oa readTokOptAtom /tokens /p.
+        if not field /oa u32:0 } } return l/u128Val: }.
+        set /p field /oa u32:3.
+        immu u64/tyEnd skipTokenDcType /tokens /p.
+        return
+            scanDcRefsInRange /tokens /p if lt /tyEnd /n } /tyEnd /n.
+    if ne /head /dcBeginRoutineDecl } return l/u128Val: }.
+    let u64/p add /i u64:2.
+    immu tup: b b u128Val u64 }/oa readTokOptAtom /tokens /p.
+    if not field /oa u32:0 } } return l/u128Val: }.
+    set /p field /oa u32:3.
+    immu u64/sigStart /p.
+    set /p skipAllComments /tokens skipTokenDcType /tokens /p.
+    if lt /p /n
+        if eq get /tokens /p } /dcOptionalAbsent
+            set /p add /p u64:1.
+        elif eq get /tokens /p } /dcBeginIdentifier
+            immu tup: b l/u8 u64 }/idr readIdentBytes /tokens /p.
+            set /p field /idr u32:2.
+    while lt /p /n
+        set /p skipAllComments /tokens /p.
+        if ge /p /n } break.
+        immu dcVal/pt get /tokens /p.
+        if eq /pt /dcParamSlurpy
+            set /p skipAllComments /tokens add /p u64:1.
+        elif ne /pt /dcRoutineParam
+            break.
+        if or ge /p /n } ne get /tokens /p } /dcRoutineParam
+            break.
+        set /p skipTokenDcType /tokens add /p u64:1.
+        set /p skipAllComments /tokens /p.
+        if and lt /p /n } eq get /tokens /p } /dcBeginIdentifier
+            immu tup: b l/u8 u64 }/pid readIdentBytes /tokens /p.
+            set /p field /pid u32:2.
+    scanDcRefsInRange /tokens /sigStart if lt /p /n } /p /n.
+
 : Strips `Dc 2206 .. Dc 2207` test blocks from one routine decl.
 : @dc l8590044061
 pub v/l/dcVal/stripRoutineTestBlocks l/dcVal/tokens

@@ -80,7 +80,8 @@ use std/formats/dcdata/graph_client_wasm:
 use std/formats/dcstring/bundler_scan:
     bundledMod dcOwner graphDeclItem joinNsSegs loadNsRes
     normalizeModuleStreamHdrMode parseCallerModuleStream
-    resolveNsSegsRes scanModRes snapshotModulePathHdrMode splitNsKey
+    resolveNsSegsRes scanModRes scanTopDeclSigRefs
+    snapshotModulePathHdrMode splitNsKey
 }.
 use std/formats/dcstring/bundler_ns:
     buildSyntheticModuleTokens extractTopUseItems flipDeclTokensPub
@@ -1442,6 +1443,33 @@ v/l/l/u64/buildCombinedEmitDepAdj l/bundledMod/depsList
         set /i wrapAdd /i u64:1.
     bufFreeze /outAdj.
 
+: Transitively closes `extRefSetIn` over nominal types referenced in
+: the signatures of externally referenced declarations in `finalMods`
+: (`graph_assembly.rs:587-601`), so promoted routines never expose
+: unpromoted private parameter/return types across module boundaries.
+v/l/l/u128/propagateExtRefSigTypes l/bundledMod/finalMods
+        l/l/u128/extRefSetIn
+    let l/l/u128/extSet /extRefSetIn.
+    let b/changed true.
+    while /changed
+        set /changed false.
+        foreach bundledMod/fm: /finalMods
+            foreach graphDeclItem/it: field /fm items:
+                if
+                    and
+                        not field /it hasBuf:
+                        u128SetContains /extSet field /it subjId:
+                    immu l/u128/sigRefs
+                        if eq field /it catRank: } u8:0
+                            field /it refDcs:.
+                        else
+                            scanTopDeclSigRefs field /it declTokens:.
+                    foreach u128/srd: /sigRefs
+                        if not u128SetContains /extSet /srd
+                            set /extSet u128SetInsert /extSet /srd.
+                            set /changed true.
+    /extSet.
+
 : Phases 3 & 4: Renders `finalMods` with external visibility promotion
 : and emits them in topological order with `callerTokens` /
 : `callerMods`.
@@ -1453,6 +1481,7 @@ v/l/dc/renderAndTopoEmitBundledMods l/bundledMod/callerMods
         set /extRefSet recordModExternalRefs /cm /extRefSet.
     foreach bundledMod/fm: /finalMods
         set /extRefSet recordModExternalRefs /fm /extRefSet.
+    set /extRefSet propagateExtRefSigTypes /finalMods /extRefSet.
     let buf/bundledMod/rendered bufNew bundledMod: len /finalMods.
     foreach bundledMod/fm: /finalMods
         immu l/dc/usesToks
