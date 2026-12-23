@@ -12,6 +12,8 @@
 //  See the License for the specific language governing permissions and
 //  limitations under the License.
 
+// Patched for use in Collective Toolbox.
+
 #ifndef WASMRT_H
 #define WASMRT_H
 

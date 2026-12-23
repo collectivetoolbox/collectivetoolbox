@@ -390,10 +390,8 @@ pub fn generate_dc_code(graph_dir: &Path) -> Result<String> {
     let mut records = collect_dc_const_records(&index)?;
     if let Ok(repo_root) = crate::find_repository_root_from(graph_dir) {
         let categories_dir = repo_root
-            .join("src")
-            .join("formats")
+            .join("assets")
             .join("dcdata")
-            .join("data-src")
             .join("categories");
         collect_pending_csv_dc_const_records(&categories_dir, &mut records)?;
     }
@@ -618,10 +616,8 @@ pub fn generate_stagel_dc_code_with_pending_csv(
     let mut records = wasm_stagel::collect_stagel_dc_const_records(&index)?;
     if let Ok(repo_root) = crate::find_repository_root_from(graph_dir) {
         let categories_dir = repo_root
-            .join("src")
-            .join("formats")
+            .join("assets")
             .join("dcdata")
-            .join("data-src")
             .join("categories");
         collect_pending_csv_dc_const_records(&categories_dir, &mut records)?;
         wasm_stagel::append_pending_csv_wasm_dc_const_records(
@@ -1015,10 +1011,8 @@ pub fn generate_stagel_format_code_with_pending_csv(
     let mut records = collect_format_const_records(&index)?;
     if let Ok(repo_root) = crate::find_repository_root_from(graph_dir) {
         let formats_dir = repo_root
-            .join("src")
-            .join("formats")
+            .join("assets")
             .join("dcdata")
-            .join("data-src")
             .join("categories")
             .join("formats");
         collect_pending_csv_format_const_records(&formats_dir, &mut records)?;
@@ -1565,10 +1559,8 @@ pub fn generate_role_code(graph_dir: &Path) -> Result<String> {
     let mut records = collect_dc_const_records(&index)?;
     if let Ok(repo_root) = crate::find_repository_root_from(graph_dir) {
         let categories_dir = repo_root
-            .join("src")
-            .join("formats")
+            .join("assets")
             .join("dcdata")
-            .join("data-src")
             .join("categories");
         collect_pending_csv_dc_const_records(&categories_dir, &mut records)?;
     }

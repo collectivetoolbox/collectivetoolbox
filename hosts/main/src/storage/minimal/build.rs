@@ -33,7 +33,7 @@ fn main() {
         "CARGO_MANIFEST_DIR environment variable must be set by Cargo",
     ));
     let workspace = manifest
-        .join("../../../")
+        .join("../../../../../")
         .canonicalize()
         .expect("Failed to resolve workspace root from manifest dir");
 

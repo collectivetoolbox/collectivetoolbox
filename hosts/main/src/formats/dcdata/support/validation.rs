@@ -104,7 +104,7 @@ pub fn validate_all_data_tables_from_repo_with_options(
 
     // 1. Validate Global Graph Layout table
     let layout_path =
-        repo_root.join("src/storage/minimal/data/global-graph-layout.csv");
+        repo_root.join("hosts/main/src/storage/minimal/data/global-graph-layout.csv");
     if let Ok(bytes) = std::fs::read(&layout_path) {
         validate_layout_table(
             &bytes,

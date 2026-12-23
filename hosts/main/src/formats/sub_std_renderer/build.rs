@@ -33,7 +33,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .parent()
         .and_then(|p| p.parent())
         .and_then(|p| p.parent())
-        .ok_or("Expected src/formats/sub_std_renderer under repository root")?;
+        .and_then(|p| p.parent())
+        .and_then(|p| p.parent())
+        .ok_or("Expected hosts/main/src/formats/sub_std_renderer under repository root")?;
     let gen_dir = repo_root.join("built/graph-substitutes/std_renderer");
     let gen_mod = gen_dir.join("mod.generated.rs");
     let gen_stamp = gen_dir.join("domain.stamp");

@@ -602,6 +602,8 @@ pub fn generate_format_id_file_from_index(
 ) -> Result<bool> {
     let repo_root = crate::find_repository_root_from(base_dir)?;
     let out_file = repo_root
+        .join("hosts")
+        .join("main")
         .join("src")
         .join("utilities")
         .join("format_id.generated.rs");

@@ -44,9 +44,11 @@ fn main() -> Result<()> {
         );
     }
 
-    // Navigate up from src/storage/asset_bundle to the workspace root directory
+    // Navigate up from hosts/main/src/storage/asset_bundle to the workspace root directory
     let ctoolbox_dir = manifest_path
         .parent()
+        .and_then(|p| p.parent())
+        .and_then(|p| p.parent())
         .and_then(|p| p.parent())
         .and_then(|p| p.parent())
         .ok_or_else(|| anyhow::anyhow!("Could not find ctoolbox directory"))?;

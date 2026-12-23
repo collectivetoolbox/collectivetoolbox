@@ -171,7 +171,7 @@ pub const CTBNBDL_BOOTSTRAP_MINI_FILES: &[(&str, &str)] = &[
     ("host.h", include_str!("../../../mini/host.h")),
     ("host.c", include_str!("../../../mini/host.c")),
     ("main.c", include_str!("../../../mini/main.c")),
-    ("wasmrt.h", include_str!("../../../hosts/mini/wasmrt.h")),
+    ("wasmrt.h", include_str!("../../../mini/wasmrt.h")),
     ("LICENSE.wasmrt", include_str!("../../../mini/LICENSE.wasmrt")),
     ("LICENSE.md", include_str!("../../../mini/LICENSE.md")),
 ];

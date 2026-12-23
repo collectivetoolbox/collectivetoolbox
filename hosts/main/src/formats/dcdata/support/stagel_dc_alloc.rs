@@ -296,9 +296,10 @@ fn collect_subdir_files_recursive(
 pub fn discover_stagel_namespace_files(
     repo_root: &Path,
 ) -> Result<Vec<DiscoveredStagelFile>> {
+    let base_root = crate::wat::impl_source_root(repo_root);
     let mut files = Vec::new();
     for stage in ImplStage::NAMESPACE_STAGES {
-        let stage_root = repo_root.join(stage.dir_name());
+        let stage_root = base_root.join(stage.dir_name());
         if !stage_root.exists() {
             continue;
         }

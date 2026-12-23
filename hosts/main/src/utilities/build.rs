@@ -91,15 +91,7 @@ fn main() -> Result<()> {
 
     println!("cargo:rustc-env=CTB_VERSION={ctb_version}");
 
-    let workspace_root = if let Some(src_dir) = manifest_dir.parent() {
-        if let Some(root) = src_dir.parent() {
-            root.to_string_lossy().to_string()
-        } else {
-            src_dir.to_string_lossy().to_string()
-        }
-    } else {
-        manifest_dir.to_string_lossy().to_string()
-    };
+    let workspace_root = repo_root.to_string_lossy().to_string();
     println!("cargo:rustc-env=CTB_HOST_WORKSPACE_ROOT={workspace_root}");
 
     // Reason for fallback: optional test root environment variable defaults to empty string if unset

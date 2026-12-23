@@ -936,6 +936,20 @@ impl ImplStage {
     }
 }
 
+/// Resolves the directory containing `bootstrap/` and `src/` from either a
+/// repository root or the `assets/dcdata` directory.
+#[must_use]
+pub(crate) fn impl_source_root(data_or_repo_dir: &Path) -> PathBuf {
+    if data_or_repo_dir.file_name().is_some_and(|n| n == "dcdata")
+        && let Some(assets_dir) = data_or_repo_dir.parent()
+        && assets_dir.file_name().is_some_and(|n| n == "assets")
+        && let Some(repo_root) = assets_dir.parent()
+    {
+        return repo_root.to_path_buf();
+    }
+    data_or_repo_dir.to_path_buf()
+}
+
 /// Callback type used to compile higher-stage `.sl3` / `.sr3` implementation files using
 /// previously loaded lower-stage bootstrap compilers.
 pub type StagedSourceCompiler<'a> = dyn Fn(ImplStage, &str, &str, &[StagedDcImpl]) -> Result<Vec<DcShorthand>>
@@ -1203,8 +1217,9 @@ pub fn load_staged_dc_impls_with_compiler(
         }
     }
 
+    let impl_root = impl_source_root(data_dir);
     for stage in ImplStage::ALL {
-        let dir_path = data_dir.join(stage.dir_name());
+        let dir_path = impl_root.join(stage.dir_name());
         if !dir_path.exists() {
             continue;
         }
