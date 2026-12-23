@@ -17,6 +17,7 @@ EM3 incorporates Raku's composable `grammar` / `token` / `rule` / `regex` / `rx`
      - `.` (`Dc 600 "Wildcard pattern"`) and frame patterns `@[ ... ]` respect balanced Dc syntactic frames (`Dc 260 "Begin literal value"`..`Dc 261 "End literal value"`, `Dc 203 "Begin encapsulated binary data"`..`Dc 204 "End encapsulated binary data"`) so wildcards never tear multi-Dc frames mid-token.
    - **`over u8` (matching `l/u8`, `view`, and `cursor`)**:
      - Matches `b"..."` byte runs, byte literals (`0x89_u8`), byte classes (`<[0x00..0x7F]>`), and fixed-width binary subrules (`<u16le>`, `<u32be>`, `<u64le>`).
+     - Supports sub-byte bit-field subrules (`<u4>`, `<bits(n)>`, MSB-first network bit order by default with explicit `<bitsLe(n)>` variants) and length-prefixed slice subrules (`<bytes($len)>`, yielding a zero-copy `view` / `l/u8` slice); `over u8` stays byte-addressed by default, requiring sub-byte bit runs to re-align to an 8-bit byte boundary before ordinary byte/slice subrules or rule end (a compile-time error when static bit widths are not `0 mod 8`).
    - **`over T` (matching `l/T`, `seq/<T>`, and single-pass `stream/<T>` for any `T`)**:
      - Matches `Eq` values, StageR/EM3 structural `match` patterns (`?[Foo($f) if $f.val > 0]`), and nested element properties.
    - **`over Node` (typed graph path & subgraph grammars)**:
