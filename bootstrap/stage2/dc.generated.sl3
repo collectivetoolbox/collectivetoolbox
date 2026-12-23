@@ -4464,8 +4464,9 @@ pub dcVal/dcRoutineModHalts structNew dcVal: u64:1116376 u64:0 }.
 pub dcVal/dcGenericTypeParam structNew dcVal: u64:1116377 u64:0 }.
 
 : Declares a nominal EM3 value/CoW struct with export visibility
-: boolean, optional assigned graph Dc identity, name, generic type
-: parameters, and zero or more named field declarations. (Dc 2266).
+: boolean, optional assigned graph Dc identity, optional name (absent
+: in stripped canonical decompositions), generic type parameters, and
+: zero or more named field declarations. (Dc 2266).
 : @dc l8590072656
 pub dcVal/dcBeginEm3StructDecl structNew dcVal: u64:1116378 u64:0 }.
 
@@ -4474,16 +4475,18 @@ pub dcVal/dcBeginEm3StructDecl structNew dcVal: u64:1116378 u64:0 }.
 pub dcVal/dcEndEm3StructDecl structNew dcVal: u64:1116379 u64:0 }.
 
 : Declares one named field of a Dc 2266 struct with an optional
-: persistent System-block graph Dc identity (assigned when public),
-: static type, local identifier, and optional default value
+: persistent System-block graph Dc identity (assigned on all top-level
+: graph-stored types), static type, optional local identifier (absent
+: in stripped canonical decompositions), and optional default value
 : expression. (Dc 2268).
 : @dc l8590072658
 pub dcVal/dcEm3StructFieldDecl structNew dcVal: u64:1116380 u64:0 }.
 
 : Declares a closed nominal tagged-union EM3 enum with export
 : visibility boolean, enum-level indirect recursion boolean, optional
-: assigned graph Dc identity, name, generic type parameters, and zero
-: or more variant declarations. (Dc 2269).
+: assigned graph Dc identity, optional name (absent in stripped
+: canonical decompositions), generic type parameters, and zero or more
+: variant declarations. (Dc 2269).
 : @dc l8590072659
 pub dcVal/dcBeginEm3EnumDecl structNew dcVal: u64:1116381 u64:0 }.
 
@@ -4493,8 +4496,9 @@ pub dcVal/dcEndEm3EnumDecl structNew dcVal: u64:1116382 u64:0 }.
 
 : Declares one variant of a Dc 2269 enum with variant-level indirect
 : recursion boolean, optional persistent System-block graph Dc
-: identity (assigned when public), local identifier, and zero or more
-: positional payload types. (Dc 2271).
+: identity (assigned on all top-level graph-stored types), optional
+: local identifier (absent in stripped canonical decompositions), and
+: zero or more positional payload types. (Dc 2271).
 : @dc l8590072661
 pub dcVal/dcBeginEm3EnumVariantDecl
     structNew dcVal: u64:1116383 u64:0 }.
@@ -4507,9 +4511,10 @@ pub dcVal/dcEndEm3EnumVariantDecl
 
 : Declares an EM3 brand (isOpaque = false) or module-opaque type
 : (isOpaque = true) with export visibility boolean, optional assigned
-: graph Dc identity, name, generic parameters, underlying
-: representation type, derived trait/operator list, and optional where
-: refinement expression. (Dc 2273).
+: graph Dc identity, optional name (absent in stripped canonical
+: decompositions), generic parameters, underlying representation type,
+: derived trait/operator list, and optional where refinement
+: expression. (Dc 2273).
 : @dc l8590072663
 pub dcVal/dcBeginEm3NominalDecl structNew dcVal: u64:1116385 u64:0 }.
 
@@ -4520,7 +4525,8 @@ pub dcVal/dcEndEm3NominalDecl structNew dcVal: u64:1116386 u64:0 }.
 
 : Declares a transparent structural type alias erased at compile time
 : with export visibility boolean, optional assigned graph Dc identity,
-: name, generic parameters, and target type expression. (Dc 2275).
+: optional name (absent in stripped canonical decompositions), generic
+: parameters, and target type expression. (Dc 2275).
 : @dc l8590072665
 pub dcVal/dcBeginTypeAliasDecl structNew dcVal: u64:1116387 u64:0 }.
 
@@ -4539,8 +4545,9 @@ pub dcVal/dcEndImplBlock structNew dcVal: u64:1116390 u64:0 }.
 
 : Declares a compile-time-evaluated constant (const or shadowing
 : reconst) with export visibility boolean, explicit-shadow boolean,
-: optional assigned graph Dc identity, optional static type,
-: identifier, and pure halting initializer. (Dc 2279).
+: optional assigned graph Dc identity, optional static type, optional
+: identifier (absent in stripped canonical decompositions), and pure
+: halting initializer. (Dc 2279).
 : @dc l8590072669
 pub dcVal/dcDeclareEm3Const structNew dcVal: u64:1116391 u64:0 }.
 
@@ -4623,8 +4630,8 @@ pub dcVal/dcEnclosingScope structNew dcVal: u64:1116403 u64:0 }.
 pub dcVal/dcScopedItemRef structNew dcVal: u64:1116404 u64:0 }.
 
 : Invokes a routine, constructor, first-class function value, super,
-: or static graph node with optional explicit generic type arguments
-: and positional or named arguments. (Dc 2293).
+: rec, or static graph node with optional explicit generic type
+: arguments and positional or named arguments. (Dc 2293).
 : @dc l8590072683
 pub dcVal/dcBeginEm3Call structNew dcVal: u64:1116405 u64:0 }.
 
