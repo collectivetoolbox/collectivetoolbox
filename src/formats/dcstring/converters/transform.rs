@@ -123,28 +123,28 @@ pub fn apply_dc_transformation(
         return Ok((out, log));
     }
 
-    if transformation == SupportedDcTransformation::StageL3ToWasm {
+    if transformation == SupportedDcTransformation::BootstrapStageL3ToWasm {
         let wasm_doc = crate::navigator::apply_graph_dc_transformation_format(
             doc,
-            ctb_utilities::format_id::FormatId::StageL3ToWasm,
+            ctb_utilities::format_id::FormatId::BootstrapStageL3ToWasm,
         )?;
         return Ok((wasm_doc, log));
     }
 
-    if transformation == SupportedDcTransformation::StageR3ToStageL3 {
+    if transformation == SupportedDcTransformation::BootstrapStageR3ToStageL3 {
         let stagel_doc =
             crate::navigator::apply_graph_dc_transformation_format(
                 doc,
-                ctb_utilities::format_id::FormatId::StageR3ToStageL3,
+                ctb_utilities::format_id::FormatId::BootstrapStageR3ToStageL3,
             )?;
         return Ok((stagel_doc, log));
     }
 
-    if transformation == SupportedDcTransformation::DcStringToStageR3 {
+    if transformation == SupportedDcTransformation::BootstrapDcStringToStageR3 {
         let stager_doc =
             crate::navigator::apply_graph_dc_transformation_format(
                 doc,
-                ctb_utilities::format_id::FormatId::DcStringToStageR3,
+                ctb_utilities::format_id::FormatId::BootstrapDcStringToStageR3,
             )?;
         return Ok((stager_doc, log));
     }
@@ -179,9 +179,9 @@ pub fn apply_dc_transformation(
             let dclist = text.to_dclist();
             let transformed_dclist = match transformation {
                 SupportedDcTransformation::AddSystemGraphMostRecent
-                | SupportedDcTransformation::StageL3ToWasm
-                | SupportedDcTransformation::StageR3ToStageL3
-                | SupportedDcTransformation::DcStringToStageR3
+                | SupportedDcTransformation::BootstrapStageL3ToWasm
+                | SupportedDcTransformation::BootstrapStageR3ToStageL3
+                | SupportedDcTransformation::BootstrapDcStringToStageR3
                 | SupportedDcTransformation::BundleStage1ForWasm
                 | SupportedDcTransformation::BundleStageRBootstrap
                 | SupportedDcTransformation::SemanticToText => dclist,
@@ -680,7 +680,7 @@ v/l/u8/step l/u8/input
 
         let (wasm_doc, log) = apply_dc_transformation(
             &stagel_doc,
-            SupportedDcTransformation::StageL3ToWasm,
+            SupportedDcTransformation::BootstrapStageL3ToWasm,
         )?;
         assert!(!log.has_warnings());
 
@@ -744,10 +744,10 @@ pub v/l/u8/step l/u8/input
             stager_doc.push_char(tok);
         }
 
-        // 1. Standalone `f1681` (`StageR3ToStageL3`) transformation produces valid StageL 3 Token Dcs.
+        // 1. Standalone `f1681` (`BootstrapStageR3ToStageL3`) transformation produces valid StageL 3 Token Dcs.
         let (stagel_doc, log1) = apply_dc_transformation(
             &stager_doc,
-            SupportedDcTransformation::StageR3ToStageL3,
+            SupportedDcTransformation::BootstrapStageR3ToStageL3,
         )?;
         assert!(!log1.has_warnings());
         let stagel_tokens: Vec<DcChar> =
@@ -758,12 +758,12 @@ pub v/l/u8/step l/u8/input
                 sg,
             )?;
 
-        // 2. Chained `f1681 -> f1680` (`[StageR3ToStageL3, StageL3ToWasm]`) compiles and executes!
+        // 2. Chained `f1681 -> f1680` (`[BootstrapStageR3ToStageL3, BootstrapStageL3ToWasm]`) compiles and executes!
         let (wasm_doc, log_chain) = apply_dc_transformations(
             &stager_doc,
             &[
-                SupportedDcTransformation::StageR3ToStageL3,
-                SupportedDcTransformation::StageL3ToWasm,
+                SupportedDcTransformation::BootstrapStageR3ToStageL3,
+                SupportedDcTransformation::BootstrapStageL3ToWasm,
             ],
         )?;
         assert!(!log_chain.has_warnings());

@@ -1599,9 +1599,9 @@ mod tests {
         );
 
         let f1681_dc = DcChar::from_u128(
-            ctb_utilities::format_id::FormatId::StageR3ToStageL3
+            ctb_utilities::format_id::FormatId::BootstrapStageR3ToStageL3
                 .dc_id()
-                .context("Missing StageR3ToStageL3 dc_id")?,
+                .context("Missing BootstrapStageR3ToStageL3 dc_id")?,
         );
         let f1681_entry =
             crate::stagel3::seed_linker::build_entry_module_for_graph_routine_dc(

@@ -248,6 +248,17 @@ fn collect_pending_csv_dc_const_records(
                 raw_name.strip_prefix('!').unwrap_or(raw_name).trim().to_string();
             // Reason for fallback: CSV rows missing Name or Description default to empty string.
             let description = row.get(9).unwrap_or("").trim().to_string();
+            let parsed_ident = row
+                .get(8)
+                .and_then(|xrefs| {
+                    let ident_start = xrefs.find("@ident(\"")?;
+                    let after_prefix =
+                        xrefs.get(ident_start.saturating_add(8)..)?;
+                    let ident_end = after_prefix.find("\")")?;
+                    after_prefix.get(..ident_end)
+                })
+                .map(|s| s.trim().to_string())
+                .filter(|s| is_valid_rust_ident(s));
             if seen_shorts.contains(&short_id) {
                 if let Some(existing) =
                     records.iter_mut().find(|r| r.short_id == short_id)
@@ -256,29 +267,31 @@ fn collect_pending_csv_dc_const_records(
                         existing.name = name;
                     }
                     existing.description = description;
+                    if let Some(new_ident) = parsed_ident
+                        && new_ident != existing.ident
+                    {
+                        let old_const = format!(
+                            "DC_{}",
+                            to_screaming_snake_case(&existing.ident)
+                        );
+                        let new_const = format!(
+                            "DC_{}",
+                            to_screaming_snake_case(&new_ident)
+                        );
+                        seen_idents.remove(&old_const);
+                        if seen_idents.insert(new_const) {
+                            existing.ident = new_ident;
+                            existing.stagel_name_override = None;
+                        } else {
+                            seen_idents.insert(old_const);
+                        }
+                    }
                 }
                 continue;
             }
-            let Some(xrefs) = row.get(8) else {
+            let Some(ident) = parsed_ident else {
                 continue;
             };
-            let Some(ident_start) = xrefs.find("@ident(\"") else {
-                continue;
-            };
-            let Some(after_prefix) = xrefs.get(ident_start.saturating_add(8)..)
-            else {
-                continue;
-            };
-            let Some(ident_end) = after_prefix.find("\")") else {
-                continue;
-            };
-            let Some(ident_slice) = after_prefix.get(..ident_end) else {
-                continue;
-            };
-            let ident = ident_slice.trim().to_string();
-            if !is_valid_rust_ident(&ident) {
-                continue;
-            }
             let const_name = format!("DC_{}", to_screaming_snake_case(&ident));
             if !seen_idents.insert(const_name) {
                 continue;
@@ -868,6 +881,12 @@ fn collect_pending_csv_format_const_records(
                 .to_string();
             // Reason for fallback: CSV rows missing Label or Comments default to empty string.
             let description = row.get(15).unwrap_or("").trim().to_string();
+            let parsed_ident = row
+                .get(2)
+                .map(str::trim)
+                // Reason for fallback: only exact-casing CSV idents carry a leading '!' marker.
+                .map(|col| col.strip_prefix('!').unwrap_or(col).trim())
+                .filter(|s| is_valid_rust_ident(s));
             if seen_dcs.contains(&dc_id) {
                 if let Some(existing) =
                     records.iter_mut().find(|r| r.dc_id == dc_id)
@@ -876,18 +895,26 @@ fn collect_pending_csv_format_const_records(
                         existing.label = label;
                     }
                     existing.description = description;
+                    if let Some(new_ident) = parsed_ident
+                        && new_ident != existing.ident
+                    {
+                        let old_ci = to_stagel_format_const_name(&existing.ident)
+                            .to_ascii_lowercase();
+                        let new_ci = to_stagel_format_const_name(new_ident)
+                            .to_ascii_lowercase();
+                        seen_stagel_ci.remove(&old_ci);
+                        if seen_stagel_ci.insert(new_ci) {
+                            existing.ident = new_ident.to_string();
+                        } else {
+                            seen_stagel_ci.insert(old_ci);
+                        }
+                    }
                 }
                 continue;
             }
-            let Some(ident_col) = row.get(2).map(str::trim) else {
+            let Some(ident_raw) = parsed_ident else {
                 continue;
             };
-            // Reason for fallback: only exact-casing CSV idents carry a leading '!' marker.
-            let ident_raw =
-                ident_col.strip_prefix('!').unwrap_or(ident_col).trim();
-            if !is_valid_rust_ident(ident_raw) {
-                continue;
-            }
             let stagel_name =
                 to_stagel_format_const_name(ident_raw).to_ascii_lowercase();
             if !seen_stagel_ci.insert(stagel_name) {

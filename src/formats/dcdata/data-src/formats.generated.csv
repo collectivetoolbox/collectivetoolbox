@@ -446,7 +446,7 @@ Dc,Short,Name (!=deprecated),◌,⇆,Aa,Type,Script,"Aliases; >=xref, <=decompos
 2228661,f437,FATX16,0,BN,,!Cx,.Formats:filesystem,"@ident(""Fatx16""), @based_on(f432 & f436)",,,,,,,,,,
 2228662,f438,FATX32,0,BN,,!Cx,.Formats:filesystem,"@ident(""Fatx32""), @based_on(f434 & f436)",,,,,,,,,,
 2228663,f439,FAT+,0,BN,,!Cx,.Formats:filesystem,"@ident(""FatPlus"")",,,,,,,,,,
-2228664,f440,FAT16+,0,BN,,!Cx,.Formats:filesystem,"@ident(""Fat16Pus""), @based_on(f432 & f439)",,,,,,,,,,
+2228664,f440,FAT16+,0,BN,,!Cx,.Formats:filesystem,"@ident(""Fat16Plus""), @based_on(f432 & f439)",,,,,,,,,,
 2228665,f441,FAT32+,0,BN,,!Cx,.Formats:filesystem,"@ident(""Fat32Plus""), @based_on(f434 & f439)",,,,,,,,,,
 2228666,f442,UMSDOS,0,BN,,!Cx,.Formats:filesystem,"@ident(""Umsdos"")",,,,,,,,,,
 2228667,f443,UVFAT,0,BN,,!Cx,.Formats:filesystem,"@ident(""Uvfat"")",,,,,,,,,,

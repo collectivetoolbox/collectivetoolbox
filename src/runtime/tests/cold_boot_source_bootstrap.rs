@@ -213,9 +213,9 @@ fn test_cold_boot_dc_1939_from_unlowered_source_without_host_bridge_or_substitut
 
             // 1. Verify `with_force_tinywasm_backend_for_test` overrides `Auto`
             //    even on a target (`f1680`) that has a registered substitute.
-            let f1680_gid = ctb_utilities::FormatId::StageL3ToWasm
+            let f1680_gid = ctb_utilities::FormatId::BootstrapStageL3ToWasm
                 .dc_id()
-                .context("FormatId::StageL3ToWasm missing format Dc ID")?;
+                .context("FormatId::BootstrapStageL3ToWasm missing format Dc ID")?;
             let f1680_wasm = compile_system_subject_wasm_bytes(
                 DcShorthand::from_global_id(f1680_gid),
                 resolver.as_ref(),

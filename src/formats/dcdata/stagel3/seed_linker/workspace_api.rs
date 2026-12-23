@@ -1596,7 +1596,7 @@ pub v/b/checkStageLOverloads
                             pin_id,
                         )?;
                     let f1681_dc = super::dc_tokens::format_dc_char_opt(
-                        ctb_utilities::format_id::FormatId::StageR3ToStageL3,
+                        ctb_utilities::format_id::FormatId::BootstrapStageR3ToStageL3,
                     )?;
                     let f1681_entry = build_entry_module_for_graph_routine_dc(
                         f1681_dc,

@@ -1917,8 +1917,8 @@ pub dcVal/fmtFatx32 structNew dcVal: u64:2228662 u64:0 }.
 pub dcVal/fmtFatPlus structNew dcVal: u64:2228663 u64:0 }.
 
 : FAT16+ (Dc f440).
-: @dc l8590035690
-pub dcVal/fmtFat16Pus structNew dcVal: u64:2228664 u64:0 }.
+: @dc l8590098511
+pub dcVal/fmtFat16Plus structNew dcVal: u64:2228664 u64:0 }.
 
 : FAT32+ (Dc f441).
 : @dc l8590035691
@@ -3134,6 +3134,7 @@ pub dcVal/fmtNever structNew dcVal: u64:2229650 u64:0 }.
 : Bootstrap transformation compiling a well-formed StageL 3 Token-Dc
 : module (Dc 2192..Dc 2193) into an executable Dc-WASM program (Dc
 : 1927..Dc 1928); fails closed on malformed input. (Dc f1680).
+: @dc l8590098436
 pub dcVal/fmtBootstrapStageL3ToWasm
     structNew dcVal: u64:2229904 u64:0 }.
 
@@ -3141,12 +3142,14 @@ pub dcVal/fmtBootstrapStageL3ToWasm
 : module (Dc 2221..Dc 2222) into an equivalent StageL 3 Token-Dc
 : module (Dc 2192..Dc 2193); fails closed on malformed input. (Dc
 : f1681).
+: @dc l8590098437
 pub dcVal/fmtBootstrapStageR3ToStageL3
     structNew dcVal: u64:2229905 u64:0 }.
 
 : Bootstrap transformation lowering a well-formed Dc document into an
 : executable StageR 3 Token-Dc module (Dc 2221..Dc 2222); fails closed
 : on malformed or tag-soup input. (Dc f1682).
+: @dc l8590098438
 pub dcVal/fmtBootstrapDcStringToStageR3
     structNew dcVal: u64:2229906 u64:0 }.
 
@@ -3166,6 +3169,7 @@ pub dcVal/fmtBundleStageRBootstrap
 : Bootstrap transformation lowering a well-formed EM3 Token-Dc module
 : (Dc 2243..Dc 2244) into an equivalent StageR 3 Token-Dc module (Dc
 : 2221..Dc 2222); fails closed on malformed input. (Dc f1685).
+: @dc l8590098439
 pub dcVal/fmtBootstrapEm3ToStageR3
     structNew dcVal: u64:2229909 u64:0 }.
 

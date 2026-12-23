@@ -962,7 +962,7 @@ pub enum FormatId {
     /// FAT+ (Short 439, Category: filesystem)
     FatPlus,
     /// FAT16+ (Short 440, Category: filesystem)
-    Fat16Pus,
+    Fat16Plus,
     /// FAT32+ (Short 441, Category: filesystem)
     Fat32Plus,
     /// UMSDOS (Short 442, Category: filesystem)
@@ -1823,7 +1823,7 @@ impl FormatId {
             | Self::Fatx16
             | Self::Fatx32
             | Self::FatPlus
-            | Self::Fat16Pus
+            | Self::Fat16Plus
             | Self::Fat32Plus
             | Self::Umsdos
             | Self::Uvfat
@@ -2622,7 +2622,7 @@ impl FormatId {
             "fatx16" => Some(Self::Fatx16),
             "fatx32" => Some(Self::Fatx32),
             "fatplus" | "fat_plus" => Some(Self::FatPlus),
-            "fat16pus" | "fat16_pus" => Some(Self::Fat16Pus),
+            "fat16plus" | "fat16_plus" => Some(Self::Fat16Plus),
             "fat32plus" | "fat32_plus" => Some(Self::Fat32Plus),
             "umsdos" => Some(Self::Umsdos),
             "uvfat" => Some(Self::Uvfat),
@@ -3325,7 +3325,7 @@ impl FormatId {
             Self::Fatx16 => "Fatx16",
             Self::Fatx32 => "Fatx32",
             Self::FatPlus => "FatPlus",
-            Self::Fat16Pus => "Fat16Pus",
+            Self::Fat16Plus => "Fat16Plus",
             Self::Fat32Plus => "Fat32Plus",
             Self::Umsdos => "Umsdos",
             Self::Uvfat => "Uvfat",
@@ -4258,7 +4258,7 @@ impl FormatId {
             Self::Fatx16 => "f437",
             Self::Fatx32 => "f438",
             Self::FatPlus => "f439",
-            Self::Fat16Pus => "f440",
+            Self::Fat16Plus => "f440",
             Self::Fat32Plus => "f441",
             Self::Umsdos => "f442",
             Self::Uvfat => "f443",
@@ -4961,7 +4961,7 @@ impl FormatId {
             "f437" => Some(Self::Fatx16),
             "f438" => Some(Self::Fatx32),
             "f439" => Some(Self::FatPlus),
-            "f440" => Some(Self::Fat16Pus),
+            "f440" => Some(Self::Fat16Plus),
             "f441" => Some(Self::Fat32Plus),
             "f442" => Some(Self::Umsdos),
             "f443" => Some(Self::Uvfat),
@@ -5664,7 +5664,7 @@ impl FormatId {
             Self::Fatx16 => Some(2228661_u128),
             Self::Fatx32 => Some(2228662_u128),
             Self::FatPlus => Some(2228663_u128),
-            Self::Fat16Pus => Some(2228664_u128),
+            Self::Fat16Plus => Some(2228664_u128),
             Self::Fat32Plus => Some(2228665_u128),
             Self::Umsdos => Some(2228666_u128),
             Self::Uvfat => Some(2228667_u128),
@@ -6379,7 +6379,7 @@ impl FormatId {
             2228661_u128 => Some(Self::Fatx16),
             2228662_u128 => Some(Self::Fatx32),
             2228663_u128 => Some(Self::FatPlus),
-            2228664_u128 => Some(Self::Fat16Pus),
+            2228664_u128 => Some(Self::Fat16Plus),
             2228665_u128 => Some(Self::Fat32Plus),
             2228666_u128 => Some(Self::Umsdos),
             2228667_u128 => Some(Self::Uvfat),
@@ -7519,8 +7519,8 @@ pub const DC_FATX16: DcChar = DcChar::from_format(437);
 pub const DC_FATX32: DcChar = DcChar::from_format(438);
 /// DcChar constant for Format `FatPlus` (Short f439, Category: filesystem): FAT+
 pub const DC_FAT_PLUS: DcChar = DcChar::from_format(439);
-/// DcChar constant for Format `Fat16Pus` (Short f440, Category: filesystem): FAT16+
-pub const DC_FAT16_PUS: DcChar = DcChar::from_format(440);
+/// DcChar constant for Format `Fat16Plus` (Short f440, Category: filesystem): FAT16+
+pub const DC_FAT16_PLUS: DcChar = DcChar::from_format(440);
 /// DcChar constant for Format `Fat32Plus` (Short f441, Category: filesystem): FAT32+
 pub const DC_FAT32_PLUS: DcChar = DcChar::from_format(441);
 /// DcChar constant for Format `Umsdos` (Short f442, Category: filesystem): UMSDOS

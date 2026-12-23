@@ -838,7 +838,7 @@ fn eval_convert_dc_string_to_wasm(
 }
 
 /// Applies a System-graph `.Formats:transformation` converter (`format_id`, such as
-/// `FormatId::StageL3ToWasm` `f1680` or `FormatId::StageR3ToStageL3` `f1681`) to `doc`.
+/// `FormatId::BootstrapStageL3ToWasm` `f1680` or `FormatId::BootstrapStageR3ToStageL3` `f1681`) to `doc`.
 ///
 /// Strips optional leading comment frames and honors an optional leading
 /// `pin_description` (`Dc 641 "Global graph system block most recent node ID at time of document creation"`).

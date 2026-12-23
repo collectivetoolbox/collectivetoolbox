@@ -123,9 +123,9 @@ fn test_stage0_f1683_matches_reference_bundler_on_stage1_inputs() -> Result<()> 
             .collect();
     assert_token_slices_match("math_sl3", &got_math, &expected_math)?;
 
-    let f1681_dc = FormatId::StageR3ToStageL3
+    let f1681_dc = FormatId::BootstrapStageR3ToStageL3
         .dc_char()
-        .context("Missing FormatId::StageR3ToStageL3 DcChar")?;
+        .context("Missing FormatId::BootstrapStageR3ToStageL3 DcChar")?;
     let f1681_entry = build_entry_module_for_graph_routine_dc(f1681_dc, sg)?;
     let expected_f1681 =
         bundle_dc_module_for_wasm_converter(&f1681_entry, sg, res.as_ref())?;
