@@ -326,6 +326,7 @@ is a great guarantee, if it’s mechanically enforced. Right now, there are a lo
 
 - Consider graph growth and size. Further limiting the bundled graph to only the closure of the workspace itself and the Dc metadata would help somewhat. Potentially a binary format for .ctbnodes, though that introduces the risk of blunders like the ambiguous frame type bytes in earlier DcMM versions.
 
+- Clean up field name migration remnants in journal.rs after next graph reconciliation
 
 # Deferred Bootstrappability, Substitute Performance, & Deterministic Replay Roadmap (`Partially Implemented`)
 
