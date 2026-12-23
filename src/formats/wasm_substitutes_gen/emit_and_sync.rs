@@ -942,19 +942,40 @@ pub fn generate_crate_files_for_nodes(
     }
     reg_body.push_str("}\n\n");
 
-    // Emit `domain.stamp` for all 5 crate subdirectories.
-    let stamp_content = format!(
-        "{codegen_hex} {head_id} {}\n",
-        u8::from(seed_without_computable_docs)
-    );
+    // Append deterministic `@manifest-v3` file-hash table covering all sibling files.
+    // First compute per-bucket `domain.stamp` purely from that bucket's own generated
+    // `.rs` files (including `umbrella/registry.generated.rs` for `Umbrella`, using its
+    // pre-manifest body) so Cargo only recompiles crates whose generated Rust actually changed.
+    let mut bucket_stamps: BTreeMap<String, String> = BTreeMap::new();
     for bucket in CrateBucket::ALL {
-        all_files.insert(
-            format!("{}/domain.stamp", bucket.output_subdir()),
-            stamp_content.clone(),
+        let sub = bucket.output_subdir();
+        let prefix = format!("{sub}/");
+        let mut h = Sha256::new();
+        h.update(b"ctb-domain-stamp-v2");
+        for (rel_path, content) in &all_files {
+            if rel_path.starts_with(&prefix) {
+                h.update(rel_path.as_bytes());
+                h.update([0u8]);
+                h.update(content.as_bytes());
+                h.update([0u8]);
+            }
+        }
+        if bucket == CrateBucket::Umbrella {
+            h.update(b"umbrella/registry.generated.rs");
+            h.update([0u8]);
+            h.update(reg_body.as_bytes());
+            h.update([0u8]);
+        }
+        let digest: [u8; 32] = h.finalize().into();
+        bucket_stamps.insert(
+            format!("{sub}/domain.stamp"),
+            format!("{}\n", encode_hex_lower(&digest)),
         );
     }
+    for (stamp_path, stamp_content) in bucket_stamps {
+        all_files.insert(stamp_path, stamp_content);
+    }
 
-    // Append deterministic `@manifest-v3` file-hash table covering all sibling files.
     let _ = writeln!(reg_body, "{MANIFEST_BEGIN_MARKER}");
     for (rel_path, content) in &all_files {
         let sha: [u8; 32] = Sha256::digest(content.as_bytes()).into();

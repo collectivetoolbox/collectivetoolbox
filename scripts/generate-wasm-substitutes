@@ -79,12 +79,19 @@ if [[ "$is_check" == "1" ]]; then
     else
         run_gen_pass 0 ${all_args[@]+"${all_args[@]}"}
     fi
-elif [[ ! -f "${REPO_ROOT}/built/graph-substitutes/std_formats/mod.generated.rs" || "$is_force" == "1" ]]; then
-    # Cold build or `--force`:
+elif [[ ! -f "${REPO_ROOT}/built/graph-substitutes/std_formats/mod.generated.rs" ]]; then
+    # Cold build:
     # 1. Seed Stage 0 `.WASM` + all StageL/StageR `std_*` crates purely in Rust (~1s, zero WASM execution).
     # 2. Link native `f1682` (`use-substitutes`) to lower standalone `ComputableDcDocument` nodes natively (~0.1ms).
     run_gen_pass 0 --seed-without-computable-docs ${all_args[@]+"${all_args[@]}"}
     run_gen_pass 1 ${non_force_args[@]+"${non_force_args[@]}"}
+elif [[ "$is_force" == "1" ]]; then
+    # Warm `--force`: run Pass 1 directly to avoid recompiling all 5 substitute crates twice;
+    # fall back to the 2-pass cold seed only if the existing substitutes fail to compile.
+    if ! run_gen_pass 1 ${all_args[@]+"${all_args[@]}"}; then
+        run_gen_pass 0 --seed-without-computable-docs ${all_args[@]+"${all_args[@]}"}
+        run_gen_pass 1 ${non_force_args[@]+"${non_force_args[@]}"}
+    fi
 else
     run_gen_pass 1 ${all_args[@]+"${all_args[@]}"}
 fi
