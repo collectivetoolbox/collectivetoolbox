@@ -16,7 +16,7 @@ Import/export/tests support columns take two space-separated levels: '<general> 
    4=3+losslessly roundtrippable (for dc: preserving all info for unambiguous bit-for-bit reconstruction)
    5=4+optional strict validation.",References
 2228242,18,JavaScript,JavaScript,programming,,.js,,,,,,,,,"Programming languages are both formats on their own account, and variants of other formats: for exporting to a text-based format, you could opt to have programmatic Dcs exported to a programming language or a natlang.",
-2228343,119,AppleScript,AppleScript,programming,@os(f405),,,,,,,,,,,
+2228343,119,AppleScript,AppleScript,programming,@os(f405),".applescript, .scpt",,,,,,,,,,
 2228344,120,TypeScript,TypeScript,programming,,.ts,,,,,,,,,,
 2228345,121,Perl,Perl,programming,,.pl,,,,,,,,,,
 2228346,122,Bash,Bash,programming,@os(f492),.bash,,,,,,,,,,
