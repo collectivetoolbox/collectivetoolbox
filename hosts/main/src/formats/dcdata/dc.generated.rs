@@ -720,25 +720,25 @@ pub const DC_ROUTINE_MOD_CONSTSTACK: DcChar = DcChar::from_short(2263);
 pub const DC_ROUTINE_MOD_HALTS: DcChar = DcChar::from_short(2264);
 /// Declares one formal generic type parameter with its identifier and optional trait or ownership bound expression. (Dc 2265).
 pub const DC_GENERIC_TYPE_PARAM: DcChar = DcChar::from_short(2265);
-/// Declares a nominal EM3 value/CoW struct with export visibility boolean, optional assigned graph Dc identity, name, generic type parameters, and zero or more named field declarations. (Dc 2266).
+/// Declares a nominal EM3 value/CoW struct with export visibility boolean, optional assigned graph Dc identity, optional name (absent in stripped canonical decompositions), generic type parameters, and zero or more named field declarations. (Dc 2266).
 pub const DC_BEGIN_EM3_STRUCT_DECL: DcChar = DcChar::from_short(2266);
 /// Terminates an EM3 struct declaration begun by Dc 2266. (Dc 2267).
 pub const DC_END_EM3_STRUCT_DECL: DcChar = DcChar::from_short(2267);
-/// Declares one named field of a Dc 2266 struct with an optional persistent System-block graph Dc identity (assigned when public), static type, local identifier, and optional default value expression. (Dc 2268).
+/// Declares one named field of a Dc 2266 struct with an optional persistent System-block graph Dc identity (assigned on all top-level graph-stored types), static type, optional local identifier (absent in stripped canonical decompositions), and optional default value expression. (Dc 2268).
 pub const DC_EM3_STRUCT_FIELD_DECL: DcChar = DcChar::from_short(2268);
-/// Declares a closed nominal tagged-union EM3 enum with export visibility boolean, enum-level indirect recursion boolean, optional assigned graph Dc identity, name, generic type parameters, and zero or more variant declarations. (Dc 2269).
+/// Declares a closed nominal tagged-union EM3 enum with export visibility boolean, enum-level indirect recursion boolean, optional assigned graph Dc identity, optional name (absent in stripped canonical decompositions), generic type parameters, and zero or more variant declarations. (Dc 2269).
 pub const DC_BEGIN_EM3_ENUM_DECL: DcChar = DcChar::from_short(2269);
 /// Terminates an EM3 enum declaration begun by Dc 2269. (Dc 2270).
 pub const DC_END_EM3_ENUM_DECL: DcChar = DcChar::from_short(2270);
-/// Declares one variant of a Dc 2269 enum with variant-level indirect recursion boolean, optional persistent System-block graph Dc identity (assigned when public), local identifier, and zero or more positional payload types. (Dc 2271).
+/// Declares one variant of a Dc 2269 enum with variant-level indirect recursion boolean, optional persistent System-block graph Dc identity (assigned on all top-level graph-stored types), optional local identifier (absent in stripped canonical decompositions), and zero or more positional payload types. (Dc 2271).
 pub const DC_BEGIN_EM3_ENUM_VARIANT_DECL: DcChar = DcChar::from_short(2271);
 /// Terminates an EM3 enum variant declaration begun by Dc 2271. (Dc 2272).
 pub const DC_END_EM3_ENUM_VARIANT_DECL: DcChar = DcChar::from_short(2272);
-/// Declares an EM3 brand (isOpaque = false) or module-opaque type (isOpaque = true) with export visibility boolean, optional assigned graph Dc identity, name, generic parameters, underlying representation type, derived trait/operator list, and optional where refinement expression. (Dc 2273).
+/// Declares an EM3 brand (isOpaque = false) or module-opaque type (isOpaque = true) with export visibility boolean, optional assigned graph Dc identity, optional name (absent in stripped canonical decompositions), generic parameters, underlying representation type, derived trait/operator list, and optional where refinement expression. (Dc 2273).
 pub const DC_BEGIN_EM3_NOMINAL_DECL: DcChar = DcChar::from_short(2273);
 /// Terminates an EM3 nominal wrapper declaration begun by Dc 2273. (Dc 2274).
 pub const DC_END_EM3_NOMINAL_DECL: DcChar = DcChar::from_short(2274);
-/// Declares a transparent structural type alias erased at compile time with export visibility boolean, optional assigned graph Dc identity, name, generic parameters, and target type expression. (Dc 2275).
+/// Declares a transparent structural type alias erased at compile time with export visibility boolean, optional assigned graph Dc identity, optional name (absent in stripped canonical decompositions), generic parameters, and target type expression. (Dc 2275).
 pub const DC_BEGIN_TYPE_ALIAS_DECL: DcChar = DcChar::from_short(2275);
 /// Terminates a type alias declaration begun by Dc 2275. (Dc 2276).
 pub const DC_END_TYPE_ALIAS_DECL: DcChar = DcChar::from_short(2276);
@@ -746,7 +746,7 @@ pub const DC_END_TYPE_ALIAS_DECL: DcChar = DcChar::from_short(2276);
 pub const DC_BEGIN_IMPL_BLOCK: DcChar = DcChar::from_short(2277);
 /// Terminates an impl block begun by Dc 2277. (Dc 2278).
 pub const DC_END_IMPL_BLOCK: DcChar = DcChar::from_short(2278);
-/// Declares a compile-time-evaluated constant (const or shadowing reconst) with export visibility boolean, explicit-shadow boolean, optional assigned graph Dc identity, optional static type, identifier, and pure halting initializer. (Dc 2279).
+/// Declares a compile-time-evaluated constant (const or shadowing reconst) with export visibility boolean, explicit-shadow boolean, optional assigned graph Dc identity, optional static type, optional identifier (absent in stripped canonical decompositions), and pure halting initializer. (Dc 2279).
 pub const DC_DECLARE_EM3_CONST: DcChar = DcChar::from_short(2279);
 /// Forces compile-time evaluation of a pure, infallible, halting sub-expression (const { ... }). (Dc 2280).
 pub const DC_CONST_EVAL_BLOCK: DcChar = DcChar::from_short(2280);
@@ -774,7 +774,7 @@ pub const DC_COMPOUND_ASSIGN_PLACE: DcChar = DcChar::from_short(2290);
 pub const DC_ENCLOSING_SCOPE: DcChar = DcChar::from_short(2291);
 /// Resolves an associated item, static routine, or enum variant within a type, module, or super scope (Type::item, Enum::Variant, super::item), storing persistent graph Dcs across module boundaries. (Dc 2292).
 pub const DC_SCOPED_ITEM_REF: DcChar = DcChar::from_short(2292);
-/// Invokes a routine, constructor, first-class function value, super, or static graph node with optional explicit generic type arguments and positional or named arguments. (Dc 2293).
+/// Invokes a routine, constructor, first-class function value, super, rec, or static graph node with optional explicit generic type arguments and positional or named arguments. (Dc 2293).
 pub const DC_BEGIN_EM3_CALL: DcChar = DcChar::from_short(2293);
 /// Terminates an EM3 call begun by Dc 2293. (Dc 2294).
 pub const DC_END_EM3_CALL: DcChar = DcChar::from_short(2294);

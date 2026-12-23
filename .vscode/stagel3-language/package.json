@@ -1,7 +1,7 @@
 {
   "name": "stagel3-language",
   "displayName": "StageL3 / StageR3 / EM3 Language Support",
-  "version": "0.0.10",
+  "version": "0.0.11",
   "engines": {
     "vscode": "^1.85.0"
   },
@@ -17,7 +17,7 @@
         "id": "em3",
         "aliases": ["EM3", "em3"],
         "extensions": [".em3"],
-        "firstLine": "^(?:#!.*\\b(?:ctoolbox|em3)\\b|@(?i:EM3Syntax)\\b)"
+        "firstLine": "^(?:#!.*\\b(?:ctoolbox|em3)\\b|@(?i:pin|EM3Syntax)\\b)"
       }
     ],
     "grammars": [

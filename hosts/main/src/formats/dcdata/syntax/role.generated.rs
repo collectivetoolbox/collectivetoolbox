@@ -722,25 +722,25 @@ pub enum DcRole {
     RoutineModHalts,
     /// Declares one formal generic type parameter with its identifier and optional trait or ownership bound expression. (`2265`).
     GenericTypeParam,
-    /// Declares a nominal EM3 value/CoW struct with export visibility boolean, optional assigned graph Dc identity, name, generic type parameters, and zero or more named field declarations. (`2266`).
+    /// Declares a nominal EM3 value/CoW struct with export visibility boolean, optional assigned graph Dc identity, optional name (absent in stripped canonical decompositions), generic type parameters, and zero or more named field declarations. (`2266`).
     BeginEm3StructDecl,
     /// Terminates an EM3 struct declaration begun by Dc 2266. (`2267`).
     EndEm3StructDecl,
-    /// Declares one named field of a Dc 2266 struct with an optional persistent System-block graph Dc identity (assigned when public), static type, local identifier, and optional default value expression. (`2268`).
+    /// Declares one named field of a Dc 2266 struct with an optional persistent System-block graph Dc identity (assigned on all top-level graph-stored types), static type, optional local identifier (absent in stripped canonical decompositions), and optional default value expression. (`2268`).
     Em3StructFieldDecl,
-    /// Declares a closed nominal tagged-union EM3 enum with export visibility boolean, enum-level indirect recursion boolean, optional assigned graph Dc identity, name, generic type parameters, and zero or more variant declarations. (`2269`).
+    /// Declares a closed nominal tagged-union EM3 enum with export visibility boolean, enum-level indirect recursion boolean, optional assigned graph Dc identity, optional name (absent in stripped canonical decompositions), generic type parameters, and zero or more variant declarations. (`2269`).
     BeginEm3EnumDecl,
     /// Terminates an EM3 enum declaration begun by Dc 2269. (`2270`).
     EndEm3EnumDecl,
-    /// Declares one variant of a Dc 2269 enum with variant-level indirect recursion boolean, optional persistent System-block graph Dc identity (assigned when public), local identifier, and zero or more positional payload types. (`2271`).
+    /// Declares one variant of a Dc 2269 enum with variant-level indirect recursion boolean, optional persistent System-block graph Dc identity (assigned on all top-level graph-stored types), optional local identifier (absent in stripped canonical decompositions), and zero or more positional payload types. (`2271`).
     BeginEm3EnumVariantDecl,
     /// Terminates an EM3 enum variant declaration begun by Dc 2271. (`2272`).
     EndEm3EnumVariantDecl,
-    /// Declares an EM3 brand (isOpaque = false) or module-opaque type (isOpaque = true) with export visibility boolean, optional assigned graph Dc identity, name, generic parameters, underlying representation type, derived trait/operator list, and optional where refinement expression. (`2273`).
+    /// Declares an EM3 brand (isOpaque = false) or module-opaque type (isOpaque = true) with export visibility boolean, optional assigned graph Dc identity, optional name (absent in stripped canonical decompositions), generic parameters, underlying representation type, derived trait/operator list, and optional where refinement expression. (`2273`).
     BeginEm3NominalDecl,
     /// Terminates an EM3 nominal wrapper declaration begun by Dc 2273. (`2274`).
     EndEm3NominalDecl,
-    /// Declares a transparent structural type alias erased at compile time with export visibility boolean, optional assigned graph Dc identity, name, generic parameters, and target type expression. (`2275`).
+    /// Declares a transparent structural type alias erased at compile time with export visibility boolean, optional assigned graph Dc identity, optional name (absent in stripped canonical decompositions), generic parameters, and target type expression. (`2275`).
     BeginTypeAliasDecl,
     /// Terminates a type alias declaration begun by Dc 2275. (`2276`).
     EndTypeAliasDecl,
@@ -748,7 +748,7 @@ pub enum DcRole {
     BeginImplBlock,
     /// Terminates an impl block begun by Dc 2277. (`2278`).
     EndImplBlock,
-    /// Declares a compile-time-evaluated constant (const or shadowing reconst) with export visibility boolean, explicit-shadow boolean, optional assigned graph Dc identity, optional static type, identifier, and pure halting initializer. (`2279`).
+    /// Declares a compile-time-evaluated constant (const or shadowing reconst) with export visibility boolean, explicit-shadow boolean, optional assigned graph Dc identity, optional static type, optional identifier (absent in stripped canonical decompositions), and pure halting initializer. (`2279`).
     DeclareEm3Const,
     /// Forces compile-time evaluation of a pure, infallible, halting sub-expression (const { ... }). (`2280`).
     ConstEvalBlock,
@@ -776,7 +776,7 @@ pub enum DcRole {
     EnclosingScope,
     /// Resolves an associated item, static routine, or enum variant within a type, module, or super scope (Type::item, Enum::Variant, super::item), storing persistent graph Dcs across module boundaries. (`2292`).
     ScopedItemRef,
-    /// Invokes a routine, constructor, first-class function value, super, or static graph node with optional explicit generic type arguments and positional or named arguments. (`2293`).
+    /// Invokes a routine, constructor, first-class function value, super, rec, or static graph node with optional explicit generic type arguments and positional or named arguments. (`2293`).
     BeginEm3Call,
     /// Terminates an EM3 call begun by Dc 2293. (`2294`).
     EndEm3Call,
