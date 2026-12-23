@@ -38,7 +38,7 @@ Import/export/tests support columns take two space-separated levels: '<general> 
 2228661,437,Fatx16,FATX16,filesystem,@based_on(f432 & f436),,,,,,,,,,,
 2228662,438,Fatx32,FATX32,filesystem,@based_on(f434 & f436),,,,,,,,,,,
 2228663,439,FatPlus,FAT+,filesystem,,,,,,,,,,,,
-2228664,440,Fat16Pus,FAT16+,filesystem,@based_on(f432 & f439),,,,,,,,,,,
+2228664,440,Fat16Plus,FAT16+,filesystem,@based_on(f432 & f439),,,,,,,,,,,
 2228665,441,Fat32Plus,FAT32+,filesystem,@based_on(f434 & f439),,,,,,,,,,,
 2228666,442,Umsdos,UMSDOS,filesystem,,,,,,,,,,,,
 2228667,443,Uvfat,UVFAT,filesystem,,,,,,,,,,,,
