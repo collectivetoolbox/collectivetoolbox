@@ -1221,6 +1221,14 @@ pub(crate) fn maybe_hydrate_substitute_wasm_sha256_for_stagel_input(
                         &cand_target,
                         resolver,
                     );
+                    if super::bootstrap_bundler::has_distinct_alternate_primary_bundler(sg) {
+                        super::bootstrap_bundler::with_alternate_primary_bundler(|| {
+                            let _ = compile_system_substitute_target_wasm_bytes(
+                                &cand_target,
+                                resolver,
+                            );
+                        });
+                    }
                     if matches!(
                         cand_target.kind,
                         SystemWasmSubstituteTargetKind::StageLRoutineBytes

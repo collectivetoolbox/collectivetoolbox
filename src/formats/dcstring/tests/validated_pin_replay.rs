@@ -1322,12 +1322,8 @@ fn test_pinned_quota_instrumenter_ignores_head_plus_one_mutations() -> Result<()
         DcShorthand::from_global_id(8_590_058_656),
     ];
     mut_nodes.push(mut_node);
-    let mut_sg = std::sync::Arc::new(SeedGraphIndex::from_nodes(mut_nodes));
     let pinned_sg = std::sync::Arc::new(
-        SeedGraphIndex::from_nodes_at_most_recent(
-            mut_sg.nodes().to_vec(),
-            head_wm,
-        ),
+        SeedGraphIndex::from_nodes_at_most_recent(mut_nodes, head_wm),
     );
     let pinned_res = DatasetRuleResolver::from_seed_graph_arc(pinned_sg)?;
 

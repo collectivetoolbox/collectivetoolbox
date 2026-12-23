@@ -69,6 +69,50 @@ fn in_bootstrap_bundler_depth() -> bool {
     BOOTSTRAP_BUNDLER_DEPTH.with(std::cell::Cell::get) != 0
 }
 
+std::thread_local! {
+    static FORCE_ALTERNATE_PRIMARY_BUNDLER: std::cell::Cell<bool> =
+        const { std::cell::Cell::new(false) };
+}
+
+struct AlternatePrimaryBundlerGuard(bool);
+
+impl Drop for AlternatePrimaryBundlerGuard {
+    fn drop(&mut self) {
+        FORCE_ALTERNATE_PRIMARY_BUNDLER.with(|f| f.set(self.0));
+    }
+}
+
+pub(super) fn with_alternate_primary_bundler<R>(run: impl FnOnce() -> R) -> R {
+    let prev = FORCE_ALTERNATE_PRIMARY_BUNDLER.with(|f| {
+        let old = f.get();
+        f.set(true);
+        old
+    });
+    let _guard = AlternatePrimaryBundlerGuard(prev);
+    run()
+}
+
+fn force_alternate_primary_bundler() -> bool {
+    FORCE_ALTERNATE_PRIMARY_BUNDLER.with(std::cell::Cell::get)
+}
+
+pub(super) fn has_distinct_alternate_primary_bundler(
+    sg: &ctb_formats_dcdata::seed_graph::SeedGraphIndex,
+) -> bool {
+    if !sg.is_pure_bundled_system_snapshot() {
+        return false;
+    }
+    let Ok(head_sg) = ctb_formats_dcdata::SeedGraphIndex::shared() else {
+        return false;
+    };
+    if sg.system_block_most_recent_node_id()
+        == head_sg.system_block_most_recent_node_id()
+    {
+        return false;
+    }
+    matches!(resolve_primary_bundler_exports_from_sg(sg), Ok(Some(_)))
+}
+
 #[derive(Debug, Clone, Copy)]
 struct PrimaryBundlerExports {
     for_wasm_converter: DcChar,
@@ -661,8 +705,13 @@ fn run_primary_bundler_dcs_routine(
     resolver: &dyn SyntaxRuleResolver,
 ) -> Result<Option<Vec<DcChar>>> {
     let head_res_holder;
+    let use_sg_bundler = if force_alternate_primary_bundler() {
+        !snapshot_has_stable_bootstrap_bundlers(sg)
+    } else {
+        snapshot_has_stable_bootstrap_bundlers(sg)
+    };
     let (routine_dc, compile_res): (DcChar, &dyn SyntaxRuleResolver) =
-        if snapshot_has_stable_bootstrap_bundlers(sg)
+        if use_sg_bundler
             && let Some(ex) = resolve_primary_bundler_exports_from_sg(sg)?
         {
             (select(ex), resolver)
@@ -1045,7 +1094,7 @@ pub(super) fn compile_and_cache_graph_stager_dcs_routine_to_wasm_bytes(
 ) -> Result<Option<std::sync::Arc<Vec<u8>>>> {
     use ctb_storage_minimal::shorthand::DcShorthand;
 
-    type FastRoutineKey = ((u64, u128), u128);
+    type FastRoutineKey = ((u64, u128), u128, bool);
 
     static FAST_GRAPH_ROUTINE_WASM_CACHE: std::sync::OnceLock<
         std::sync::Mutex<
@@ -1075,7 +1124,11 @@ pub(super) fn compile_and_cache_graph_stager_dcs_routine_to_wasm_bytes(
         return Ok(None);
     }
 
-    let fast_key: FastRoutineKey = (seed_graph_cache_identity(sg), routine_gid);
+    let fast_key: FastRoutineKey = (
+        seed_graph_cache_identity(sg),
+        routine_gid,
+        force_alternate_primary_bundler(),
+    );
     let fast_cache = FAST_GRAPH_ROUTINE_WASM_CACHE.get_or_init(|| {
         std::sync::Mutex::new(std::collections::HashMap::new())
     });

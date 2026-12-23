@@ -643,12 +643,7 @@ impl SeedGraphIndex {
             snapshot: Arc<SeedGraphIndex>,
         }
 
-        const MAX_CUSTOM_PINNED_SG_CACHE_ENTRIES: usize =
-            if cfg!(target_pointer_width = "32") {
-                1
-            } else {
-                2
-            };
+        const MAX_CUSTOM_PINNED_SG_CACHE_ENTRIES: usize = 1;
         static CUSTOM_PINNED_SG_CACHE: OnceLock<
             std::sync::Mutex<VecDeque<CachedCustomPinnedSg>>,
         > = OnceLock::new();
@@ -930,12 +925,7 @@ impl SeedGraphIndex {
         let recover_graph =
             ctb_utilities::invocation_settings::get_settings().recover_graph;
 
-        const MAX_HISTORICAL_ASSET_SG_CACHE_ENTRIES: usize =
-            if cfg!(target_pointer_width = "32") {
-                2
-            } else {
-                3
-            };
+        const MAX_HISTORICAL_ASSET_SG_CACHE_ENTRIES: usize = 2;
         static HISTORICAL_ASSET_SG_CACHE: OnceLock<
             std::sync::Mutex<
                 std::collections::VecDeque<(u128, Arc<SeedGraphIndex>)>,

@@ -324,12 +324,7 @@ pub(crate) fn resolve_pinned_syntax_resolver(
                 resolver: Arc<DatasetRuleResolver>,
             }
 
-            const MAX_CUSTOM_PINNED_RESOLVER_CACHE_ENTRIES: usize =
-                if cfg!(target_pointer_width = "32") {
-                    1
-                } else {
-                    2
-                };
+            const MAX_CUSTOM_PINNED_RESOLVER_CACHE_ENTRIES: usize = 1;
             static CUSTOM_PINNED_RESOLVER_CACHE: OnceLock<
                 Mutex<VecDeque<CachedCustomPinnedResolver>>,
             > = OnceLock::new();
