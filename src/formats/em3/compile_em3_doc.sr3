@@ -1,0 +1,70 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: Pass 1 entry points converting `@EM3Syntax(Strict 3.0)` `.em3` DcTF
+: text into canonical EM3 Token Dcs (`Dc 2243..2244` + optional
+: `@pin` `Dc 1965..1966`), including the Gate G1 semantic
+: `Dc -> .em3 -> Dc` round-trip self-check
+: (`std/formats/em3/compile_em3_doc`).
+ns std/formats/em3/compile_em3_doc.
+use std/formats/em3/diag: em3Diag em3DiagKind em3DcsRes zeroSpan makeDiag }.
+use std/formats/em3/ast_expr: em3Module }.
+use std/formats/em3/parse_mod: pModRes parseStrictEm3Dcs }.
+use std/formats/em3/encode_expr: encodeEm3Module }.
+use std/formats/em3/decode_expr: decodeEm3Module }.
+use std/formats/em3/format_strict: formatEm3ModuleStrict }.
+
+: Pass 1: converts `@EM3Syntax(Strict 3.0)` `dcs` source into
+: canonical EM3 Token Dcs (`Dc 2243..2244` + optional `@pin`
+: `Dc 1965..1966`), never auto-stamping `Dc 641`.
+pub v/em3DcsRes/compileEm3StrictToDc dcs/src
+    match parseStrictEm3Dcs /src
+        case err em3Diag/d: em3DcsRes:err /d.
+        case ok em3Module/m:
+            em3DcsRes:ok conv dcs: encodeEm3Module /m.
+
+: Pass 1 with Gate G1 semantic self-check: verifies
+: `decode(encode(ast))` round-trips cleanly back to the exact same
+: canonical EM3 Token-Dc stream (`encode(decode(toks)) == toks`),
+: failing closed on any encoder/decoder mismatch.
+pub v/em3DcsRes/compileEm3StrictToDcChecked dcs/src
+    immu l/dc/toks
+        match parseStrictEm3Dcs /src
+            case err em3Diag/d: return em3DcsRes:err /d.
+            case ok em3Module/m: encodeEm3Module /m.
+    match decodeEm3Module /toks
+        case err error/_e:
+            return
+                em3DcsRes:err
+                    makeDiag em3DiagKind:unsupportedConstruct zeroSpan.
+        case ok em3Module/redec:
+            immu l/dc/reenc encodeEm3Module /redec.
+            if ne /reenc /toks
+                return
+                    em3DcsRes:err
+                        makeDiag em3DiagKind:unsupportedConstruct zeroSpan.
+            em3DcsRes:ok conv dcs: /toks.
+
+: Formats a Token-Dc EM3 module (`Dc 2243..2244`) into canonical
+: `@EM3Syntax(Strict 3.0)` source (`Dc -> .em3`).
+pub v/result/dcs/formatEm3DcToStrict dcs/toks
+    immu em3Module/m decodeEm3Module? conv l/dc: /toks.
+    result/dcs:ok formatEm3ModuleStrict /m.
