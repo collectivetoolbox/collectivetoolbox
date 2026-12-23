@@ -1269,11 +1269,12 @@ impl DcMstring {
         let frame_offset = self.inner.len();
         self.ensure_tail_state()?
             .advance_binary_frame(frame_offset)?;
-        #[expect(
-            clippy::expect_used,
-            reason = "usize is at most 64 bits and always fits into u64 on supported architectures"
-        )]
-        let len_u64 = u64::try_from(data.len()).expect("usize fits into u64");
+        let len_u64 = u64::try_from(data.len()).map_err(|_| {
+            DcMixedError::SizeOverflow {
+                offset: frame_offset,
+                size: u128::MAX,
+            }
+        })?;
         self.write_encapsulation_header(TYPE_BINARY_METADATA, len_u64, None);
         self.inner.extend_from_slice(&0u128.to_be_bytes());
         self.inner.extend_from_slice(data);
