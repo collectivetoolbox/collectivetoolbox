@@ -25,8 +25,7 @@
 ns std/formats/em3/lower_env.
 use std/dctf: dcFormatId dcShortId }.
 use std/dcs: cat }.
-use std/formats/stager/ast: srType srTopDecl srRoutineDecl srModule }.
-use std/formats/stager/decode: decodeModuleFromDcTokens }.
+use std/formats/stager/decode_prim: shortSidAt }.
 use std/formats/em3/ast:
     em3Sym em3SyntaxHdr em3Type em3TypeKind em3IntLit em3GenericParam
     em3GenericAppData
@@ -326,6 +325,39 @@ v/s/implTargetName em3Type/ty
         case genericApp em3GenericAppData/ga: symToS field /ga base:.
         else "".
 
+: Scans `pub` routine names directly from a raw StageL 3 (`Dc 2192`)
+: or StageR 3 (`Dc 2221`) Token-Dc module without pulling the full
+: `std/formats/stager/decode` parser into `f1685`.
+: @dc l8590107446
+v/l/s/scanPassThroughPubRoutines l/dc/toks
+    let buf/s/out bufNew s: u64:8.
+    immu u64/n len /toks.
+    let u64/i u64:0.
+    while lt /i /n
+        immu b/isPubFn
+            and
+                eq shortSidAt /toks /i } u32:2203
+                eq shortSidAt /toks wrapAdd /i u64:1 } } u32:517.
+        if /isPubFn
+            let u64/j wrapAdd /i u64:2.
+            while and lt /j /n } ne shortSidAt /toks /j } u32:270
+                set /j wrapAdd /j u64:1.
+            if lt /j /n
+                immu u64/start wrapAdd /j u64:1.
+                let u64/k /start.
+                while and lt /k /n } ne shortSidAt /toks /k } u32:271
+                    set /k wrapAdd /k u64:1.
+                match slice /toks /start /k
+                    case some l/dc/sl:
+                        bufPush /out sFromDcs conv dcs: /sl.
+                    case none: nop.
+                set /i wrapAdd /k u64:1.
+            else
+                set /i wrapAdd /i u64:1.
+        else
+            set /i wrapAdd /i u64:1.
+    bufFreeze /out.
+
 : Builds the cross-module [`em3LowerEnv`] from pass-through StageL/R
 : modules and all EM3 modules in the bundled stream.
 : @dc l8590099610
@@ -337,15 +369,8 @@ pub v/result/em3LowerEnv/buildLowerEnv l/l/dc/passthroughMods
     let buf/em3ImplMethod/ims bufNew em3ImplMethod: u64:16.
     let buf/s/srImps bufNew s: u64:16.
     foreach l/dc/pm: /passthroughMods
-        match decodeModuleFromDcTokens /pm
-            case ok srModule/sm:
-                foreach srTopDecl/td: field /sm items:
-                    match /td
-                        case routine srRoutineDecl/rd:
-                            if field /rd isPub:
-                                bufPush /srImps field /rd name:.
-                        else nop.
-            case err error/_e: nop.
+        foreach s/pn: scanPassThroughPubRoutines /pm
+            bufPush /srImps /pn.
     foreach em3Module/m: /em3Mods
         immu b/_ok validateStrict30Header? field /m syntaxHdr:.
         foreach em3ModItem/it: field /m items:

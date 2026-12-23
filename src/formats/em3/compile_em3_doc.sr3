@@ -77,3 +77,13 @@ pub v/em3DcsRes/compileEm3StrictToDcChecked dcs/src
 pub v/result/dcs/formatEm3DcToStrict dcs/toks
     immu em3Module/m decodeEm3Module? conv l/dc: /toks.
     result/dcs:ok formatEm3ModuleStrict /m.
+
+: Standalone `(dcs -> dcs)` Pass 1 entry point (with `Dc -> .em3 ->
+: Dc`
+: self-check): returns canonical `Dc 2243..2244` tokens or empty `dcs`
+: on any Strict 3.0 lex/parse/round-trip failure.
+: @dc l8590107444
+pub v/dcs/compileEm3StrictToDcCheckedDcs dcs/src
+    match compileEm3StrictToDcChecked /src
+        case ok dcs/toks: /toks.
+        case err em3Diag/_d: conv dcs: l/dc: }.

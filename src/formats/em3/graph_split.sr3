@@ -871,3 +871,12 @@ pub v/b/auditNoCrossNodeStringLeaks l/dc/toks
                 return false.
         set /i wrapAdd /i u64:1.
     true.
+
+: Standalone `(dcs -> dcs)` Gate G2 auditor returning `"OK"` iff
+: `toks` has zero cross-node `Dc 270..271` string leaks, else
+: `"LEAK"`.
+: @dc l8590107445
+pub v/dcs/auditNoCrossNodeStringLeaksDcs dcs/toks
+    if auditNoCrossNodeStringLeaks conv l/dc: /toks
+        return dcsFromS "OK".
+    dcsFromS "LEAK".
