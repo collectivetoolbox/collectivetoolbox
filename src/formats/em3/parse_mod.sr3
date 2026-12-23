@@ -597,318 +597,337 @@ v/pItemRes/parseEnumDecl l/sTok/toks u64/pos b/isPub b/isInd
 
 : Parses `brand`/`opaque`, `alias`, `impl`, `const`/`reconst`, or
 : `test [label] { ... }`.
+: Parses `brand` or `opaque` nominal declaration.
+: @dc l8590107517
+v/pItemRes/parseNominalDecl l/sTok/toks u64/pos b/isPub option/dc/dcId
+        option/dcs/doc em3Span/sp
+    immu b/isOp isKwAt /toks /pos b"opaque".
+    let u64/p wrapAdd /pos u64:1.
+    immu dcs/nm
+        match field tokAt /toks /p } kind:
+            case ident dcs/s: /s.
+            else
+                return
+                    pItemRes:err
+                        makeDiag
+                            em3DiagKind:expectedIdentifier
+                            field tokAt /toks /p } span:.
+    set /p wrapAdd /p u64:1.
+    immu pGenStep/gs
+        match parseGenericParams /toks /p
+            case err em3Diag/d: return pItemRes:err /d.
+            case ok pGenStep/s: /s.
+    set /p field /gs pos:.
+    match field tokAt /toks /p } kind:
+        case eq: set /p wrapAdd /p u64:1.
+        else
+            return
+                pItemRes:err
+                    makeDiag
+                        em3DiagKind:unexpectedToken
+                        field tokAt /toks /p } span:.
+    immu pTypeStep/rt
+        match parseType /toks /p
+            case err em3Diag/d: return pItemRes:err /d.
+            case ok pTypeStep/s: /s.
+    set /p field /rt pos:.
+    let l/em3Expr/whB l/em3Expr: }.
+    if isKwAt /toks /p b"where"
+        match parseExpr /toks wrapAdd /p u64:1
+            case err em3Diag/d: return pItemRes:err /d.
+            case ok pExprStep/we:
+                set /whB l/em3Expr: field /we val: } }.
+                set /p field /we pos:.
+    match field tokAt /toks /p } kind:
+        case semi: set /p wrapAdd /p u64:1.
+        else nop.
+    pItemRes:ok
+        structNew pItemStep:
+            val:
+                em3ModItem:nominalDecl
+                    structNew em3NominalDecl:
+                        isPub: /isPub
+                        isOpaque: /isOp
+                        dcId: /dcId
+                        name: em3Sym:ident /nm
+                        generics: field /gs val:
+                        reprType: field /rt val:
+                        derives: l/dc: }
+                        whereBox: /whB
+                        docText: /doc
+                        span: /sp
+                    }
+            pos: /p
+        }.
+
+: Parses `alias` type declaration.
+: @dc l8590107518
+v/pItemRes/parseAliasDecl l/sTok/toks u64/pos b/isPub option/dc/dcId
+        option/dcs/doc em3Span/sp
+    let u64/p wrapAdd /pos u64:1.
+    immu dcs/nm
+        match field tokAt /toks /p } kind:
+            case ident dcs/s: /s.
+            else
+                return
+                    pItemRes:err
+                        makeDiag
+                            em3DiagKind:expectedIdentifier
+                            field tokAt /toks /p } span:.
+    set /p wrapAdd /p u64:1.
+    immu pGenStep/gs
+        match parseGenericParams /toks /p
+            case err em3Diag/d: return pItemRes:err /d.
+            case ok pGenStep/s: /s.
+    set /p field /gs pos:.
+    match field tokAt /toks /p } kind:
+        case eq: set /p wrapAdd /p u64:1.
+        else
+            return
+                pItemRes:err
+                    makeDiag
+                        em3DiagKind:unexpectedToken
+                        field tokAt /toks /p } span:.
+    immu pTypeStep/tt
+        match parseType /toks /p
+            case err em3Diag/d: return pItemRes:err /d.
+            case ok pTypeStep/s: /s.
+    set /p field /tt pos:.
+    match field tokAt /toks /p } kind:
+        case semi: set /p wrapAdd /p u64:1.
+        else nop.
+    pItemRes:ok
+        structNew pItemStep:
+            val:
+                em3ModItem:aliasDecl
+                    structNew em3AliasDecl:
+                        isPub: /isPub
+                        dcId: /dcId
+                        name: em3Sym:ident /nm
+                        generics: field /gs val:
+                        targetType: field /tt val:
+                        docText: /doc
+                        span: /sp
+                    }
+            pos: /p
+        }.
+
+: Parses `impl` block declaration.
+: @dc l8590107519
+v/pItemRes/parseImplDecl l/sTok/toks u64/pos em3Span/sp
+    let u64/p wrapAdd /pos u64:1.
+    immu pGenStep/gs
+        match parseGenericParams /toks /p
+            case err em3Diag/d: return pItemRes:err /d.
+            case ok pGenStep/s: /s.
+    set /p field /gs pos:.
+    immu pTypeStep/t1
+        match parseType /toks /p
+            case err em3Diag/d: return pItemRes:err /d.
+            case ok pTypeStep/s: /s.
+    set /p field /t1 pos:.
+    let option/em3Type/tr option/em3Type:none.
+    let em3Type/tgt field /t1 val:.
+    if isKwAt /toks /p b"for"
+        set /tr option/em3Type:some field /t1 val:.
+        match parseType /toks wrapAdd /p u64:1
+            case err em3Diag/d: return pItemRes:err /d.
+            case ok pTypeStep/t2:
+                set /tgt field /t2 val:.
+                set /p field /t2 pos:.
+    match field tokAt /toks /p } kind:
+        case lBrace: set /p wrapAdd /p u64:1.
+        else
+            return
+                pItemRes:err
+                    makeDiag
+                        em3DiagKind:unexpectedToken
+                        field tokAt /toks /p } span:.
+    let buf/em3FnDecl/ms bufNew em3FnDecl: u64:4.
+    while
+        match field tokAt /toks /p } kind:
+            case rBrace: false.
+            case eof: false.
+            else true.
+        immu declMetaStep/mm collectDeclMeta /toks /p.
+        set /p field /mm pos:.
+        let b/mpub false.
+        let b/mstat false.
+        let b/mmut false.
+        if isKwAt /toks /p b"pub"
+            set /mpub true.
+            set /p wrapAdd /p u64:1.
+        if isKwAt /toks /p b"static"
+            set /mstat true.
+            set /p wrapAdd /p u64:1.
+        if isKwAt /toks /p b"mut"
+            set /mmut true.
+            set /p wrapAdd /p u64:1.
+        if not isKwAt /toks /p b"fn"
+            return
+                pItemRes:err
+                    makeDiag
+                        em3DiagKind:unexpectedToken
+                        field tokAt /toks /p } span:.
+        immu em3Span/msp field tokAt /toks /p } span:.
+        match
+            parseFnDecl /toks
+                wrapAdd /p u64:1
+                /mpub
+                field /mm dcId:
+                field /mm doc:
+                /mstat
+                /mmut
+                /msp
+            case err em3Diag/d: return pItemRes:err /d.
+            case ok pFnStep/fs:
+                bufPush /ms field /fs val:.
+                set /p field /fs pos:.
+    match field tokAt /toks /p } kind:
+        case rBrace:
+            pItemRes:ok
+                structNew pItemStep:
+                    val:
+                        em3ModItem:implDecl
+                            structNew em3ImplDecl:
+                                generics: field /gs val:
+                                traitType: /tr
+                                targetType: /tgt
+                                methods: bufFreeze /ms
+                                span: /sp
+                            }
+                    pos: wrapAdd /p u64:1
+                }.
+        else
+            pItemRes:err
+                makeDiag
+                    em3DiagKind:unclosedDelimiter
+                    field tokAt /toks /p } span:.
+
+: Parses `const` / `reconst` declaration.
+: @dc l8590107520
+v/pItemRes/parseConstDecl l/sTok/toks u64/pos b/isPub option/dc/dcId
+        option/dcs/doc em3Span/sp
+    immu b/isSh isKwAt /toks /pos b"reconst".
+    let u64/p wrapAdd /pos u64:1.
+    let option/em3Type/cty option/em3Type:none.
+    match field tokAt /toks /p } kind:
+        case dollarIdent dcs/_s: nop.
+        else
+            match parseType /toks /p
+                case err em3Diag/d: return pItemRes:err /d.
+                case ok pTypeStep/ts:
+                    set /cty option/em3Type:some field /ts val:.
+                    set /p field /ts pos:.
+    immu dcs/cnm
+        match field tokAt /toks /p } kind:
+            case dollarIdent dcs/s: /s.
+            case ident dcs/s: /s.
+            else
+                return
+                    pItemRes:err
+                        makeDiag
+                            em3DiagKind:expectedIdentifier
+                            field tokAt /toks /p } span:.
+    set /p wrapAdd /p u64:1.
+    match field tokAt /toks /p } kind:
+        case eq: set /p wrapAdd /p u64:1.
+        else
+            return
+                pItemRes:err
+                    makeDiag
+                        em3DiagKind:unexpectedToken
+                        field tokAt /toks /p } span:.
+    immu pExprStep/inE
+        match parseExpr /toks /p
+            case err em3Diag/d: return pItemRes:err /d.
+            case ok pExprStep/s: /s.
+    set /p field /inE pos:.
+    match field tokAt /toks /p } kind:
+        case semi: set /p wrapAdd /p u64:1.
+        else nop.
+    pItemRes:ok
+        structNew pItemStep:
+            val:
+                em3ModItem:constDecl
+                    structNew em3ConstDecl:
+                        isPub: /isPub
+                        isShadow: /isSh
+                        dcId: /dcId
+                        ty: /cty
+                        name: em3Sym:ident /cnm
+                        initBox: l/em3Expr: field /inE val: } }
+                        docText: /doc
+                        span: /sp
+                    }
+            pos: /p
+        }.
+
+: Parses module-level `test [label] { ... }` block.
+: @dc l8590107521
+v/pItemRes/parseTestBlockDecl l/sTok/toks u64/pos em3Span/sp
+    let u64/p wrapAdd /pos u64:1.
+    let option/dcs/lb option/dcs:none.
+    match field tokAt /toks /p } kind:
+        case strLit dcs/s:
+            set /lb option/dcs:some /s.
+            set /p wrapAdd /p u64:1.
+        case ident dcs/s:
+            set /lb option/dcs:some /s.
+            set /p wrapAdd /p u64:1.
+        else nop.
+    match field tokAt /toks /p } kind:
+        case lBrace: set /p wrapAdd /p u64:1.
+        else
+            return
+                pItemRes:err
+                    makeDiag
+                        em3DiagKind:unexpectedToken
+                        field tokAt /toks /p } span:.
+    let buf/em3ModItem/its bufNew em3ModItem: u64:4.
+    while
+        match field tokAt /toks /p } kind:
+            case rBrace: false.
+            case eof: false.
+            else true.
+        match parseModItem /toks /p
+            case err em3Diag/d: return pItemRes:err /d.
+            case ok pItemStep/it:
+                bufPush /its field /it val:.
+                set /p field /it pos:.
+    match field tokAt /toks /p } kind:
+        case rBrace:
+            pItemRes:ok
+                structNew pItemStep:
+                    val:
+                        em3ModItem:testBlock
+                            structNew em3ModTestBlock:
+                                label: /lb
+                                items: bufFreeze /its
+                                span: /sp
+                            }
+                    pos: wrapAdd /p u64:1
+                }.
+        else
+            pItemRes:err
+                makeDiag
+                    em3DiagKind:unclosedDelimiter
+                    field tokAt /toks /p } span:.
+
 : @dc l8590099771
 v/pItemRes/parseOtherDecl l/sTok/toks u64/pos b/isPub option/dc/dcId
         option/dcs/doc em3Span/sp
-    let u64/p /pos.
-    if or isKwAt /toks /p b"brand" } isKwAt /toks /p b"opaque"
-        immu b/isOp isKwAt /toks /p b"opaque".
-        set /p wrapAdd /p u64:1.
-        immu dcs/nm
-            match field tokAt /toks /p } kind:
-                case ident dcs/s: /s.
-                else
-                    return
-                        pItemRes:err
-                            makeDiag
-                                em3DiagKind:expectedIdentifier
-                                field tokAt /toks /p } span:.
-        set /p wrapAdd /p u64:1.
-        immu pGenStep/gs
-            match parseGenericParams /toks /p
-                case err em3Diag/d: return pItemRes:err /d.
-                case ok pGenStep/s: /s.
-        set /p field /gs pos:.
-        match field tokAt /toks /p } kind:
-            case eq: set /p wrapAdd /p u64:1.
-            else
-                return
-                    pItemRes:err
-                        makeDiag
-                            em3DiagKind:unexpectedToken
-                            field tokAt /toks /p } span:.
-        immu pTypeStep/rt
-            match parseType /toks /p
-                case err em3Diag/d: return pItemRes:err /d.
-                case ok pTypeStep/s: /s.
-        set /p field /rt pos:.
-        let l/em3Expr/whB l/em3Expr: }.
-        if isKwAt /toks /p b"where"
-            match parseExpr /toks wrapAdd /p u64:1
-                case err em3Diag/d: return pItemRes:err /d.
-                case ok pExprStep/we:
-                    set /whB l/em3Expr: field /we val: } }.
-                    set /p field /we pos:.
-        match field tokAt /toks /p } kind:
-            case semi: set /p wrapAdd /p u64:1.
-            else nop.
-        return
-            pItemRes:ok
-                structNew pItemStep:
-                    val:
-                        em3ModItem:nominalDecl
-                            structNew em3NominalDecl:
-                                isPub: /isPub
-                                isOpaque: /isOp
-                                dcId: /dcId
-                                name: em3Sym:ident /nm
-                                generics: field /gs val:
-                                reprType: field /rt val:
-                                derives: l/dc: }
-                                whereBox: /whB
-                                docText: /doc
-                                span: /sp
-                            }
-                    pos: /p
-                }.
-    if isKwAt /toks /p b"alias"
-        set /p wrapAdd /p u64:1.
-        immu dcs/nm
-            match field tokAt /toks /p } kind:
-                case ident dcs/s: /s.
-                else
-                    return
-                        pItemRes:err
-                            makeDiag
-                                em3DiagKind:expectedIdentifier
-                                field tokAt /toks /p } span:.
-        set /p wrapAdd /p u64:1.
-        immu pGenStep/gs
-            match parseGenericParams /toks /p
-                case err em3Diag/d: return pItemRes:err /d.
-                case ok pGenStep/s: /s.
-        set /p field /gs pos:.
-        match field tokAt /toks /p } kind:
-            case eq: set /p wrapAdd /p u64:1.
-            else
-                return
-                    pItemRes:err
-                        makeDiag
-                            em3DiagKind:unexpectedToken
-                            field tokAt /toks /p } span:.
-        immu pTypeStep/tt
-            match parseType /toks /p
-                case err em3Diag/d: return pItemRes:err /d.
-                case ok pTypeStep/s: /s.
-        set /p field /tt pos:.
-        match field tokAt /toks /p } kind:
-            case semi: set /p wrapAdd /p u64:1.
-            else nop.
-        return
-            pItemRes:ok
-                structNew pItemStep:
-                    val:
-                        em3ModItem:aliasDecl
-                            structNew em3AliasDecl:
-                                isPub: /isPub
-                                dcId: /dcId
-                                name: em3Sym:ident /nm
-                                generics: field /gs val:
-                                targetType: field /tt val:
-                                docText: /doc
-                                span: /sp
-                            }
-                    pos: /p
-                }.
-    if isKwAt /toks /p b"impl"
-        set /p wrapAdd /p u64:1.
-        immu pGenStep/gs
-            match parseGenericParams /toks /p
-                case err em3Diag/d: return pItemRes:err /d.
-                case ok pGenStep/s: /s.
-        set /p field /gs pos:.
-        immu pTypeStep/t1
-            match parseType /toks /p
-                case err em3Diag/d: return pItemRes:err /d.
-                case ok pTypeStep/s: /s.
-        set /p field /t1 pos:.
-        let option/em3Type/tr option/em3Type:none.
-        let em3Type/tgt field /t1 val:.
-        if isKwAt /toks /p b"for"
-            set /tr option/em3Type:some field /t1 val:.
-            match parseType /toks wrapAdd /p u64:1
-                case err em3Diag/d: return pItemRes:err /d.
-                case ok pTypeStep/t2:
-                    set /tgt field /t2 val:.
-                    set /p field /t2 pos:.
-        match field tokAt /toks /p } kind:
-            case lBrace: set /p wrapAdd /p u64:1.
-            else
-                return
-                    pItemRes:err
-                        makeDiag
-                            em3DiagKind:unexpectedToken
-                            field tokAt /toks /p } span:.
-        let buf/em3FnDecl/ms bufNew em3FnDecl: u64:4.
-        while
-            match field tokAt /toks /p } kind:
-                case rBrace: false.
-                case eof: false.
-                else true.
-            immu declMetaStep/mm collectDeclMeta /toks /p.
-            set /p field /mm pos:.
-            let b/mpub false.
-            let b/mstat false.
-            let b/mmut false.
-            if isKwAt /toks /p b"pub"
-                set /mpub true.
-                set /p wrapAdd /p u64:1.
-            if isKwAt /toks /p b"static"
-                set /mstat true.
-                set /p wrapAdd /p u64:1.
-            if isKwAt /toks /p b"mut"
-                set /mmut true.
-                set /p wrapAdd /p u64:1.
-            if not isKwAt /toks /p b"fn"
-                return
-                    pItemRes:err
-                        makeDiag
-                            em3DiagKind:unexpectedToken
-                            field tokAt /toks /p } span:.
-            immu em3Span/msp field tokAt /toks /p } span:.
-            match
-                parseFnDecl /toks
-                    wrapAdd /p u64:1
-                    /mpub
-                    field /mm dcId:
-                    field /mm doc:
-                    /mstat
-                    /mmut
-                    /msp
-                case err em3Diag/d: return pItemRes:err /d.
-                case ok pFnStep/fs:
-                    bufPush /ms field /fs val:.
-                    set /p field /fs pos:.
-        match field tokAt /toks /p } kind:
-            case rBrace:
-                return
-                    pItemRes:ok
-                        structNew pItemStep:
-                            val:
-                                em3ModItem:implDecl
-                                    structNew em3ImplDecl:
-                                        generics: field /gs val:
-                                        traitType: /tr
-                                        targetType: /tgt
-                                        methods: bufFreeze /ms
-                                        span: /sp
-                                    }
-                            pos: wrapAdd /p u64:1
-                        }.
-            else
-                return
-                    pItemRes:err
-                        makeDiag
-                            em3DiagKind:unclosedDelimiter
-                            field tokAt /toks /p } span:.
-    if or isKwAt /toks /p b"const" } isKwAt /toks /p b"reconst"
-        immu b/isSh isKwAt /toks /p b"reconst".
-        set /p wrapAdd /p u64:1.
-        let option/em3Type/cty option/em3Type:none.
-        match field tokAt /toks /p } kind:
-            case dollarIdent dcs/_s: nop.
-            else
-                match parseType /toks /p
-                    case err em3Diag/d: return pItemRes:err /d.
-                    case ok pTypeStep/ts:
-                        set /cty option/em3Type:some field /ts val:.
-                        set /p field /ts pos:.
-        immu dcs/cnm
-            match field tokAt /toks /p } kind:
-                case dollarIdent dcs/s: /s.
-                case ident dcs/s: /s.
-                else
-                    return
-                        pItemRes:err
-                            makeDiag
-                                em3DiagKind:expectedIdentifier
-                                field tokAt /toks /p } span:.
-        set /p wrapAdd /p u64:1.
-        match field tokAt /toks /p } kind:
-            case eq: set /p wrapAdd /p u64:1.
-            else
-                return
-                    pItemRes:err
-                        makeDiag
-                            em3DiagKind:unexpectedToken
-                            field tokAt /toks /p } span:.
-        immu pExprStep/inE
-            match parseExpr /toks /p
-                case err em3Diag/d: return pItemRes:err /d.
-                case ok pExprStep/s: /s.
-        set /p field /inE pos:.
-        match field tokAt /toks /p } kind:
-            case semi: set /p wrapAdd /p u64:1.
-            else nop.
-        return
-            pItemRes:ok
-                structNew pItemStep:
-                    val:
-                        em3ModItem:constDecl
-                            structNew em3ConstDecl:
-                                isPub: /isPub
-                                isShadow: /isSh
-                                dcId: /dcId
-                                ty: /cty
-                                name: em3Sym:ident /cnm
-                                initBox:
-                                    l/em3Expr: field /inE val: } }
-                                docText: /doc
-                                span: /sp
-                            }
-                    pos: /p
-                }.
-    if isKwAt /toks /p b"test"
-        set /p wrapAdd /p u64:1.
-        let option/dcs/lb option/dcs:none.
-        match field tokAt /toks /p } kind:
-            case strLit dcs/s:
-                set /lb option/dcs:some /s.
-                set /p wrapAdd /p u64:1.
-            case ident dcs/s:
-                set /lb option/dcs:some /s.
-                set /p wrapAdd /p u64:1.
-            else nop.
-        match field tokAt /toks /p } kind:
-            case lBrace: set /p wrapAdd /p u64:1.
-            else
-                return
-                    pItemRes:err
-                        makeDiag
-                            em3DiagKind:unexpectedToken
-                            field tokAt /toks /p } span:.
-        let buf/em3ModItem/its bufNew em3ModItem: u64:4.
-        while
-            match field tokAt /toks /p } kind:
-                case rBrace: false.
-                case eof: false.
-                else true.
-            match parseModItem /toks /p
-                case err em3Diag/d: return pItemRes:err /d.
-                case ok pItemStep/it:
-                    bufPush /its field /it val:.
-                    set /p field /it pos:.
-        match field tokAt /toks /p } kind:
-            case rBrace:
-                return
-                    pItemRes:ok
-                        structNew pItemStep:
-                            val:
-                                em3ModItem:testBlock
-                                    structNew em3ModTestBlock:
-                                        label: /lb
-                                        items: bufFreeze /its
-                                        span: /sp
-                                    }
-                            pos: wrapAdd /p u64:1
-                        }.
-            else
-                return
-                    pItemRes:err
-                        makeDiag
-                            em3DiagKind:unclosedDelimiter
-                            field tokAt /toks /p } span:.
-    match parseStmt /toks /p
+    if or isKwAt /toks /pos b"brand" } isKwAt /toks /pos b"opaque"
+        return parseNominalDecl /toks /pos /isPub /dcId /doc /sp.
+    if isKwAt /toks /pos b"alias"
+        return parseAliasDecl /toks /pos /isPub /dcId /doc /sp.
+    if isKwAt /toks /pos b"impl"
+        return parseImplDecl /toks /pos /sp.
+    if or isKwAt /toks /pos b"const" } isKwAt /toks /pos b"reconst"
+        return parseConstDecl /toks /pos /isPub /dcId /doc /sp.
+    if isKwAt /toks /pos b"test"
+        return parseTestBlockDecl /toks /pos /sp.
+    match parseStmt /toks /pos
         case err em3Diag/d: pItemRes:err /d.
         case ok pExprStep/st:
             let u64/np field /st pos:.

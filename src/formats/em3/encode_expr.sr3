@@ -409,6 +409,14 @@ pub v/l/dc/emitEm3Expr em3Expr/expr
             bufPush /out /dcFrameSubdocumentOp.
             bufExtend /out emitReqBoxExpr field /fd valBox:.
             bufExtend /out emitOptBoxExpr field /fd optsBox:.
+        else bufExtend /out emitEm3ExprMore /expr.
+    bufFreeze /out.
+
+: Appends control-flow, binding, and local-declaration [`em3Expr`]s.
+: @dc l8590107513
+v/l/dc/emitEm3ExprMore em3Expr/expr
+    let buf/dc/out bufNew dc: u64:16.
+    match field /expr kind:
         case assign em3AssignData/ad:
             bufExtend /out emitAssignExpr /ad.
         case bind em3BindData/bd: bufExtend /out emitBindExpr /bd.
@@ -493,6 +501,7 @@ pub v/l/dc/emitEm3Expr em3Expr/expr
         case presentHint dcs/h:
             bufPush /out /dcSourcePresentationHint.
             bufExtend /out emitTypedLitDcs /dcTypeString /h.
+        else nop.
     bufFreeze /out.
 
 : Appends a `Dc 2293..2294` call expression.

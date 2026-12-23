@@ -1946,6 +1946,12 @@ v/pExprRes/parseIdentPrimary l/sTok/toks dcs/nm em3Span/sp u64/pos
             else
                 return
                     errTokAt /toks /pos em3DiagKind:unexpectedToken.
+    parseIdentCallOrScoped /toks /nm /sp /pos.
+
+: Parses `r/[]`, `Name::Member`, or `Name[/<T>](args...)`.
+: @dc l8590107516
+v/pExprRes/parseIdentCallOrScoped l/sTok/toks dcs/nm em3Span/sp
+        u64/pos
     if
         and
             dcsEqAsciiIgnoreCase /nm b"r"
