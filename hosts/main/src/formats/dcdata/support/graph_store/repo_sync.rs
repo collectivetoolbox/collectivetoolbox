@@ -397,7 +397,7 @@ pub(super) fn plan_csv_reconciliation_items_for_repo(
 )> {
     let prov_map = NodeProvenanceMap::default();
 
-    let data_dir = repo_root.join("src/formats/dcdata/data-src");
+    let data_dir = repo_root.join("assets/dcdata");
     let categories_dir = data_dir.join("categories");
     let formats_dir = categories_dir.join("formats");
     let scripts_path = data_dir.join("README.scripts.csv");

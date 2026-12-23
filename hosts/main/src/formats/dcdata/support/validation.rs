@@ -65,7 +65,7 @@ pub fn validate_all_data_tables_embedded() -> ValidationReport {
         Err(e) => {
             let mut report = ValidationReport::new();
             report.add_error(
-                "src/formats/dcdata/data-src",
+                "assets/dcdata",
                 None,
                 None,
                 format!("Could not locate repository root: {e}"),
@@ -94,7 +94,7 @@ pub fn validate_all_data_tables_from_repo_with_options(
     if let Err(error) = crate::updater::validate_category_allocations(repo_root)
     {
         report.add_error(
-            "src/formats/dcdata/data-src",
+            "assets/dcdata",
             None,
             None,
             format!("Invalid block reservations or ID assignments: {error:#}"),
@@ -130,7 +130,7 @@ pub fn validate_all_data_tables_from_repo_with_options(
             None,
             None,
             "Could not locate README.scripts.csv on disk",
-            Some("Ensure file exists in src/formats/dcdata/data-src/"),
+            Some("Ensure file exists in assets/dcdata/"),
         );
         return report;
     };
@@ -174,7 +174,7 @@ pub fn validate_all_data_tables_from_repo_with_options(
             None,
             None,
             "Could not locate README-decompositions.csv on disk",
-            Some("Ensure file exists in src/formats/dcdata/data-src/"),
+            Some("Ensure file exists in assets/dcdata/"),
         );
         HashSet::new()
     };
@@ -263,14 +263,14 @@ pub fn validate_all_data_tables_from_repo_with_options(
             None,
             None,
             "Could not locate README-named-types.csv on disk",
-            Some("Ensure file exists in src/formats/dcdata/data-src/"),
+            Some("Ensure file exists in assets/dcdata/"),
         );
     }
 
     // 8. Validate StageL 3 PSR-4 files, `: @dc` graph bindings, and Gate 4 `.WASM` boundaries
     crate::support::stagel_dc_alloc::validate_stagel_and_system_graph_in_repo_with_options(
         repo_root,
-        &repo_root.join("src/formats/dcdata/data-src"),
+        &repo_root.join("assets/dcdata"),
         &known_dc_ids,
         &known_format_ids,
         Some(&format_registry),

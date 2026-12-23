@@ -1134,7 +1134,7 @@ mod tests {
         );
         let mut ok_report = ValidationReport::default();
         let (staged_impls, _) = crate::wat::load_staged_dc_impls(
-            &repo_root.join("src/formats/dcdata/data-src"),
+            &repo_root.join("assets/dcdata"),
         )?;
         let stage0_targets: HashSet<_> = staged_impls
             .into_iter()
@@ -1468,7 +1468,7 @@ mod tests {
             .and_then(Path::parent)
             .and_then(Path::parent)
             .context("Failed to locate repository root")?;
-        let data_src_dir = manifest_dir.join("data-src");
+        let data_src_dir = manifest_dir.join("../../../../../assets/dcdata");
         let categories_dir = data_src_dir.join("categories");
         let formats_dir = categories_dir.join("formats");
         let graph_dir = repo_root.join("assets/data/graph");

@@ -939,7 +939,7 @@ impl ImplStage {
 /// Resolves the directory containing `bootstrap/` and `src/` from either a
 /// repository root or the `assets/dcdata` directory.
 #[must_use]
-pub(crate) fn impl_source_root(data_or_repo_dir: &Path) -> PathBuf {
+pub(crate) fn impl_source_root(data_or_repo_dir: &Path) -> std::path::PathBuf {
     if data_or_repo_dir.file_name().is_some_and(|n| n == "dcdata")
         && let Some(assets_dir) = data_or_repo_dir.parent()
         && assets_dir.file_name().is_some_and(|n| n == "assets")
@@ -1219,6 +1219,13 @@ pub fn load_staged_dc_impls_with_compiler(
 
     let impl_root = impl_source_root(data_dir);
     for stage in ImplStage::ALL {
+        // Namespace stages (`bootstrap/stage2/`, `bootstrap/stage3/`, `src/`)
+        // hold PSR-4 module trees directly and are discovered via
+        // `discover_stagel_namespace_files`; only `bootstrap/stage1/` holds
+        // standalone Dc-stem `.wat` files.
+        if stage != ImplStage::Stage0 {
+            continue;
+        }
         let dir_path = impl_root.join(stage.dir_name());
         if !dir_path.exists() {
             continue;

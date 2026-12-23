@@ -1334,7 +1334,7 @@ pub v/result/u32/step tag/t u32/x
 
         let stage1_root = std::path::Path::new(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/data-src/stage_1_impls"
+            "/../../../../../bootstrap/stage2"
         ));
         let mut sl3_paths = Vec::new();
         collect_sl3_files_recursive(stage1_root, &mut sl3_paths);
@@ -1546,7 +1546,7 @@ pub v/b/verifySlurpy
         // 3. Lowering via working-tree `bootstrap/stage2/stager3_to_stagel3.sl3`.
         let sg = SeedGraphIndex::shared().expect("seed graph");
         let data_src_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("data-src");
+            .join("../../../../..");
         let stager3_files = [
             "bootstrap/stage2/stager3_to_stagel3/types.sl3",
             "bootstrap/stage2/stager3_to_stagel3/parse_expr.sl3",
@@ -1702,12 +1702,12 @@ pub v/b/verifySlurpy
 
         let data_src = std::path::Path::new(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/data-src"
+            "/../../../../../bootstrap"
         ));
         let mut all_paths = Vec::new();
-        collect_sl3_files_recursive(&data_src.join("stage_1_impls"), &mut all_paths);
+        collect_sl3_files_recursive(&data_src.join("stage2"), &mut all_paths);
         let stage1_count = all_paths.len();
-        collect_sr3_files_recursive(&data_src.join("stage_2_impls"), &mut all_paths);
+        collect_sr3_files_recursive(&data_src.join("stage3"), &mut all_paths);
         collect_sr3_files_recursive(&data_src.join("impls"), &mut all_paths);
         let sr3_count = all_paths.len() - stage1_count;
         assert!(

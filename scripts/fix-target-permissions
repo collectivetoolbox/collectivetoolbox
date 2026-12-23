@@ -87,10 +87,11 @@ fix_tree() {
 # host git operations (rebase/checkout/rm) never hit EACCES on 0755/0644 dirs.
 # Prunes .git and append-only graph directories.
 fix_repo_root_owned() {
+    local graph_dir="$workspace_root/assets/data/graph"
     local nodes_dir="$workspace_root/assets/data/graph-inbox"
     local repo_dirs=()
     local d
-    for d in src scripts notes docs issues tests packaging supply-chain; do
+    for d in assets bootstrap hosts src scripts notes docs issues tests packaging supply-chain; do
         if [[ -d "$workspace_root/$d" ]]; then
             repo_dirs+=("$workspace_root/$d")
         fi
@@ -98,7 +99,7 @@ fix_repo_root_owned() {
     [[ ${#repo_dirs[@]} -gt 0 ]] || return 0
 
     find "${repo_dirs[@]}" \
-        \( -name .git -o -path "$nodes_dir" \) -prune \
+        \( -name .git -o -path "$graph_dir" -o -path "$nodes_dir" \) -prune \
         -o \( -user 0 -type d ! -perm -0777 -exec chmod 0777 {} + \) \
         , \( -user 0 -type f ! -perm -0666 -exec chmod a+rw {} + \) \
         , \( -user 0 -exec chown -h "$repo_owner" {} + \) 2>/dev/null || true

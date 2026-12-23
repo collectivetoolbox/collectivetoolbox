@@ -142,7 +142,7 @@ fn insert_staged_dc_directive_at_line(
 fn assign_and_update_standalone_converter_dc_ids(
     repo_root: &Path,
 ) -> Result<StagelAllocStats> {
-    let data_dir = repo_root.join("src/formats/dcdata/data-src");
+    let data_dir = repo_root.join("assets/dcdata");
     let conv_files = discover_standalone_converter_files(&data_dir)?;
     let unassigned: Vec<&DiscoveredStandaloneConverterFile> = conv_files
         .iter()
@@ -220,7 +220,7 @@ fn assign_and_update_standalone_converter_dc_ids(
 /// Verifies that no `.sl3` namespace files or standalone `@converts(...)` files in `repo_root`
 /// have missing `@dc l<id>` directives.
 pub fn check_stagel_files_need_no_dc_updates(repo_root: &Path) -> Result<()> {
-    let data_dir = repo_root.join("src/formats/dcdata/data-src");
+    let data_dir = repo_root.join("assets/dcdata");
     let conv_files = discover_standalone_converter_files(&data_dir)?;
     for cf in &conv_files {
         if cf.dc_entity.is_none() {
@@ -255,7 +255,7 @@ pub fn format_all_stagel_files_in_repo(
     repo_root: &Path,
     check_only: bool,
 ) -> Result<usize> {
-    let data_dir = repo_root.join("src/formats/dcdata/data-src");
+    let data_dir = repo_root.join("assets/dcdata");
     let mut files = discover_stagel_namespace_files(&data_dir)?;
     if files.is_empty() {
         return Ok(0);
@@ -368,7 +368,7 @@ pub fn assign_and_update_stagel_dc_ids(
     repo_root: &Path,
 ) -> Result<StagelAllocStats> {
     let conv_stats = assign_and_update_standalone_converter_dc_ids(repo_root)?;
-    let data_dir = repo_root.join("src/formats/dcdata/data-src");
+    let data_dir = repo_root.join("assets/dcdata");
     let mut files = discover_stagel_namespace_files(&data_dir)?;
     if files.is_empty() {
         return Ok(conv_stats);

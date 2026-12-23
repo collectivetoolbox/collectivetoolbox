@@ -1357,7 +1357,7 @@ mod tests {
         };
 
         let data_src_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../dcdata/data-src");
+            .join("../../../../..");
         let (staged, _) = load_staged_dc_impls(&data_src_dir)?;
         let resolver = default_syntax_resolver();
 

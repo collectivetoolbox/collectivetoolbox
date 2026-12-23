@@ -178,10 +178,12 @@ fn copy_dir_recursive(
                 if src_path.ends_with("data/graph")
                     || src_path.ends_with("data/graph-bundles")
                     || src_path.ends_with("data/graph-checksums")
+                    || src_path.ends_with("data/graph-inbox")
                     || src_path.ends_with("docs/reference-implementations")
                 {
                     if (src_path.ends_with("data/graph-bundles")
                         || src_path.ends_with("data/graph-checksums")
+                        || src_path.ends_with("data/graph-inbox")
                         || src_path.ends_with("docs/reference-implementations"))
                         && dst_path.is_dir()
                     {
@@ -1840,6 +1842,15 @@ mod tests {
             src_assets.join("data/graph-checksums/85899_34592.sha256"),
             b"deadbeef\n",
         )?;
+        fs::create_dir_all(src_assets.join("data/graph-inbox/allocated"))?;
+        fs::write(
+            src_assets.join("data/graph-inbox/graph.lock"),
+            b"canary\n",
+        )?;
+        fs::write(
+            src_assets.join("data/graph-inbox/allocated/graph-journal.jsonl"),
+            b"{}\n",
+        )?;
         fs::create_dir_all(src_assets.join("data/other"))?;
         fs::write(src_assets.join("data/other/keep.txt"), b"keep\n")?;
 
@@ -1849,6 +1860,11 @@ mod tests {
             dst_assets.join("data/graph-checksums/stale.sha256"),
             b"stale\n",
         )?;
+        fs::create_dir_all(dst_assets.join("data/graph-inbox/allocated"))?;
+        fs::write(
+            dst_assets.join("data/graph-inbox/allocated/graph-journal.jsonl"),
+            b"stale\n",
+        )?;
 
         let canon_root = fs::canonicalize(&temp_dir)?;
         let mut visited = HashSet::new();
@@ -1856,6 +1872,7 @@ mod tests {
 
         assert!(dst_assets.join("data/other/keep.txt").is_file());
         assert!(!dst_assets.join("data/graph-checksums").exists());
+        assert!(!dst_assets.join("data/graph-inbox").exists());
 
         fs::remove_dir_all(&temp_dir)?;
         Ok(())

@@ -723,7 +723,7 @@ pub(crate) mod tests {
             use super::eval::{EvalConfig, StageLWorkspaceVm};
 
             let data_src_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("data-src");
+                .join("../../../../..");
             let stager3_files = [
                 "bootstrap/stage2/stager3_to_stagel3/types.sl3",
                 "bootstrap/stage2/stager3_to_stagel3/parse_expr.sl3",

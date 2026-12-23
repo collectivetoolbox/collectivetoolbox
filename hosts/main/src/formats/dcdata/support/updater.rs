@@ -1544,7 +1544,7 @@ mod tests {
     fn test_script_block_allocator_rejected_updates_leave_files_unchanged() {
         for formats in [false, true] {
             let temp = tempfile::tempdir().unwrap();
-            let data = temp.path().join("src/formats/dcdata/data-src");
+            let data = temp.path().join("assets/dcdata");
             let categories = data.join("categories");
             let directory = if formats {
                 categories.join("formats")

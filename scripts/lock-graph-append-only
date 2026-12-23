@@ -22,6 +22,7 @@ cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." || exit 1
 REPO_ROOT="$(pwd)"
 GRAPH_DIR="${REPO_ROOT}/assets/data/graph"
 CANARY_FILE="${REPO_ROOT}/assets/data/graph-inbox/graph.lock"
+JOURNAL_DIR="${REPO_ROOT}/assets/data/graph-inbox/allocated"
 HELPER_IMAGE="ghcr.io/collectivetoolbox/collectivetoolbox-2026-sept-5-2"
 WATCHER_CONTAINER_NAME="ctb-graph-append-only-watcher"
 
@@ -334,7 +335,7 @@ else:
 PYEOF
 
 ensure_canary_file() {
-    mkdir -p "${REPO_ROOT}/src/formats/dcdata/data-src/nodes/allocated"
+    mkdir -p "${JOURNAL_DIR}"
     if [ ! -f "${CANARY_FILE}" ]; then
         printf "ctb-append-only-canary initialized\n" > "${CANARY_FILE}"
     fi
@@ -372,7 +373,7 @@ run_host_init() {
         --cap-add=LINUX_IMMUTABLE \
         -v "${GRAPH_DIR}:/graph" \
         -v "${CANARY_FILE}:/canary" \
-        -v "${REPO_ROOT}/src/formats/dcdata/data-src/nodes/allocated:/journal-dir:ro" \
+        -v "${JOURNAL_DIR}:/journal-dir:ro" \
         "${GIT_MOUNT_ARGS[@]}" \
         "${HELPER_IMAGE}" \
         python3 -c "${PYTHON_LOCK_SCRIPT}" lock-once /graph /canary /journal-dir /git-dirs
@@ -390,7 +391,7 @@ run_host_init() {
         --cap-add=LINUX_IMMUTABLE \
         -v "${GRAPH_DIR}:/graph" \
         -v "${CANARY_FILE}:/canary" \
-        -v "${REPO_ROOT}/src/formats/dcdata/data-src/nodes/allocated:/journal-dir:ro" \
+        -v "${JOURNAL_DIR}:/journal-dir:ro" \
         "${GIT_MOUNT_ARGS[@]}" \
         "${HELPER_IMAGE}" \
         python3 -c "${PYTHON_LOCK_SCRIPT}" watch /graph /canary /journal-dir /git-dirs >/dev/null
@@ -417,7 +418,7 @@ run_unlock() {
         --cap-add=LINUX_IMMUTABLE \
         -v "${GRAPH_DIR}:/graph" \
         -v "${CANARY_FILE}:/canary" \
-        -v "${REPO_ROOT}/src/formats/dcdata/data-src/nodes/allocated:/journal-dir:ro" \
+        -v "${JOURNAL_DIR}:/journal-dir:ro" \
         "${GIT_MOUNT_ARGS[@]}" \
         "${HELPER_IMAGE}" \
         python3 -c "${PYTHON_LOCK_SCRIPT}" unlock /graph /canary /journal-dir /git-dirs

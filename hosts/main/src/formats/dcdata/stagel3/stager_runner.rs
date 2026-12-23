@@ -116,7 +116,7 @@ fn cached_stage1_stdlib() -> Result<&'static CachedStage1Stdlib> {
     if let Some(c) = CACHE.get() {
         return Ok(c);
     }
-    let data_src = Path::new(env!("CARGO_MANIFEST_DIR")).join("data-src");
+    let data_src = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../..");
     let mut loaded = Vec::with_capacity(STAGE1_STDLIB_REL_PATHS.len());
     for &rel in STAGE1_STDLIB_REL_PATHS {
         let full = data_src.join(rel);

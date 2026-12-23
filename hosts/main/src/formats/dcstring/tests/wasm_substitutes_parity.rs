@@ -1143,15 +1143,15 @@ fn test_per_node_stager_routine_v3_quota_parity_and_size_metrics() -> Result<()>
             Ok(count)
         }
 
-        let data_src = repo_root.join("src/formats/dcdata/data-src");
+        let data_src = repo_root.join("bootstrap");
         let src_loc = count_code_lines_recursive(
-            &data_src.join("stage_1_impls"),
+            &data_src.join("stage2"),
             ".sl3",
             ".sr3",
             &[],
         )?
         .saturating_add(count_code_lines_recursive(
-            &data_src.join("stage_2_impls"),
+            &data_src.join("stage3"),
             ".sl3",
             ".sr3",
             &[],

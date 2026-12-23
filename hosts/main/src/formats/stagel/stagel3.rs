@@ -578,14 +578,14 @@ v/u32/useIdents u32/in u32/out u32/len u32/type u32/error
             .stack_size(64 * 1024 * 1024)
             .spawn(|| -> Result<()> {
                 let repo_root = ctb_formats_dcdata::find_repository_root()?;
-                let data_src = repo_root.join("src/formats/dcdata/data-src");
+                let data_src = repo_root.join("bootstrap");
                 let mut repo_files = Vec::new();
                 collect_lang_files_under(
-                    &data_src.join("stage_1_impls"),
+                    &data_src.join("stage2"),
                     &mut repo_files,
                 );
                 collect_lang_files_under(
-                    &data_src.join("stage_2_impls"),
+                    &data_src.join("stage3"),
                     &mut repo_files,
                 );
                 collect_lang_files_under(
