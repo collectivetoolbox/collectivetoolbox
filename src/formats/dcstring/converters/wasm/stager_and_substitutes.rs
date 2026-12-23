@@ -185,7 +185,10 @@ pub fn instantiate_graph_computable_dc_document_session_with_limits_and_backend(
     if backend == DcWasmExecutionBackend::Auto
         && let Ok(Some(desc)) = lookup_cached_graph_target_substitute(sg, &target)
     {
-        let sg_clone = Arc::new(sg.clone());
+        // Reason for fallback: callers holding an unregistered stack-local SeedGraphIndex still need an owned Arc for lazy fallback compilation.
+        let sg_clone = sg
+            .try_upgrade_arc()
+            .unwrap_or_else(|| Arc::new(sg.clone()));
         let lazy_target = target.clone();
         let loader: Arc<dyn Fn() -> Result<Vec<u8>> + Send + Sync> =
             Arc::new(move || {
@@ -279,7 +282,10 @@ pub fn instantiate_graph_stager_dcs_routine_session_with_limits_and_backend(
         if let Ok(Some(desc)) =
             lookup_cached_graph_target_substitute(sg, &graph_target)
         {
-            let sg_clone = Arc::new(sg.clone());
+            // Reason for fallback: callers holding an unregistered stack-local SeedGraphIndex still need an owned Arc for lazy fallback compilation.
+            let sg_clone = sg
+                .try_upgrade_arc()
+                .unwrap_or_else(|| Arc::new(sg.clone()));
             let loader: Arc<dyn Fn() -> Result<Vec<u8>> + Send + Sync> =
                 Arc::new(move || {
                     let res = ctb_formats_dcdata::syntax::DatasetRuleResolver::from_seed_graph_arc(
@@ -1170,9 +1176,10 @@ pub fn compile_graph_substitute_snapshot_wasm_bytes_with_cache(
         && let Ok(shared_sg) = SeedGraphIndex::shared()
         && shared_sg.system_block_most_recent_node_id()
             == Some(snapshot.pin_node_id)
-        && let Ok(shared_res) = DatasetRuleResolver::load_from_seed_graph()
     {
-        let arc = std::sync::Arc::new(shared_res);
+        let arc = std::sync::Arc::clone(
+            ctb_formats_dcdata::syntax::default_syntax_resolver(),
+        );
         resolver_cache
             .insert(snapshot.pin_node_id, Some(std::sync::Arc::clone(&arc)));
         arc

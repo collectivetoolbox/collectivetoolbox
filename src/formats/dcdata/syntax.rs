@@ -90,7 +90,7 @@ const MAX_HISTORICAL_RESOLVER_CACHE_ENTRIES: usize =
     if cfg!(target_pointer_width = "32") {
         2
     } else {
-        12
+        3
     };
 
 static REGISTERED_HISTORICAL_RESOLVERS: LazyLock<

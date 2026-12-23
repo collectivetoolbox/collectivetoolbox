@@ -27,7 +27,7 @@ Import/export/tests support columns take two space-separated levels: '<general> 
 2228623,399,Android,Android,os,"@title(""Android""), @implies(f390 & f585 & f588 & f492)",,,,,,,,,,,
 2228624,400,MsDosKernel,Microsoft DOS kernel,kernel,"@title(""MS-DOS"")",,,,,,,,,,,
 2228625,401,WinNtKernel,Windows NT kernel,kernel,,,,,,,,,,,,
-2228626,402,Windows,Windows OS family,os,"@title(""Windows""), @implies(f402 & (f400 | f401))",,,,,,,,,,,
+2228626,402,Windows,Windows OS family,os,"@title(""Windows""), @implies(f400 | f401)",,,,,,,,,,,
 2228627,403,WinClassic,MS-DOS-based Windows,os,"@title(""Windows (Classic)""), @implies(f402 & f400)",,,,,,,,,,,
 2228628,404,WinNt,Windows NT family,os,"@title(""Windows NT""), @implies(f402 & f401 & f586)",,,,,,,,,,,
 2228629,405,MacOs,Mac OS family,os,"@title(""Mac OS""), @implies(f492)",,,,,,,,,,,

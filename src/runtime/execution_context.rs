@@ -1468,12 +1468,7 @@ impl ExecutionContext {
             if let Some(sg) = resolver.seed_graph()
                 && !sg.is_from_asset_bundle()
             {
-                let pinned_sg = std::sync::Arc::new(
-                    SeedGraphIndex::from_nodes_at_most_recent(
-                        sg.nodes().to_vec(),
-                        pin_id,
-                    ),
-                );
+                let pinned_sg = sg.pinned_custom_snapshot(pin_id);
                 Some(std::sync::Arc::new(
                     ctb_formats_dcstring::syntax::DatasetRuleResolver::from_seed_graph_arc(
                         pinned_sg,
@@ -1656,12 +1651,7 @@ impl ExecutionContext {
             if let Some(sg) = resolver.seed_graph()
                 && !sg.is_from_asset_bundle()
             {
-                let pinned_sg = std::sync::Arc::new(
-                    SeedGraphIndex::from_nodes_at_most_recent(
-                        sg.nodes().to_vec(),
-                        pin_id,
-                    ),
-                );
+                let pinned_sg = sg.pinned_custom_snapshot(pin_id);
                 Some(std::sync::Arc::new(
                     ctb_formats_dcstring::syntax::DatasetRuleResolver::from_seed_graph_arc(
                         pinned_sg,

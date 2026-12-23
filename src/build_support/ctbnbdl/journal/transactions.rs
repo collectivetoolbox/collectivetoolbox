@@ -187,7 +187,10 @@ pub fn compact_closed_graph_chunks_with_guard(
 
                 remaining_pairs.push((trimmed_pending, trimmed_committed));
             } else {
-                remaining_pairs.push((pending.clone(), committed.clone()));
+                remaining_pairs.push((
+                    pending.clone().with_computed_sha256()?,
+                    committed.clone().with_computed_sha256()?,
+                ));
             }
         }
 

@@ -328,7 +328,7 @@ pub(crate) fn resolve_pinned_syntax_resolver(
                 if cfg!(target_pointer_width = "32") {
                     1
                 } else {
-                    4
+                    2
                 };
             static CUSTOM_PINNED_RESOLVER_CACHE: OnceLock<
                 Mutex<VecDeque<CachedCustomPinnedResolver>>,

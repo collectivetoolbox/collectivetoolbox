@@ -610,7 +610,7 @@ impl SeedGraphIndex {
             if cfg!(target_pointer_width = "32") {
                 1
             } else {
-                4
+                2
             };
         static CUSTOM_PINNED_SG_CACHE: OnceLock<
             std::sync::Mutex<VecDeque<CachedCustomPinnedSg>>,
@@ -651,6 +651,14 @@ impl SeedGraphIndex {
             .collect();
         let mut index = Self::from_nodes(filtered);
         index.system_block_most_recent_node_id = Some(pin_id);
+        if !self.bundled_origin_node_ids.is_empty() {
+            index.bundled_origin_node_ids = index
+                .nodes
+                .iter()
+                .map(|node| node.id)
+                .filter(|id| self.bundled_origin_node_ids.contains(id))
+                .collect();
+        }
         let built = Arc::new(index);
         Self::register_arc(&built);
         let parent_weak = self.try_upgrade_arc().map(|a| Arc::downgrade(&a));
@@ -885,7 +893,12 @@ impl SeedGraphIndex {
         let recover_graph =
             ctb_utilities::invocation_settings::get_settings().recover_graph;
 
-        const MAX_HISTORICAL_ASSET_SG_CACHE_ENTRIES: usize = 2;
+        const MAX_HISTORICAL_ASSET_SG_CACHE_ENTRIES: usize =
+            if cfg!(target_pointer_width = "32") {
+                2
+            } else {
+                3
+            };
         static HISTORICAL_ASSET_SG_CACHE: OnceLock<
             std::sync::Mutex<
                 std::collections::VecDeque<(u128, Arc<SeedGraphIndex>)>,
@@ -908,23 +921,37 @@ impl SeedGraphIndex {
             }
         }
 
-        let (active_most_recent, active_nodes) =
-            Self::load_nodes_from_asset_dir(
-                SEED_GRAPH_ASSET_GLOB,
-                "data/graph",
-                Some(PRIMARY_SEED_GRAPH_ASSET_KEY),
-                true,
-                recover_graph,
-            )?;
-        let (history_most_recent, history_nodes) =
-            Self::load_nodes_from_asset_dir(
-                SYSTEM_GRAPH_HISTORY_ASSET_GLOB,
-                "data/graph/system",
-                None,
-                false,
-                recover_graph,
-            )?;
-        let mut index =
+        let mut index = if !recover_graph {
+            let full_history = Self::shared_with_history()?;
+            full_history.verify_complete_history_up_to(most_recent_node_id)?;
+            let prefix_end = full_history
+                .nodes
+                .partition_point(|node| node.id <= most_recent_node_id);
+            let prefix = full_history
+                .nodes
+                .get(..prefix_end)
+                .map_or_else(Vec::new, <[GraphNode]>::to_vec);
+            Self::from_bundled_nodes_at_most_recent(
+                prefix,
+                most_recent_node_id,
+            )
+        } else {
+            let (active_most_recent, active_nodes) =
+                Self::load_nodes_from_asset_dir(
+                    SEED_GRAPH_ASSET_GLOB,
+                    "data/graph",
+                    Some(PRIMARY_SEED_GRAPH_ASSET_KEY),
+                    true,
+                    recover_graph,
+                )?;
+            let (history_most_recent, history_nodes) =
+                Self::load_nodes_from_asset_dir(
+                    SYSTEM_GRAPH_HISTORY_ASSET_GLOB,
+                    "data/graph/system",
+                    None,
+                    false,
+                    recover_graph,
+                )?;
             Self::from_active_and_history_nodes_at_most_recent_with_recovery(
                 active_most_recent,
                 active_nodes,
@@ -932,7 +959,8 @@ impl SeedGraphIndex {
                 history_nodes,
                 most_recent_node_id,
                 recover_graph,
-            )?;
+            )?
+        };
         index.from_asset_bundle = true;
         index.validate_or_warn_graph_invariants(recover_graph)?;
         let arc = Arc::new(index);

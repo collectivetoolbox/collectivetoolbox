@@ -32,7 +32,7 @@ Import/export/tests support columns take two space-separated levels: '<general> 
 2228476,252,Fletcher8,Fletcher8,hash,,,,,,,,,,,,
 2228477,253,Fletcher16,Fletcher16,hash,,,,,,,,,,,,
 2228478,254,Fletcher32,Fletcher32,hash,,,,,,,,,,,,
-2228479,255,Crc32,CRC-321,hash,,,,,,,,,,,,
+2228479,255,Crc32,CRC-32,hash,,,,,,,,,,,,
 2228480,256,Cksum,`cksum`,hash,,,,,,,,,,,,
 2228481,257,BsdChecksum,BSD checksum,hash,,,,,,,,,,,,
 2228482,258,SysvChecksum,SYSV checksum,hash,,,,,,,,,,,,

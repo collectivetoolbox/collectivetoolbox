@@ -279,7 +279,7 @@ pub(crate) enum WorkerInitBackend {
 type SessionWorkerJob = Box<dyn FnOnce() + Send + 'static>;
 
 fn dispatch_pooled_wasm_session_worker(job: SessionWorkerJob) -> Result<()> {
-    const MAX_IDLE_WASM_SESSION_WORKERS: usize = 32;
+    const MAX_IDLE_WASM_SESSION_WORKERS: usize = 8;
     const SESSION_WORKER_STACK_BYTES: usize =
         if cfg!(target_pointer_width = "32") {
             8 * 1024 * 1024
