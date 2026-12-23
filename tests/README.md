@@ -40,3 +40,13 @@ The VM serial-protocol regressions do not require a running VM:
 ```bash
 python3 -m unittest discover -s tests -p test_vm_suite.py
 ```
+
+## EM3 TextMate Grammar Tests
+
+To run the standalone EM3 TextMate syntax-highlighting regression suite against
+`.vscode/stagel3-language/syntaxes/em3.tmLanguage.json` and the `docs/em3/em3/*.em3`
+conformance fixtures (requires Node.js >= 22 for ES2025 inline regex modifiers):
+
+```bash
+node tests/test_em3_tmlanguage.mjs
+```
