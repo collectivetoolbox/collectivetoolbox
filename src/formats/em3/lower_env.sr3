@@ -1,0 +1,404 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: Pass 2 (`BootstrapEm3ToStageR3`, `f1685`) Strict 3.0 header gate,
+: multi-module symbol table, and compile-time `const` evaluator
+: (`std/formats/em3/lower_env`).
+ns std/formats/em3/lower_env.
+use std/dctf: dcFormatId dcShortId }.
+use std/dcs: cat }.
+use std/formats/stager/ast: srType srTopDecl srRoutineDecl srModule }.
+use std/formats/stager/decode: decodeModuleFromDcTokens }.
+use std/formats/em3/ast:
+    em3Sym em3SyntaxHdr em3Type em3TypeKind em3IntLit em3GenericParam
+    em3GenericAppData
+}.
+use std/formats/em3/ast_expr:
+    em3Param em3UnaryData em3BinaryData em3FnDecl em3FieldDecl
+    em3StructDecl em3VariantDecl em3EnumDecl em3NominalDecl
+    em3AliasDecl em3ImplDecl em3ConstDecl em3Expr em3ExprKind
+    em3ModItem em3Module
+}.
+use std/formats/em3/lower_ir: symToS }.
+
+: Strict 3.0 header gate: requires `@EM3Syntax(Strict 3.0 ...)`
+: (`f925`, `major == 3`, `minor == 0`); fails closed on any non-Strict
+: or unsupported version header.
+pub v/result/b/validateStrict30Header option/em3SyntaxHdr/optHdr
+    match /optHdr
+        case none: result/b:err error:parseFailure.
+        case some em3SyntaxHdr/h:
+            immu u32/fid dcFormatId field /h profileFmt:.
+            if ne /fid u32:925
+                return result/b:err error:parseFailure.
+            immu u64/maj field /h major:.
+            immu u64/min field /h minor:.
+            if or ne /maj u64:3 } ne /min u64:0
+                return result/b:err error:parseFailure.
+            result/b:ok true.
+
+: Compile-time evaluated `const` value.
+pub enum em3ConstVal:
+    b/cBool.
+    int/cInt.
+    dcs/cStr.
+    dcs/cDcs.
+    dc/cDc.
+
+: One registered routine signature in the lowering environment.
+pub struct em3FnSig:
+    s/name.
+    l/em3GenericParam/generics.
+    l/em3Param/params.
+    b/isSlurpy.
+    em3Type/retType.
+    b/isStageRFfi.
+
+: One registered type declaration (`0`=struct, `1`=enum, `2`=brand,
+: `3`=alias).
+pub struct em3TypeEntry:
+    s/name.
+    u8/kind.
+    l/em3GenericParam/generics.
+    l/em3FieldDecl/fields.
+    l/em3VariantDecl/variants.
+    option/em3Type/targetTy.
+
+: One registered compile-time constant entry.
+pub struct em3ConstEntry:
+    s/name.
+    em3ConstVal/val.
+
+: One `impl` method entry `(targetName, methodDecl)`.
+pub struct em3ImplMethod:
+    s/targetName.
+    option/s/traitName.
+    em3FnDecl/decl.
+
+: Cross-module lowering environment shared across Pass 2 passes.
+pub struct em3LowerEnv:
+    l/em3FnSig/fns.
+    l/em3TypeEntry/types.
+    l/em3ConstEntry/consts.
+    l/em3ImplMethod/implMethods.
+    l/s/stageRImports.
+
+: Looks up a compile-time constant by name.
+pub v/option/em3ConstVal/lookupConst em3LowerEnv/env s/name
+    foreach em3ConstEntry/c: field /env consts:
+        if eq field /c name: } /name
+            return option/em3ConstVal:some field /c val:.
+    option/em3ConstVal:none.
+
+: Looks up a routine signature by name.
+pub v/option/em3FnSig/lookupFn em3LowerEnv/env s/name
+    foreach em3FnSig/f: field /env fns:
+        if eq field /f name: } /name } return option/em3FnSig:some /f.
+    option/em3FnSig:none.
+
+: Looks up a type entry by name.
+pub v/option/em3TypeEntry/lookupType em3LowerEnv/env s/name
+    foreach em3TypeEntry/t: field /env types:
+        if eq field /t name: } /name
+            return option/em3TypeEntry:some /t.
+    option/em3TypeEntry:none.
+
+: Looks up an inherent `impl` method `(targetName, methodName)`.
+pub v/option/em3FnDecl/lookupImplMethod em3LowerEnv/env s/target
+        s/method
+    foreach em3ImplMethod/im: field /env implMethods:
+        immu em3FnDecl/d field /im decl:.
+        immu s/tn field /im targetName:.
+        immu s/dn symToS field /d name:.
+        if and eq /tn /target } eq /dn /method
+            return option/em3FnDecl:some /d.
+    option/em3FnDecl:none.
+
+: Evaluates a pure compile-time `const` / `const { ... }` expression
+: with recursion depth guard `depth` (failing closed on runtime refs
+: or cycles).
+pub v/result/em3ConstVal/evalConstExpr em3LowerEnv/env em3Expr/e
+        u32/depth
+    if gt /depth u32:64
+        return result/em3ConstVal:err error:overflow.
+    immu u32/nd wrapAdd /depth u32:1.
+    match field /e kind:
+        case boolLit b/bv:
+            result/em3ConstVal:ok em3ConstVal:cBool /bv.
+        case intLit em3IntLit/il:
+            immu int/iv
+                if field /il isNeg:
+                    neg field /il mag:.
+                else
+                    field /il mag:.
+            result/em3ConstVal:ok em3ConstVal:cInt /iv.
+        case strLit dcs/sv:
+            result/em3ConstVal:ok em3ConstVal:cStr /sv.
+        case dcsLit dcs/dv:
+            result/em3ConstVal:ok em3ConstVal:cDcs /dv.
+        case dcLit dc/dcV: result/em3ConstVal:ok em3ConstVal:cDc /dcV.
+        case valRef em3Sym/sym:
+            match lookupConst /env symToS /sym
+                case some em3ConstVal/cv: result/em3ConstVal:ok /cv.
+                case none: result/em3ConstVal:err error:parseFailure.
+        case constBlock l/em3Expr/ss:
+            if eq len /ss } u64:0
+                return result/em3ConstVal:err error:parseFailure.
+            immu em3Expr/lastE
+                okOr?
+                    get /ss wrapSub len /ss } u64:1
+                    error:outOfBounds.
+            evalConstExpr /env /lastE /nd.
+        case block l/em3Expr/ss:
+            if eq len /ss } u64:0
+                return result/em3ConstVal:err error:parseFailure.
+            immu em3Expr/lastE
+                okOr?
+                    get /ss wrapSub len /ss } u64:1
+                    error:outOfBounds.
+            evalConstExpr /env /lastE /nd.
+        case unary em3UnaryData/ud:
+            immu em3Expr/e0
+                okOr?
+                    get field /ud operandBox: } u64:0
+                    error:parseFailure.
+            immu em3ConstVal/v evalConstExpr? /env /e0 /nd.
+            immu u32/sid dcShortId field /ud opDc:.
+            match /v
+                case cInt int/iv:
+                    if or eq /sid u32:2524 } eq /sid u32:2559
+                        return
+                            result/em3ConstVal:ok
+                                em3ConstVal:cInt neg /iv.
+                    result/em3ConstVal:err error:parseFailure.
+                case cBool b/bv:
+                    if eq /sid u32:2532
+                        return
+                            result/em3ConstVal:ok
+                                em3ConstVal:cBool not /bv.
+                    result/em3ConstVal:err error:parseFailure.
+                else result/em3ConstVal:err error:parseFailure.
+        case binary em3BinaryData/bd:
+            immu em3Expr/le0
+                okOr?
+                    get field /bd lhsBox: } u64:0
+                    error:parseFailure.
+            immu em3Expr/re0
+                okOr?
+                    get field /bd rhsBox: } u64:0
+                    error:parseFailure.
+            immu em3ConstVal/lv evalConstExpr? /env /le0 /nd.
+            immu em3ConstVal/rv evalConstExpr? /env /re0 /nd.
+            immu u32/sid dcShortId field /bd opDc:.
+            match /lv
+                case cInt int/a:
+                    match /rv
+                        case cInt int/b:
+                            if or eq /sid u32:2518 } eq /sid u32:2553
+                                return
+                                    result/em3ConstVal:ok
+                                        em3ConstVal:cInt add /a /b.
+                            if or eq /sid u32:2519 } eq /sid u32:2554
+                                return
+                                    result/em3ConstVal:ok
+                                        em3ConstVal:cInt sub /a /b.
+                            if or eq /sid u32:2520 } eq /sid u32:2555
+                                return
+                                    result/em3ConstVal:ok
+                                        em3ConstVal:cInt mul /a /b.
+                            if or eq /sid u32:2521 } eq /sid u32:2556
+                                immu int/q div? /a /b.
+                                return
+                                    result/em3ConstVal:ok
+                                        em3ConstVal:cInt /q.
+                            if or eq /sid u32:2522 } eq /sid u32:2557
+                                immu int/r mod? /a /b.
+                                return
+                                    result/em3ConstVal:ok
+                                        em3ConstVal:cInt /r.
+                            if eq /sid u32:2533
+                                return
+                                    result/em3ConstVal:ok
+                                        em3ConstVal:cBool eq /a /b.
+                            if eq /sid u32:2534
+                                return
+                                    result/em3ConstVal:ok
+                                        em3ConstVal:cBool ne /a /b.
+                            if eq /sid u32:2535
+                                return
+                                    result/em3ConstVal:ok
+                                        em3ConstVal:cBool lt /a /b.
+                            if eq /sid u32:2536
+                                return
+                                    result/em3ConstVal:ok
+                                        em3ConstVal:cBool le /a /b.
+                            if eq /sid u32:2537
+                                return
+                                    result/em3ConstVal:ok
+                                        em3ConstVal:cBool gt /a /b.
+                            if eq /sid u32:2538
+                                return
+                                    result/em3ConstVal:ok
+                                        em3ConstVal:cBool ge /a /b.
+                            result/em3ConstVal:err error:parseFailure.
+                        else
+                            result/em3ConstVal:err error:parseFailure.
+                case cBool b/a:
+                    match /rv
+                        case cBool b/b:
+                            if eq /sid u32:2539
+                                return
+                                    result/em3ConstVal:ok
+                                        em3ConstVal:cBool and /a /b.
+                            if eq /sid u32:2540
+                                return
+                                    result/em3ConstVal:ok
+                                        em3ConstVal:cBool or /a /b.
+                            result/em3ConstVal:err error:parseFailure.
+                        else
+                            result/em3ConstVal:err error:parseFailure.
+                else result/em3ConstVal:err error:parseFailure.
+        else result/em3ConstVal:err error:parseFailure.
+
+: Extracts a target type name from an `impl` target [`em3Type`].
+v/s/implTargetName em3Type/ty
+    match field /ty kind:
+        case namedStruct em3Sym/s: symToS /s.
+        case nominal em3Sym/s: symToS /s.
+        case genericApp em3GenericAppData/ga: symToS field /ga base:.
+        else "".
+
+: Builds the cross-module [`em3LowerEnv`] from pass-through StageL/R
+: modules and all EM3 modules in the bundled stream.
+pub v/result/em3LowerEnv/buildLowerEnv l/l/dc/passthroughMods
+        l/em3Module/em3Mods
+    let buf/em3FnSig/fns bufNew em3FnSig: u64:32.
+    let buf/em3TypeEntry/tys bufNew em3TypeEntry: u64:32.
+    let buf/em3ConstEntry/cs bufNew em3ConstEntry: u64:16.
+    let buf/em3ImplMethod/ims bufNew em3ImplMethod: u64:16.
+    let buf/s/srImps bufNew s: u64:16.
+    foreach l/dc/pm: /passthroughMods
+        match decodeModuleFromDcTokens /pm
+            case ok srModule/sm:
+                foreach srTopDecl/td: field /sm items:
+                    match /td
+                        case routine srRoutineDecl/rd:
+                            if field /rd isPub:
+                                bufPush /srImps field /rd name:.
+                        else nop.
+            case err error/_e: nop.
+    foreach em3Module/m: /em3Mods
+        immu b/_ok validateStrict30Header? field /m syntaxHdr:.
+        foreach em3ModItem/it: field /m items:
+            match /it
+                case fnDecl em3FnDecl/fd:
+                    bufPush /fns
+                        structNew em3FnSig:
+                            name: symToS field /fd name:
+                            generics: field /fd generics:
+                            params: field /fd params:
+                            isSlurpy: field /fd isSlurpy:
+                            retType: field /fd retType:
+                            isStageRFfi: false
+                        }.
+                case structDecl em3StructDecl/sd:
+                    bufPush /tys
+                        structNew em3TypeEntry:
+                            name: symToS field /sd name:
+                            kind: u8:0
+                            generics: field /sd generics:
+                            fields: field /sd fields:
+                            variants: l/em3VariantDecl: }
+                            targetTy: option/em3Type:none
+                        }.
+                case enumDecl em3EnumDecl/ed:
+                    bufPush /tys
+                        structNew em3TypeEntry:
+                            name: symToS field /ed name:
+                            kind: u8:1
+                            generics: field /ed generics:
+                            fields: l/em3FieldDecl: }
+                            variants: field /ed variants:
+                            targetTy: option/em3Type:none
+                        }.
+                case nominalDecl em3NominalDecl/nd:
+                    bufPush /tys
+                        structNew em3TypeEntry:
+                            name: symToS field /nd name:
+                            kind: u8:2
+                            generics: field /nd generics:
+                            fields: l/em3FieldDecl: }
+                            variants: l/em3VariantDecl: }
+                            targetTy:
+                                option/em3Type:some
+                                    field /nd reprType:
+                        }.
+                case aliasDecl em3AliasDecl/ad:
+                    bufPush /tys
+                        structNew em3TypeEntry:
+                            name: symToS field /ad name:
+                            kind: u8:3
+                            generics: field /ad generics:
+                            fields: l/em3FieldDecl: }
+                            variants: l/em3VariantDecl: }
+                            targetTy:
+                                option/em3Type:some
+                                    field /ad targetType:
+                        }.
+                case implDecl em3ImplDecl/id:
+                    immu s/tn implTargetName field /id targetType:.
+                    immu option/s/trn
+                        match field /id traitType:
+                            case none: option/s:none.
+                            case some em3Type/tt:
+                                option/s:some implTargetName /tt.
+                    foreach em3FnDecl/md: field /id methods:
+                        bufPush /ims
+                            structNew em3ImplMethod:
+                                targetName: /tn
+                                traitName: /trn
+                                decl: /md
+                            }.
+                else nop.
+    immu em3LowerEnv/baseEnv
+        structNew em3LowerEnv:
+            fns: bufFreeze /fns
+            types: bufFreeze /tys
+            consts: l/em3ConstEntry: }
+            implMethods: bufFreeze /ims
+            stageRImports: bufFreeze /srImps
+        }.
+    foreach em3Module/m: /em3Mods
+        foreach em3ModItem/it: field /m items:
+            match /it
+                case constDecl em3ConstDecl/cd:
+                    match get field /cd initBox: } u64:0
+                        case some em3Expr/ie:
+                            immu em3ConstVal/cv
+                                evalConstExpr? /baseEnv /ie u32:0.
+                            bufPush /cs
+                                structNew em3ConstEntry:
+                                    name: symToS field /cd name:
+                                    val: /cv
+                                }.
+                        case none: nop.
+                else nop.
+    result/em3LowerEnv:ok with /baseEnv consts: bufFreeze /cs.

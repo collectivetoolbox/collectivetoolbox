@@ -1,0 +1,600 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: Pass 2 (`BootstrapEm3ToStageR3`, `f1685`) StageR 3 AST builders,
+: canonical type lowering, mangling, and EM3 runtime prelude
+: (`std/formats/em3/lower_ir`).
+ns std/formats/em3/lower_ir.
+use std/dctf: dcShort dcFormatId dcShortId }.
+use std/dcs: cat }.
+use std/formats/stager/ast:
+    srSpan srComment srSymTarget srTypeRef srTypeKind srType srIntLit
+    srParam srFieldDecl srEnumVarDecl srUseDecl srFieldInit srMatchArm
+    srBlockItem srTestBlock srAnonRoutine srRoutineDecl
+    srNamedStructDecl srBrandDecl srEnumDecl srTopValueDecl srTopDecl
+    srModule srExpr ekBool ekInt ekBytes ekDctsString ekDcLit
+    ekErrorTag ekList ekTupleNew ekNamedStructNew ekEnumVariant
+    ekOptionNone ekOptionSome ekResultOk ekResultErr ekField
+    ekNamedField ekWith ekNamedWith ekBufNew ekValueRef ekLet ekConst
+    ekSet ekCall ekBlock ekIf ekWhile ekForEach ekMatch ekBreak
+    ekContinue ekReturn ekFault ekNop ekPropagate ekUnary ekBinary
+    ekTernary ekConv ekWrapNominal ekUnwrapNominal mkPrimType
+    mkUnaryType mkBaseExpr
+}.
+use std/formats/em3/ast:
+    em3Sym em3Type em3TypeKind em3BinaryTypeData em3FixedArrayData
+    em3FnTypeParam em3FnTypeData em3GenericAppData em3GenericParam
+    em3Sigil
+}.
+use std/formats/em3/ast_expr:
+    em3Param em3FieldDecl em3VariantDecl em3Expr em3FnDecl
+}.
+
+: Zero StageR 3 source span for synthesized AST nodes.
+pub v/srSpan/zeroSrSpan
+    structNew srSpan: line: u64:0 col: u64:0 }.
+
+: Converts an EM3 `dcs` identifier to a StageR `s` string.
+pub v/s/dcsToS dcs/d
+    sFromDcs /d.
+
+: Extracts a StageR `s` name from an [`em3Sym`].
+pub v/s/symToS em3Sym/sym
+    match /sym
+        case ident dcs/nm: sFromDcs /nm.
+        case dcId dc/id: cat "__dc_" sFromDcs conv dcs: l/dc: /id }.
+        case absent: "".
+
+: Constructs a tuple `srType`.
+pub v/srType/srTupTy l/srType/elems
+    structNew srType: kind: srTypeKind:tuple } args: /elems }.
+
+: Constructs a named `struct`/`enum` reference `srType`.
+pub v/srType/srStructTy s/nm
+    structNew srType:
+        kind: srTypeKind:structRef srTypeRef:ident /nm
+        args: l/srType: }
+    }.
+
+: Constructs a nominal `brand`/`type` reference `srType`.
+pub v/srType/srNominalTy s/nm
+    structNew srType:
+        kind: srTypeKind:nominalRef srTypeRef:ident /nm
+        args: l/srType: }
+    }.
+
+: Constructs a boolean literal `srExpr`.
+pub v/srExpr/srBoolE b/v
+    with mkBaseExpr /ekBool zeroSrSpan } } boolVal: /v.
+
+: Constructs a `u32` literal `srExpr`.
+pub v/srExpr/srU32E u32/v
+    with mkBaseExpr /ekInt zeroSrSpan } } intVal: srIntLit:u32Val /v.
+
+: Constructs an `i32` literal `srExpr`.
+pub v/srExpr/srI32E i32/v
+    with mkBaseExpr /ekInt zeroSrSpan } } intVal: srIntLit:i32Val /v.
+
+: Constructs a `u64` literal `srExpr`.
+pub v/srExpr/srU64E u64/v
+    with mkBaseExpr /ekInt zeroSrSpan } } intVal: srIntLit:u64Val /v.
+
+: Constructs an `i64` literal `srExpr`.
+pub v/srExpr/srI64E i64/v
+    with mkBaseExpr /ekInt zeroSrSpan } } intVal: srIntLit:i64Val /v.
+
+: Constructs an arbitrary-precision `int` literal `srExpr`.
+pub v/srExpr/srIntE int/v
+    with mkBaseExpr /ekInt zeroSrSpan } } intVal: srIntLit:intVal /v.
+
+: Constructs a Dcts `s` string literal `srExpr`.
+pub v/srExpr/srStrE s/v
+    with mkBaseExpr /ekDctsString zeroSrSpan } } strVal: /v.
+
+: Constructs a `b"..."` bytes literal `srExpr`.
+pub v/srExpr/srBytesE l/u8/v
+    with mkBaseExpr /ekBytes zeroSrSpan } } bytesVal: /v.
+
+: Constructs a `dc:<shorthand>` literal `srExpr`.
+pub v/srExpr/srDcE dc/v
+    with mkBaseExpr /ekDcLit zeroSrSpan } } optDc: option/dc:some /v.
+
+: Constructs a variable reference `/name` `srExpr`.
+pub v/srExpr/srValRef s/nm
+    with
+        mkBaseExpr /ekValueRef zeroSrSpan
+        sym:
+        srSymTarget:ident /nm.
+
+: Constructs a typed variable reference `T/name` `srExpr`.
+pub v/srExpr/srTypedValRef srType/ty s/nm
+    with
+        with
+            mkBaseExpr /ekValueRef zeroSrSpan
+            types:
+            l/srType: /ty }
+        sym:
+        srSymTarget:ident /nm.
+
+: Constructs a routine call `srExpr`.
+pub v/srExpr/srCallE s/callee l/srExpr/args
+    with
+        with
+            mkBaseExpr /ekCall zeroSrSpan
+            sym:
+            srSymTarget:ident /callee
+        args:
+        /args.
+
+: Constructs a unary operator `srExpr`.
+pub v/srExpr/srUnaryE u32/opSid srExpr/a
+    with
+        with mkBaseExpr /ekUnary zeroSrSpan } } auxU32: /opSid
+        args:
+        l/srExpr: /a }.
+
+: Constructs a binary operator `srExpr`.
+pub v/srExpr/srBinaryE u32/opSid srExpr/a srExpr/b
+    with
+        with mkBaseExpr /ekBinary zeroSrSpan } } auxU32: /opSid
+        args:
+        l/srExpr: /a /b }.
+
+: Constructs a ternary operator `srExpr`.
+pub v/srExpr/srTernaryE u32/opSid srExpr/a srExpr/b srExpr/c
+    with
+        with mkBaseExpr /ekTernary zeroSrSpan } } auxU32: /opSid
+        args:
+        l/srExpr: /a /b /c }.
+
+: Constructs a StageR total `conv T: val` `srExpr`.
+pub v/srExpr/srConvE srType/ty srExpr/val
+    with
+        with
+            with
+                mkBaseExpr /ekConv zeroSrSpan
+                auxU32:
+                u32:1
+            types:
+            l/srType: /ty }
+        args:
+        l/srExpr: /val }.
+
+: Constructs a `wrap T: val` nominal `srExpr`.
+pub v/srExpr/srWrapE srType/ty srExpr/val
+    with
+        with
+            mkBaseExpr /ekWrapNominal zeroSrSpan
+            types:
+            l/srType: /ty }
+        args:
+        l/srExpr: /val }.
+
+: Constructs an `unwrap val` nominal `srExpr`.
+pub v/srExpr/srUnwrapE srExpr/val
+    with
+        mkBaseExpr /ekUnwrapNominal zeroSrSpan
+        args:
+        l/srExpr: /val }.
+
+: Constructs an `if cond then else` `srExpr`.
+pub v/srExpr/srIfE srExpr/cond srExpr/thenE srExpr/elseE
+    with
+        mkBaseExpr /ekIf zeroSrSpan
+        args:
+        l/srExpr: /cond /thenE /elseE }.
+
+: Constructs a `Dc 2213..2214` code block `srExpr`.
+pub v/srExpr/srBlockE l/srExpr/exprs
+    let buf/srBlockItem/items bufNew srBlockItem: len /exprs.
+    foreach srExpr/e: /exprs
+        bufPush /items srBlockItem:expr /e.
+    with mkBaseExpr /ekBlock zeroSrSpan } } stmts: bufFreeze /items.
+
+: Constructs a local `immu T/name val` `srExpr`.
+pub v/srExpr/srImmuE srType/ty s/nm srExpr/init
+    with
+        with
+            with
+                mkBaseExpr /ekConst zeroSrSpan
+                types:
+                l/srType: /ty }
+            sym:
+            srSymTarget:ident /nm
+        args:
+        l/srExpr: /init }.
+
+: Constructs a local `let T/name val` `srExpr`.
+pub v/srExpr/srLetE srType/ty s/nm srExpr/init
+    with
+        with
+            with
+                mkBaseExpr /ekLet zeroSrSpan
+                types:
+                l/srType: /ty }
+            sym:
+            srSymTarget:ident /nm
+        args:
+        l/srExpr: /init }.
+
+: Constructs a local `set /name val` `srExpr`.
+pub v/srExpr/srSetE s/nm srExpr/val
+    with
+        with
+            mkBaseExpr /ekSet zeroSrSpan
+            sym:
+            srSymTarget:ident /nm
+        args:
+        l/srExpr: /val }.
+
+: Constructs a `return val` `srExpr`.
+pub v/srExpr/srRetE l/srExpr/optVal
+    with mkBaseExpr /ekReturn zeroSrSpan } } args: /optVal.
+
+: Constructs a `while cond body` `srExpr`.
+pub v/srExpr/srWhileE srExpr/cond srExpr/body
+    with
+        mkBaseExpr /ekWhile zeroSrSpan
+        args:
+        l/srExpr: /cond /body }.
+
+: Constructs a `foreach T/elem: seq body` `srExpr`.
+pub v/srExpr/srForEachE srType/ty s/nm srExpr/seq srExpr/body
+    with
+        with
+            with
+                mkBaseExpr /ekForEach zeroSrSpan
+                types:
+                l/srType: /ty }
+            sym:
+            srSymTarget:ident /nm
+        args:
+        l/srExpr: /seq /body }.
+
+: Constructs a shallow `match` `srExpr`.
+pub v/srExpr/srMatchE srExpr/scrut l/srMatchArm/arms l/srExpr/optElse
+    let buf/srExpr/as bufNew srExpr: u64:2.
+    bufPush /as /scrut.
+    foreach srExpr/el: /optElse
+        bufPush /as /el.
+    with
+        with
+            mkBaseExpr /ekMatch zeroSrSpan
+            args:
+            bufFreeze /as
+        arms:
+        /arms.
+
+: Constructs an enum variant value `Enum:variant [payload]`.
+pub v/srExpr/srEnumVarE srType/enumTy s/varName l/srExpr/payload
+    with
+        with
+            with
+                mkBaseExpr /ekEnumVariant zeroSrSpan
+                types:
+                l/srType: /enumTy }
+            sym:
+            srSymTarget:ident /varName
+        args:
+        /payload.
+
+: Constructs a named struct value `structNew S: fields... }`.
+pub v/srExpr/srNamedStructE srType/sty l/srFieldInit/inits
+    with
+        with
+            mkBaseExpr /ekNamedStructNew zeroSrSpan
+            types:
+            l/srType: /sty }
+        fields:
+        /inits.
+
+: Constructs a named field access `field base f:`.
+pub v/srExpr/srNamedFieldE srExpr/base s/fname
+    with
+        with
+            mkBaseExpr /ekNamedField zeroSrSpan
+            sym:
+            srSymTarget:ident /fname
+        args:
+        l/srExpr: /base }.
+
+: Constructs a positional field access `field base u32:idx`.
+pub v/srExpr/srPosFieldE srExpr/base u32/idx
+    with
+        with mkBaseExpr /ekField zeroSrSpan } } auxU32: /idx
+        args:
+        l/srExpr: /base }.
+
+: Constructs a named field update `with base f: val`.
+pub v/srExpr/srNamedWithE srExpr/base s/fname srExpr/val
+    with
+        with
+            mkBaseExpr /ekNamedWith zeroSrSpan
+            sym:
+            srSymTarget:ident /fname
+        args:
+        l/srExpr: /base /val }.
+
+: Constructs a `tupNew: elems... }` `srExpr`.
+pub v/srExpr/srTupNewE l/srExpr/elems
+    with mkBaseExpr /ekTupleNew zeroSrSpan } } args: /elems.
+
+: Constructs a list literal `l/T: elems... }` `srExpr`.
+pub v/srExpr/srListE srType/elemTy l/srExpr/elems
+    with
+        with
+            mkBaseExpr /ekList zeroSrSpan
+            types:
+            l/srType: /elemTy }
+        args:
+        /elems.
+
+: Constructs `nop` `srExpr`.
+pub v/srExpr/srNopE
+    mkBaseExpr /ekNop zeroSrSpan.
+
+: Constructs `break` `srExpr`.
+pub v/srExpr/srBreakE
+    mkBaseExpr /ekBreak zeroSrSpan.
+
+: Constructs `continue` `srExpr`.
+pub v/srExpr/srContinueE
+    mkBaseExpr /ekContinue zeroSrSpan.
+
+: Mangles the first element of a boxed type list, or `fallback`.
+v/s/mangleTypeBox l/em3Type/bx s/fallback
+    match get /bx u64:0
+        case some em3Type/t: mangleEm3Type /t.
+        case none: /fallback.
+
+: Lowers the first element of a boxed type list, or `void`.
+pub v/srType/lowerTypeBox l/em3Type/bx
+    match get /bx u64:0
+        case some em3Type/t: lowerEm3Type /t.
+        case none: mkPrimType srTypeKind:primVoid.
+
+: Deterministic type mangler for monomorphized EM3 types
+: (`result/<T, E>`, `A | B`, `Range/<T>`, `fn(...)`, generics).
+pub v/s/mangleEm3Type em3Type/ty
+    match field /ty kind:
+        case primDc dc/f:
+            immu u32/fid dcFormatId /f.
+            if eq /fid u32:182 } return "b".
+            if eq /fid u32:203 } return "u8".
+            if eq /fid u32:204 } return "i8".
+            if eq /fid u32:205 } return "u16".
+            if eq /fid u32:206 } return "i16".
+            if eq /fid u32:207 } return "u32".
+            if eq /fid u32:208 } return "i32".
+            if eq /fid u32:209 } return "u64".
+            if eq /fid u32:210 } return "i64".
+            if eq /fid u32:211 } return "u128".
+            if eq /fid u32:212 } return "i128".
+            if eq /fid u32:213 } return "int".
+            if eq /fid u32:345 } return "rat".
+            if eq /fid u32:1425 } return "void".
+            if eq /fid u32:1426 } return "never".
+            if eq /fid u32:265 } return "dcs".
+            immu u32/sid dcShortId /f.
+            if eq /sid u32:275 } return "s".
+            if eq /sid u32:276 } return "dc".
+            if eq /sid u32:2676 } return "err".
+            if eq /sid u32:2684 } return "node".
+            "f".
+        case listElem l/em3Type/bx: cat "L_" mangleTypeBox /bx "x".
+        case optElem l/em3Type/bx: cat "O_" mangleTypeBox /bx "x".
+        case rangeElem l/em3Type/bx: cat "Rg_" mangleTypeBox /bx "x".
+        case typedResult em3BinaryTypeData/bt:
+            immu s/okM mangleTypeBox field /bt firstBox: } "v".
+            immu s/erM mangleTypeBox field /bt secondBox: } "e".
+            cat "R_" cat /okM cat "_" /erM.
+        case orderedMap em3BinaryTypeData/bt:
+            immu s/kM mangleTypeBox field /bt firstBox: } "k".
+            immu s/vM mangleTypeBox field /bt secondBox: } "v".
+            cat "M_" cat /kM cat "_" /vM.
+        case unionParts l/em3Type/ts:
+            let s/acc "A".
+            foreach em3Type/t: /ts
+                set /acc cat /acc cat "_" mangleEm3Type /t.
+            /acc.
+        case interParts l/em3Type/ts:
+            let s/acc "I".
+            foreach em3Type/t: /ts
+                set /acc cat /acc cat "_" mangleEm3Type /t.
+            /acc.
+        case tupleSlots l/em3Type/ts:
+            let s/acc "T".
+            foreach em3Type/t: /ts
+                set /acc cat /acc cat "_" mangleEm3Type /t.
+            /acc.
+        case fixedArray em3FixedArrayData/fa:
+            cat "Arr_" mangleTypeBox field /fa elemBox: } "x".
+        case namedStruct em3Sym/s: symToS /s.
+        case nominal em3Sym/s: symToS /s.
+        case genericApp em3GenericAppData/ga:
+            let s/acc symToS field /ga base:.
+            foreach em3Type/a: field /ga args:
+                set /acc cat /acc cat "__" mangleEm3Type /a.
+            /acc.
+        case fnType em3FnTypeData/ft:
+            let s/acc "Fn".
+            foreach em3FnTypeParam/fp: field /ft params:
+                set /acc cat /acc cat "_" mangleEm3Type field /fp ty:.
+            cat /acc cat "_r_" mangleTypeBox field /ft retBox: } "v".
+
+: Lowers a concrete [`em3Type`] into its StageR 3 [`srType`].
+pub v/srType/lowerEm3Type em3Type/ty
+    match field /ty kind:
+        case primDc dc/f:
+            immu u32/fid dcFormatId /f.
+            if eq /fid u32:182 } return mkPrimType srTypeKind:primB.
+            if eq /fid u32:203 } return mkPrimType srTypeKind:primU8.
+            if eq /fid u32:204 } return srNominalTy "__Em3I8".
+            if eq /fid u32:205 } return srNominalTy "__Em3U16".
+            if eq /fid u32:206 } return srNominalTy "__Em3I16".
+            if eq /fid u32:207 } return mkPrimType srTypeKind:primU32.
+            if eq /fid u32:208 } return mkPrimType srTypeKind:primI32.
+            if eq /fid u32:209 } return mkPrimType srTypeKind:primU64.
+            if eq /fid u32:210 } return mkPrimType srTypeKind:primI64.
+            if eq /fid u32:211
+                return mkPrimType srTypeKind:primU128.
+            if eq /fid u32:212
+                return mkPrimType srTypeKind:primI128.
+            if eq /fid u32:213 } return mkPrimType srTypeKind:primInt.
+            if eq /fid u32:345 } return mkPrimType srTypeKind:primRat.
+            if eq /fid u32:1425
+                return mkPrimType srTypeKind:primVoid.
+            if eq /fid u32:1426
+                return mkPrimType srTypeKind:primNever.
+            if eq /fid u32:265 } return mkPrimType srTypeKind:primDcs.
+            immu u32/sid dcShortId /f.
+            if eq /sid u32:275 } return mkPrimType srTypeKind:primS.
+            if eq /sid u32:276 } return mkPrimType srTypeKind:primDc.
+            if eq /sid u32:2676 } return srStructTy "__Em3CoreError".
+            if eq /sid u32:2684 } return mkPrimType srTypeKind:primDc.
+            mkPrimType srTypeKind:primVoid.
+        case listElem l/em3Type/bx:
+            mkUnaryType srTypeKind:list } lowerTypeBox /bx.
+        case fixedArray em3FixedArrayData/fa:
+            mkUnaryType
+                srTypeKind:list
+                lowerTypeBox field /fa elemBox:.
+        case optElem l/em3Type/bx:
+            mkUnaryType srTypeKind:option } lowerTypeBox /bx.
+        case rangeElem l/em3Type/bx:
+            srStructTy cat "__Em3Range_" mangleEm3Type /ty.
+        case typedResult em3BinaryTypeData/_bt:
+            srStructTy cat "__Em3Res_" mangleEm3Type /ty.
+        case orderedMap em3BinaryTypeData/bt:
+            immu srType/kt lowerTypeBox field /bt firstBox:.
+            immu srType/vt lowerTypeBox field /bt secondBox:.
+            mkUnaryType srTypeKind:list } srTupTy l/srType: /kt /vt }.
+        case unionParts l/em3Type/_ts:
+            srStructTy cat "__Em3Alt_" mangleEm3Type /ty.
+        case interParts l/em3Type/_ts: mkPrimType srTypeKind:primVoid.
+        case tupleSlots l/em3Type/ts:
+            let buf/srType/es bufNew srType: len /ts.
+            foreach em3Type/t: /ts
+                bufPush /es lowerEm3Type /t.
+            srTupTy bufFreeze /es.
+        case namedStruct em3Sym/s: srStructTy symToS /s.
+        case nominal em3Sym/s: srNominalTy symToS /s.
+        case genericApp em3GenericAppData/_ga:
+            srStructTy mangleEm3Type /ty.
+        case fnType em3FnTypeData/_ft:
+            srStructTy cat "__Em3Fn_" mangleEm3Type /ty.
+
+: Synthesizes the 13-variant `__Em3CoreError` enum (`Dc 1991..2003`)
+: plus `__Em3I8`, `__Em3U16`, `__Em3I16` nominal brand declarations.
+pub v/l/srTopDecl/emitEm3PreludeDecls
+    let buf/srTopDecl/out bufNew srTopDecl: u64:4.
+    bufPush /out
+        srTopDecl:brandType
+            structNew srBrandDecl:
+                isPub: false
+                pubDcSyntax: false
+                isSlInternal: false
+                isOpaque: false
+                dcId: option/dc:none
+                innerTy: mkPrimType srTypeKind:primI32
+                name: "__Em3I8"
+                commentsBefore: l/srComment: }
+                span: zeroSrSpan
+            }.
+    bufPush /out
+        srTopDecl:brandType
+            structNew srBrandDecl:
+                isPub: false
+                pubDcSyntax: false
+                isSlInternal: false
+                isOpaque: false
+                dcId: option/dc:none
+                innerTy: mkPrimType srTypeKind:primU32
+                name: "__Em3U16"
+                commentsBefore: l/srComment: }
+                span: zeroSrSpan
+            }.
+    bufPush /out
+        srTopDecl:brandType
+            structNew srBrandDecl:
+                isPub: false
+                pubDcSyntax: false
+                isSlInternal: false
+                isOpaque: false
+                dcId: option/dc:none
+                innerTy: mkPrimType srTypeKind:primI32
+                name: "__Em3I16"
+                commentsBefore: l/srComment: }
+                span: zeroSrSpan
+            }.
+    immu l/s/errNames
+        l/s:
+            "overflow" "divisionByZero" "inexact" "outOfBounds"
+            "invalidEncoding" "invalidDomain" "numberOutsideDcRange"
+            "parseFailure" "unexpectedNone"
+            "numberOutsideShortDcRange" "numberOutsideFormatRange"
+            "numberOutsideUnicodeRange" "capabilityDenied"
+        }.
+    let buf/srEnumVarDecl/vs bufNew srEnumVarDecl: len /errNames.
+    foreach s/nm: /errNames
+        bufPush /vs
+            structNew srEnumVarDecl:
+                name: /nm
+                dcId: option/dc:none
+                payload: option/srType:none
+                commentsBefore: l/srComment: }
+                span: zeroSrSpan
+            }.
+    bufPush /out
+        srTopDecl:enumDecl
+            structNew srEnumDecl:
+                isPub: false
+                pubDcSyntax: false
+                isSlInternal: false
+                dcId: option/dc:none
+                name: "__Em3CoreError"
+                variants: bufFreeze /vs
+                inlineBody: false
+                commentsBefore: l/srComment: }
+                span: zeroSrSpan
+            }.
+    bufFreeze /out.
+
+: Maps a core EM3 error Short Dc (`Dc 1991..2003`) to its variant
+: name in `__Em3CoreError`.
+pub v/option/s/coreErrSidToName u32/sid
+    if eq /sid u32:1991 } return option/s:some "overflow".
+    if eq /sid u32:1992 } return option/s:some "divisionByZero".
+    if eq /sid u32:1993 } return option/s:some "inexact".
+    if eq /sid u32:1994 } return option/s:some "outOfBounds".
+    if eq /sid u32:1995 } return option/s:some "invalidEncoding".
+    if eq /sid u32:1996 } return option/s:some "invalidDomain".
+    if eq /sid u32:1997 } return option/s:some "numberOutsideDcRange".
+    if eq /sid u32:1998 } return option/s:some "parseFailure".
+    if eq /sid u32:1999 } return option/s:some "unexpectedNone".
+    if eq /sid u32:2000
+        return option/s:some "numberOutsideShortDcRange".
+    if eq /sid u32:2001
+        return option/s:some "numberOutsideFormatRange".
+    if eq /sid u32:2002
+        return option/s:some "numberOutsideUnicodeRange".
+    if eq /sid u32:2003 } return option/s:some "capabilityDenied".
+    option/s:none.

@@ -1,0 +1,136 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: Pass 2 (`BootstrapEm3ToStageR3`, `f1685`) `Core B2` scoped
+: `&`/`&mut`
+: borrow exclusivity verification, place-root extraction, and CoW
+: sequence mutator helpers (`std/formats/em3/lower_borrows_cow`).
+ns std/formats/em3/lower_borrows_cow.
+use std/dctf: dcShortId }.
+use std/formats/stager/ast: srExpr }.
+use std/formats/em3/ast: em3Sym }.
+use std/formats/em3/ast_expr:
+    em3CallArg em3UnaryData em3NamedFieldData em3PosFieldData em3Expr
+    em3ExprKind
+}.
+use std/formats/em3/lower_ir:
+    symToS srU64E srValRef srUnaryE srBinaryE srTernaryE srSetE
+    srListE
+}.
+
+: Extracts the root local variable name from a place expression
+: (`$x`, `$x.f`, `$x.0`, `&mut $x`, `& $x`).
+pub v/option/s/extractPlaceRoot em3Expr/e
+    match field /e kind:
+        case valRef em3Sym/sym: option/s:some symToS /sym.
+        case unary em3UnaryData/ud:
+            immu u32/sid dcShortId field /ud opDc:.
+            immu b/isBor or eq /sid u32:2287 } eq /sid u32:2288.
+            if /isBor
+                match get field /ud operandBox: } u64:0
+                    case some em3Expr/e0: return extractPlaceRoot /e0.
+                    case none: nop.
+            option/s:none.
+        case namedField em3NamedFieldData/nf:
+            match get field /nf baseBox: } u64:0
+                case some em3Expr/e0: extractPlaceRoot /e0.
+                case none: option/s:none.
+        case posField em3PosFieldData/pf:
+            match get field /pf baseBox: } u64:0
+                case some em3Expr/e0: extractPlaceRoot /e0.
+                case none: option/s:none.
+        else option/s:none.
+
+: Returns `true` iff `e` is an explicit `&mut <place>` borrow
+: expression
+: (`Dc 2288`).
+pub v/b/isMutBorrowExpr em3Expr/e
+    match field /e kind:
+        case unary em3UnaryData/ud:
+            immu u32/sid dcShortId field /ud opDc:.
+            eq /sid u32:2288.
+        else false.
+
+: Returns `true` iff `e` is an explicit `& <place>` shared borrow
+: expression (`Dc 2287`).
+pub v/b/isSharedBorrowExpr em3Expr/e
+    match field /e kind:
+        case unary em3UnaryData/ud:
+            immu u32/sid dcShortId field /ud opDc:.
+            eq /sid u32:2287.
+        else false.
+
+: Verifies Gate G9 borrow exclusivity across call arguments: no two
+: `&mut` arguments (or `&mut` and `&` arguments) may alias the same
+: root local variable.
+pub v/result/b/checkDisjointBorrows l/em3CallArg/args
+    let l/s/mutRoots l/s: }.
+    let l/s/allRoots l/s: }.
+    foreach em3CallArg/a: /args
+        immu em3Expr/v field /a val:.
+        if isMutBorrowExpr /v
+            match extractPlaceRoot /v
+                case some s/rt:
+                    foreach s/prev: /allRoots
+                        if eq /prev /rt
+                            return result/b:err error:parseFailure.
+                    set /mutRoots concat /mutRoots l/s: /rt }.
+                    set /allRoots concat /allRoots l/s: /rt }.
+                case none: nop.
+        elif isSharedBorrowExpr /v
+            match extractPlaceRoot /v
+                case some s/rt:
+                    foreach s/mr: /mutRoots
+                        if eq /mr /rt
+                            return result/b:err error:parseFailure.
+                    set /allRoots concat /allRoots l/s: /rt }.
+                case none: nop.
+    result/b:ok true.
+
+: Lowers an `O(1)` CoW `.pop()` on root variable `varName` (slices
+: `0..len-1` in `O(1)` via StageR `Dc 2564`).
+pub v/srExpr/lowerCowPop s/varName
+    srSetE /varName
+        srTernaryE u32:2564
+            srValRef /varName
+            srU64E u64:0
+            srBinaryE u32:2554
+                srUnaryE u32:2543 srValRef /varName
+                srU64E u64:1.
+
+: Lowers an `O(1)` CoW `.shift()` on root variable `varName` (slices
+: `1..len` in `O(1)` via StageR `Dc 2564`).
+pub v/srExpr/lowerCowShift s/varName
+    srSetE /varName
+        srTernaryE u32:2564
+            srValRef /varName
+            srU64E u64:1
+            srUnaryE u32:2543 srValRef /varName.
+
+: Lowers a CoW `.append(other)` on root variable `varName` via
+: `Dc 2546` (`concat`).
+pub v/srExpr/lowerCowAppend s/varName srExpr/other
+    srSetE /varName srBinaryE u32:2546 srValRef /varName } /other.
+
+: Lowers a CoW `.prepend(other)` on root variable `varName` via
+: `Dc 2546` (`concat`).
+pub v/srExpr/lowerCowPrepend s/varName srExpr/other
+    srSetE /varName srBinaryE u32:2546 /other srValRef /varName.

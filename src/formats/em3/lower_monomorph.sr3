@@ -1,0 +1,188 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: Pass 2 (`BootstrapEm3ToStageR3`, `f1685`) `Core B1` generic type
+: substitution, `alias` erasure, and monomorphization key synthesis
+: (`std/formats/em3/lower_monomorph`).
+ns std/formats/em3/lower_monomorph.
+use std/dcs: cat }.
+use std/formats/em3/ast:
+    em3Sym em3Type em3TypeKind em3BinaryTypeData em3FixedArrayData
+    em3FnTypeParam em3FnTypeData em3GenericAppData em3GenericParam
+    mkEm3Type
+}.
+use std/formats/em3/lower_ir: symToS mangleEm3Type }.
+use std/formats/em3/lower_env: em3LowerEnv em3TypeEntry lookupType }.
+
+: One type-parameter substitution `(paramName, concreteType)`.
+pub struct em3TypeSubst:
+    s/paramName.
+    em3Type/concrete.
+
+: Looks up a type parameter substitution by name.
+v/option/em3Type/lookupSubst l/em3TypeSubst/subs s/nm
+    foreach em3TypeSubst/sb: /subs
+        if eq field /sb paramName: } /nm
+            return option/em3Type:some field /sb concrete:.
+    option/em3Type:none.
+
+: Builds a substitution table pairing `generics` with `typeArgs`
+: (fails closed on arity mismatch).
+pub v/result/l/em3TypeSubst/buildTypeSubsts l/em3GenericParam/generics
+        l/em3Type/typeArgs
+    if ne len /generics } len /typeArgs
+        return result/l/em3TypeSubst:err error:parseFailure.
+    let buf/em3TypeSubst/out bufNew em3TypeSubst: len /generics.
+    let u64/i u64:0.
+    while lt /i len /generics
+        immu em3GenericParam/gp
+            okOr? get /generics /i } error:outOfBounds.
+        immu em3Type/ta okOr? get /typeArgs /i } error:outOfBounds.
+        bufPush /out
+            structNew em3TypeSubst:
+                paramName: sFromDcs field /gp name:
+                concrete: /ta
+            }.
+        set /i wrapAdd /i u64:1.
+    result/l/em3TypeSubst:ok bufFreeze /out.
+
+: Substitutes a boxed 0-or-1-element `l/em3Type`.
+v/result/l/em3Type/substTypeBox em3LowerEnv/env l/em3TypeSubst/subs
+        l/em3Type/bx u32/nd
+    match get /bx u64:0
+        case some em3Type/t0:
+            immu em3Type/st substAndExpandType? /env /subs /t0 /nd.
+            result/l/em3Type:ok l/em3Type: /st }.
+        case none: result/l/em3Type:ok l/em3Type: }.
+
+: Substitutes generic type parameters and erases `alias` types up to
+: `depth <= 16` (rejecting cyclic aliases and expanding polymorphic
+: recursion).
+pub v/result/em3Type/substAndExpandType em3LowerEnv/env
+        l/em3TypeSubst/subs em3Type/ty u32/depth
+    if gt /depth u32:16 } return result/em3Type:err error:overflow.
+    immu u32/nd wrapAdd /depth u32:1.
+    match field /ty kind:
+        case namedStruct em3Sym/s:
+            immu s/nm symToS /s.
+            match lookupSubst /subs /nm
+                case some em3Type/ct:
+                    return substAndExpandType /env /subs /ct /nd.
+                case none: nop.
+            match lookupType /env /nm
+                case some em3TypeEntry/te:
+                    if eq field /te kind: } u8:3
+                        match field /te targetTy:
+                            case some em3Type/at:
+                                return
+                                    substAndExpandType /env
+                                        /subs
+                                        /at
+                                        /nd.
+                            case none: nop.
+                case none: nop.
+            result/em3Type:ok /ty.
+        case listElem l/em3Type/bx:
+            immu l/em3Type/sb substTypeBox? /env /subs /bx /nd.
+            result/em3Type:ok
+                mkEm3Type em3TypeKind:listElem /sb } field /ty span:.
+        case optElem l/em3Type/bx:
+            immu l/em3Type/sb substTypeBox? /env /subs /bx /nd.
+            result/em3Type:ok
+                mkEm3Type em3TypeKind:optElem /sb } field /ty span:.
+        case rangeElem l/em3Type/bx:
+            immu l/em3Type/sb substTypeBox? /env /subs /bx /nd.
+            result/em3Type:ok
+                mkEm3Type em3TypeKind:rangeElem /sb } field /ty span:.
+        case typedResult em3BinaryTypeData/bt:
+            immu l/em3Type/lb
+                substTypeBox? /env /subs field /bt firstBox: } /nd.
+            immu l/em3Type/rb
+                substTypeBox? /env /subs field /bt secondBox: } /nd.
+            result/em3Type:ok
+                mkEm3Type
+                    em3TypeKind:typedResult
+                        structNew em3BinaryTypeData:
+                            firstBox: /lb
+                            secondBox: /rb
+                        }
+                    field /ty span:.
+        case orderedMap em3BinaryTypeData/bt:
+            immu l/em3Type/lb
+                substTypeBox? /env /subs field /bt firstBox: } /nd.
+            immu l/em3Type/rb
+                substTypeBox? /env /subs field /bt secondBox: } /nd.
+            result/em3Type:ok
+                mkEm3Type
+                    em3TypeKind:orderedMap
+                        structNew em3BinaryTypeData:
+                            firstBox: /lb
+                            secondBox: /rb
+                        }
+                    field /ty span:.
+        case unionParts l/em3Type/ts:
+            let buf/em3Type/out bufNew em3Type: len /ts.
+            foreach em3Type/t: /ts
+                bufPush /out substAndExpandType? /env /subs /t /nd.
+            result/em3Type:ok
+                mkEm3Type
+                    em3TypeKind:unionParts bufFreeze /out
+                    field /ty span:.
+        case tupleSlots l/em3Type/ts:
+            let buf/em3Type/out bufNew em3Type: len /ts.
+            foreach em3Type/t: /ts
+                bufPush /out substAndExpandType? /env /subs /t /nd.
+            result/em3Type:ok
+                mkEm3Type
+                    em3TypeKind:tupleSlots bufFreeze /out
+                    field /ty span:.
+        case fixedArray em3FixedArrayData/fa:
+            immu l/em3Type/eb
+                substTypeBox? /env /subs field /fa elemBox: } /nd.
+            result/em3Type:ok
+                mkEm3Type
+                    em3TypeKind:fixedArray
+                        structNew em3FixedArrayData:
+                            elemBox: /eb
+                            lenVal: field /fa lenVal:
+                        }
+                    field /ty span:.
+        case genericApp em3GenericAppData/ga:
+            let buf/em3Type/as bufNew em3Type: len field /ga args:.
+            foreach em3Type/a: field /ga args:
+                bufPush /as substAndExpandType? /env /subs /a /nd.
+            result/em3Type:ok
+                mkEm3Type
+                    em3TypeKind:genericApp
+                        structNew em3GenericAppData:
+                            base: field /ga base:
+                            args: bufFreeze /as
+                        }
+                    field /ty span:.
+        else result/em3Type:ok /ty.
+
+: Produces a deterministic monomorphized StageR symbol name
+: `base__<T0>__<T1>...`.
+pub v/s/mangleInstName s/base l/em3Type/typeArgs
+    let s/acc /base.
+    foreach em3Type/t: /typeArgs
+        set /acc cat /acc cat "__" mangleEm3Type /t.
+    /acc.

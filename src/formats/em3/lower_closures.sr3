@@ -1,0 +1,282 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: Pass 2 (`BootstrapEm3ToStageR3`, `f1685`) `Core B3` snapshot-only
+: closure capture verification and closed-world defunctionalization
+: (`std/formats/em3/lower_closures`).
+ns std/formats/em3/lower_closures.
+use std/dcs: cat }.
+use std/formats/stager/ast:
+    srComment srType srParam srEnumVarDecl srMatchArm srEnumDecl
+    srRoutineDecl srTopDecl srTestBlock srExpr
+}.
+use std/formats/em3/ast: em3Sym em3Sigil }.
+use std/formats/em3/ast_expr:
+    em3Param em3CallArg em3CallData em3MethodCallData em3UnaryData
+    em3BinaryData em3NamedFieldData em3AssignData em3BindData
+    em3IfData em3ClosureData em3Expr em3ExprKind
+}.
+use std/formats/em3/lower_ir:
+    zeroSrSpan symToS srStructTy srValRef srCallE srMatchE
+}.
+
+: One local binding visibility entry used to enforce snapshot-only
+: closure capture rules (`isMut` or `isBorrow` MUST NOT be captured).
+pub struct em3LocalCapInfo:
+    s/name.
+    b/isMut.
+    b/isBorrow.
+
+: Returns `true` iff `name` is in `list`.
+v/b/sContains l/s/list s/name
+    foreach s/x: /list
+        if eq /x /name } return true.
+    false.
+
+: Looks up local capture metadata for `name`.
+v/option/em3LocalCapInfo/lookupLocalCap l/em3LocalCapInfo/locals s/nm
+    foreach em3LocalCapInfo/lc: /locals
+        if eq field /lc name: } /nm
+            return option/em3LocalCapInfo:some /lc.
+    option/em3LocalCapInfo:none.
+
+: Checks that a closure body captures ONLY immutable `Ordinary`
+: bindings (fails closed per Gate G9 if it captures a `let` mutable
+: local or a `&` / `&mut` borrow parameter!).
+pub v/result/b/verifySnapshotOnlyCaptures
+        l/em3LocalCapInfo/outerLocals l/s/boundParams em3Expr/body
+    match field /body kind:
+        case valRef em3Sym/sym:
+            immu s/nm symToS /sym.
+            if sContains /boundParams /nm } return result/b:ok true.
+            match lookupLocalCap /outerLocals /nm
+                case some em3LocalCapInfo/lc:
+                    if or field /lc isMut: } field /lc isBorrow:
+                        return result/b:err error:parseFailure.
+                    result/b:ok true.
+                case none: result/b:ok true.
+        case unary em3UnaryData/ud:
+            foreach em3Expr/e: field /ud operandBox:
+                immu b/_ok
+                    verifySnapshotOnlyCaptures? /outerLocals
+                        /boundParams
+                        /e.
+            result/b:ok true.
+        case binary em3BinaryData/bd:
+            foreach em3Expr/e: field /bd lhsBox:
+                immu b/_ok
+                    verifySnapshotOnlyCaptures? /outerLocals
+                        /boundParams
+                        /e.
+            foreach em3Expr/e: field /bd rhsBox:
+                immu b/_ok
+                    verifySnapshotOnlyCaptures? /outerLocals
+                        /boundParams
+                        /e.
+            result/b:ok true.
+        case call em3CallData/cd:
+            foreach em3Expr/e: field /cd calleeExprBox:
+                immu b/_ok
+                    verifySnapshotOnlyCaptures? /outerLocals
+                        /boundParams
+                        /e.
+            foreach em3CallArg/a: field /cd args:
+                immu b/_ok
+                    verifySnapshotOnlyCaptures? /outerLocals
+                        /boundParams
+                        field /a val:.
+            result/b:ok true.
+        case methodCall em3MethodCallData/mc:
+            foreach em3Expr/e: field /mc recvBox:
+                immu b/_ok
+                    verifySnapshotOnlyCaptures? /outerLocals
+                        /boundParams
+                        /e.
+            foreach em3CallArg/a: field /mc args:
+                immu b/_ok
+                    verifySnapshotOnlyCaptures? /outerLocals
+                        /boundParams
+                        field /a val:.
+            result/b:ok true.
+        case namedField em3NamedFieldData/nf:
+            foreach em3Expr/e: field /nf baseBox:
+                immu b/_ok
+                    verifySnapshotOnlyCaptures? /outerLocals
+                        /boundParams
+                        /e.
+            foreach em3Expr/e: field /nf valBox:
+                immu b/_ok
+                    verifySnapshotOnlyCaptures? /outerLocals
+                        /boundParams
+                        /e.
+            result/b:ok true.
+        case assign em3AssignData/ad:
+            foreach em3Expr/e: field /ad placeBox:
+                immu b/_ok
+                    verifySnapshotOnlyCaptures? /outerLocals
+                        /boundParams
+                        /e.
+            foreach em3Expr/e: field /ad rhsBox:
+                immu b/_ok
+                    verifySnapshotOnlyCaptures? /outerLocals
+                        /boundParams
+                        /e.
+            result/b:ok true.
+        case ifExpr em3IfData/id:
+            foreach em3Expr/e: field /id condBox:
+                immu b/_ok
+                    verifySnapshotOnlyCaptures? /outerLocals
+                        /boundParams
+                        /e.
+            foreach em3Expr/e: field /id thenBox:
+                immu b/_ok
+                    verifySnapshotOnlyCaptures? /outerLocals
+                        /boundParams
+                        /e.
+            foreach em3Expr/e: field /id elseBox:
+                immu b/_ok
+                    verifySnapshotOnlyCaptures? /outerLocals
+                        /boundParams
+                        /e.
+            result/b:ok true.
+        case block l/em3Expr/ss:
+            let l/s/curBp /boundParams.
+            foreach em3Expr/st: /ss
+                match field /st kind:
+                    case bind em3BindData/bd:
+                        foreach em3Expr/ie: field /bd initBox:
+                            immu b/_ok
+                                verifySnapshotOnlyCaptures?
+                                    /outerLocals
+                                    /curBp
+                                    /ie.
+                        match field /bd name:
+                            case some dcs/bn:
+                                immu s/sbn sFromDcs /bn.
+                                set /curBp concat /curBp l/s: /sbn }.
+                            case none: nop.
+                    else
+                        immu b/_ok
+                            verifySnapshotOnlyCaptures? /outerLocals
+                                /curBp
+                                /st.
+            result/b:ok true.
+        case retExpr l/em3Expr/rb:
+            foreach em3Expr/e: /rb
+                immu b/_ok
+                    verifySnapshotOnlyCaptures? /outerLocals
+                        /boundParams
+                        /e.
+            result/b:ok true.
+        else result/b:ok true.
+
+: One defunctionalized closure variant in a per-signature StageR
+: `enum __Em3Fn_<sig>` + tail-call dispatcher.
+pub struct em3DefuncVariant:
+    s/variantName.
+    s/targetFnName.
+    option/srType/envTy.
+
+: Synthesizes the closed-world StageR `enum __Em3Fn_<sig>` and its
+: tail-position `match` dispatcher `__em3_dispatch_<sig>`.
+pub v/l/srTopDecl/emitDefuncGroup s/sigName l/srParam/callParams
+        srType/retTy l/em3DefuncVariant/variants
+    immu s/enumName cat "__Em3Fn_" /sigName.
+    immu s/dispName cat "__em3_dispatch_" /sigName.
+    let buf/srEnumVarDecl/vs bufNew srEnumVarDecl: len /variants.
+    let buf/srMatchArm/arms bufNew srMatchArm: len /variants.
+    foreach em3DefuncVariant/dv: /variants
+        bufPush /vs
+            structNew srEnumVarDecl:
+                name: field /dv variantName:
+                dcId: option/dc:none
+                payload: field /dv envTy:
+                commentsBefore: l/srComment: }
+                span: zeroSrSpan
+            }.
+        let buf/srExpr/cargs
+            bufNew srExpr: wrapAdd len /callParams } u64:1.
+        immu option/srParam/bind
+            match field /dv envTy:
+                case some srType/et:
+                    bufPush /cargs srValRef "__env".
+                    option/srParam:some
+                        structNew srParam:
+                            ty: /et
+                            name: "__env"
+                            span: zeroSrSpan
+                        }.
+                case none: option/srParam:none.
+        foreach srParam/cp: /callParams
+            bufPush /cargs srValRef field /cp name:.
+        bufPush /arms
+            structNew srMatchArm:
+                variant: field /dv variantName:
+                variantDc: option/dc:none
+                binding: /bind
+                body:
+                    srCallE field /dv targetFnName: } bufFreeze /cargs
+                commentsBefore: l/srComment: }
+                span: zeroSrSpan
+            }.
+    immu srTopDecl/enumDecl
+        srTopDecl:enumDecl
+            structNew srEnumDecl:
+                isPub: false
+                pubDcSyntax: false
+                isSlInternal: false
+                dcId: option/dc:none
+                name: /enumName
+                variants: bufFreeze /vs
+                inlineBody: false
+                commentsBefore: l/srComment: }
+                span: zeroSrSpan
+            }.
+    let buf/srParam/dparams
+        bufNew srParam: wrapAdd len /callParams } u64:1.
+    bufPush /dparams
+        structNew srParam:
+            ty: srStructTy /enumName
+            name: "__fn"
+            span: zeroSrSpan
+        }.
+    foreach srParam/cp: /callParams
+        bufPush /dparams /cp.
+    immu srExpr/body
+        srMatchE srValRef "__fn" } bufFreeze /arms } l/srExpr: }.
+    immu srTopDecl/dispDecl
+        srTopDecl:routine
+            structNew srRoutineDecl:
+                isPub: false
+                pubDcSyntax: false
+                isSlInternal: false
+                dcId: option/dc:none
+                returnType: /retTy
+                name: /dispName
+                params: bufFreeze /dparams
+                isSlurpy: false
+                tests: l/srTestBlock: }
+                bodyBox: l/srExpr: /body }
+                inlineBody: false
+                commentsBefore: l/srComment: }
+                span: zeroSrSpan
+            }.
+    l/srTopDecl: /enumDecl /dispDecl }.

@@ -1,0 +1,370 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: Pass 2 (`BootstrapEm3ToStageR3`, `f1685`) literal, operator, call
+: argument, and top-level type declaration lowering helpers
+: (`std/formats/em3/lower_ops`).
+ns std/formats/em3/lower_ops.
+use std/dctf: dcFormatId dcShortId }.
+use std/dcs: cat }.
+use std/formats/stager/ast:
+    srComment srTypeKind srType srIntLit srFieldDecl srEnumVarDecl
+    srNamedStructDecl srBrandDecl srEnumDecl srTopDecl srExpr ekInt
+    ekOptionNone ekOptionSome ekPropagate mkPrimType mkUnaryType
+    mkBaseExpr
+}.
+use std/formats/em3/ast:
+    em3Sym em3Type em3TypeKind em3IntLit em3RatLit
+}.
+use std/formats/em3/ast_expr:
+    em3Param em3CallArg em3FieldDecl em3StructDecl em3VariantDecl
+    em3EnumDecl em3NominalDecl em3Expr em3ExprKind
+}.
+use std/formats/em3/lower_ir:
+    zeroSrSpan symToS srTupTy srStructTy srNominalTy srBoolE srU32E
+    srI32E srU64E srIntE srStrE srValRef srCallE srUnaryE srBinaryE
+    srTernaryE srConvE srWrapE srUnwrapE srIfE srBlockE srImmuE
+    srEnumVarE srListE lowerEm3Type coreErrSidToName
+}.
+
+: Lowers an [`em3IntLit`] (including contextual `Dc 2298` ints and
+: `i8`/`u16`/`i16` narrow brands) into a concrete StageR 3 [`srExpr`].
+pub v/result/srExpr/lowerIntLit em3IntLit/il option/em3Type/expTy
+    immu int/v
+        if field /il isNeg: } neg field /il mag: } } field /il mag:.
+    immu u32/rawFid field /il fmtId:.
+    immu u32/fid
+        if ne /rawFid u32:0
+            /rawFid.
+        else
+            match /expTy
+                case some em3Type/et:
+                    match field /et kind:
+                        case primDc dc/ef: dcFormatId /ef.
+                        else u32:213.
+                case none: u32:213.
+    if eq /fid u32:203
+        immu u8/u conv? u8: /v.
+        return
+            result/srExpr:ok
+                with
+                    mkBaseExpr /ekInt zeroSrSpan
+                    intVal:
+                    srIntLit:u8Val /u.
+    if eq /fid u32:204
+        if or lt /v int:-128 } gt /v int:127
+            return result/srExpr:err error:overflow.
+        immu i32/iv conv? i32: /v.
+        return
+            result/srExpr:ok
+                srWrapE srNominalTy "__Em3I8" } srI32E /iv.
+    if eq /fid u32:205
+        if or lt /v int:0 } gt /v int:65535
+            return result/srExpr:err error:overflow.
+        immu u32/uv conv? u32: /v.
+        return
+            result/srExpr:ok
+                srWrapE srNominalTy "__Em3U16" } srU32E /uv.
+    if eq /fid u32:206
+        if or lt /v int:-32768 } gt /v int:32767
+            return result/srExpr:err error:overflow.
+        immu i32/iv conv? i32: /v.
+        return
+            result/srExpr:ok
+                srWrapE srNominalTy "__Em3I16" } srI32E /iv.
+    if eq /fid u32:207
+        immu u32/u conv? u32: /v.
+        return result/srExpr:ok srU32E /u.
+    if eq /fid u32:208
+        immu i32/i conv? i32: /v.
+        return result/srExpr:ok srI32E /i.
+    if eq /fid u32:209
+        immu u64/u conv? u64: /v.
+        return result/srExpr:ok srU64E /u.
+    if eq /fid u32:210
+        immu i64/i conv? i64: /v.
+        return
+            result/srExpr:ok
+                with
+                    mkBaseExpr /ekInt zeroSrSpan
+                    intVal:
+                    srIntLit:i64Val /i.
+    if eq /fid u32:211
+        immu u128/u conv? u128: /v.
+        return
+            result/srExpr:ok
+                with
+                    mkBaseExpr /ekInt zeroSrSpan
+                    intVal:
+                    srIntLit:u128Val /u.
+    if eq /fid u32:212
+        immu i128/i conv? i128: /v.
+        return
+            result/srExpr:ok
+                with
+                    mkBaseExpr /ekInt zeroSrSpan
+                    intVal:
+                    srIntLit:i128Val /i.
+    result/srExpr:ok srIntE /v.
+
+: Lowers an [`em3RatLit`] into `makeRat(num, den)` (`Dc 2546`).
+pub v/srExpr/lowerRatLit em3RatLit/rl
+    immu srExpr/n srIntE field /rl num:.
+    immu srExpr/d srIntE field /rl den:.
+    srBinaryE u32:2546 /n /d.
+
+: Lowers a core error Short Dc (`Dc 1991..2003`) to
+: `__Em3CoreError:<variant>`.
+pub v/result/srExpr/lowerCoreErrDc dc/errDc
+    immu u32/sid dcShortId /errDc.
+    match coreErrSidToName /sid
+        case some s/vn:
+            result/srExpr:ok
+                srEnumVarE
+                    srStructTy "__Em3CoreError"
+                    /vn
+                    l/srExpr: }.
+        case none: result/srExpr:err error:parseFailure.
+
+: Lowers an EM3 unary operator (`opSid`) over lowered operand `a`.
+pub v/result/srExpr/lowerUnaryOp u32/opSid srExpr/a
+    if eq /opSid u32:2459
+        return
+            result/srExpr:ok
+                with
+                    mkBaseExpr /ekPropagate zeroSrSpan
+                    args:
+                    l/srExpr: /a }.
+    if or eq /opSid u32:2287 } eq /opSid u32:2288
+        return result/srExpr:ok /a.
+    if
+        or
+            eq /opSid u32:2624
+            or eq /opSid u32:2625 } eq /opSid u32:2626
+        return result/srExpr:ok /a.
+    if eq /opSid u32:2633
+        return result/srExpr:ok srBinaryE u32:2563 /a srU64E u64:0.
+    if eq /opSid u32:2634
+        return
+            result/srExpr:ok
+                srBinaryE u32:2563
+                    /a
+                    srBinaryE u32:2554
+                        srUnaryE u32:2543 /a
+                        srU64E u64:1.
+    if eq /opSid u32:2635
+        return
+            result/srExpr:ok
+                srTernaryE u32:2564
+                    /a
+                    srU64E u64:1
+                    srUnaryE u32:2543 /a.
+    if eq /opSid u32:2623
+        return
+            result/srExpr:ok
+                srCallE "__em3_node_content" l/srExpr: /a }.
+    if eq /opSid u32:2636 } return result/srExpr:ok /a.
+    if eq /opSid u32:2524
+        return result/srExpr:ok srUnaryE u32:2559 /a.
+    result/srExpr:ok srUnaryE /opSid /a.
+
+: Lowers an EM3 binary operator (`opSid`) over lowered `lhs`, `rhs`.
+pub v/result/srExpr/lowerBinaryOp u32/opSid srExpr/lhs srExpr/rhs
+    if eq /opSid u32:2518
+        return result/srExpr:ok srBinaryE u32:2553 /lhs /rhs.
+    if eq /opSid u32:2519
+        return result/srExpr:ok srBinaryE u32:2554 /lhs /rhs.
+    if eq /opSid u32:2520
+        return result/srExpr:ok srBinaryE u32:2555 /lhs /rhs.
+    if eq /opSid u32:2521
+        return result/srExpr:ok srBinaryE u32:2556 /lhs /rhs.
+    if eq /opSid u32:2522
+        return result/srExpr:ok srBinaryE u32:2557 /lhs /rhs.
+    if eq /opSid u32:2523
+        return result/srExpr:ok srBinaryE u32:2558 /lhs /rhs.
+    if eq /opSid u32:2527
+        return result/srExpr:ok srBinaryE u32:2560 /lhs /rhs.
+    if eq /opSid u32:2528
+        return result/srExpr:ok srBinaryE u32:2561 /lhs /rhs.
+    if eq /opSid u32:2617
+        return
+            result/srExpr:ok
+                srCallE "__em3_exact_div" l/srExpr: /lhs /rhs }.
+    if eq /opSid u32:2618
+        return result/srExpr:ok srBinaryE u32:2556 /lhs /rhs.
+    if eq /opSid u32:2619
+        return
+            result/srExpr:ok
+                srCallE "__em3_pow" l/srExpr: /lhs /rhs }.
+    if eq /opSid u32:2620
+        return
+            result/srExpr:ok
+                with
+                    mkBaseExpr /ekPropagate zeroSrSpan
+                    args:
+                    l/srExpr:
+                        srBinaryE u32:2566
+                            srBinaryE u32:2563 /lhs /rhs
+                            srEnumVarE
+                                srStructTy "__Em3CoreError"
+                                "outOfBounds"
+                                l/srExpr: }
+                    }.
+    if eq /opSid u32:2573
+        return
+            result/srExpr:ok
+                srCallE "__em3_pipe" l/srExpr: /lhs /rhs }.
+    if eq /opSid u32:2627
+        return result/srExpr:ok srBinaryE u32:2546 /lhs /rhs.
+    if eq /opSid u32:2631
+        return result/srExpr:ok srBinaryE u32:2546 /lhs /rhs.
+    if eq /opSid u32:2632
+        return result/srExpr:ok srBinaryE u32:2546 /rhs /lhs.
+    result/srExpr:ok srBinaryE /opSid /lhs /rhs.
+
+: Lowers an EM3 ternary operator (`opSid`, e.g. `Dc 2564` / `Dc 2621`
+: slicing) over lowered `a`, `b`, `c`.
+pub v/srExpr/lowerTernaryOp u32/opSid srExpr/a srExpr/b srExpr/c
+    if eq /opSid u32:2621
+        return
+            with
+                mkBaseExpr /ekPropagate zeroSrSpan
+                args:
+                l/srExpr:
+                    srBinaryE u32:2566
+                        srTernaryE u32:2564 /a /b /c
+                        srEnumVarE
+                            srStructTy "__Em3CoreError"
+                            "outOfBounds"
+                            l/srExpr: }
+                }.
+    srTernaryE /opSid /a /b /c.
+
+: Lowers a non-generic EM3 `struct` declaration into a StageR 3 named
+: `struct` (`srTopDecl:namedStruct`).
+pub v/srTopDecl/lowerStructDecl em3StructDecl/sd s/overrideName
+    immu s/nm
+        if gt len dcsFromS /overrideName } } u64:0
+            /overrideName.
+        else
+            symToS field /sd name:.
+    let buf/srFieldDecl/fs bufNew srFieldDecl: len field /sd fields:.
+    foreach em3FieldDecl/fl: field /sd fields:
+        bufPush /fs
+            structNew srFieldDecl:
+                ty: lowerEm3Type field /fl ty:
+                dcId: field /fl dcId:
+                name: symToS field /fl name:
+                commentsBefore: l/srComment: }
+                span: zeroSrSpan
+            }.
+    srTopDecl:namedStruct
+        structNew srNamedStructDecl:
+            isPub: field /sd isPub:
+            pubDcSyntax: false
+            isSlInternal: false
+            dcId: field /sd dcId:
+            name: /nm
+            fields: bufFreeze /fs
+            inlineBody: false
+            commentsBefore: l/srComment: }
+            span: zeroSrSpan
+        }.
+
+: Lowers a non-generic EM3 `enum` declaration into a StageR 3 `enum`
+: (`srTopDecl:enumDecl`), boxing `indirect` payloads as `l/Payload`
+: and multi-field payloads as a StageR tuple `(T0, T1, ...)`.
+pub v/srTopDecl/lowerEnumDecl em3EnumDecl/ed s/overrideName
+    immu s/nm
+        if gt len dcsFromS /overrideName } } u64:0
+            /overrideName.
+        else
+            symToS field /ed name:.
+    immu b/enumInd field /ed isIndirect:.
+    let buf/srEnumVarDecl/vs
+        bufNew srEnumVarDecl: len field /ed variants:.
+    foreach em3VariantDecl/vd: field /ed variants:
+        immu b/isInd or /enumInd field /vd isIndirect:.
+        immu u64/pn len field /vd payloads:.
+        immu option/srType/pay
+            if eq /pn u64:0
+                option/srType:none.
+            elif eq /pn u64:1
+                match get field /vd payloads: } u64:0
+                    case some em3Type/p0:
+                        immu srType/t0 lowerEm3Type /p0.
+                        option/srType:some
+                            if /isInd
+                                mkUnaryType srTypeKind:list } /t0.
+                            else
+                                /t0.
+                    case none: option/srType:none.
+            else
+                let buf/srType/ts bufNew srType: /pn.
+                foreach em3Type/pt: field /vd payloads:
+                    bufPush /ts lowerEm3Type /pt.
+                immu srType/tup srTupTy bufFreeze /ts.
+                option/srType:some
+                    if /isInd
+                        mkUnaryType srTypeKind:list } /tup.
+                    else
+                        /tup.
+        bufPush /vs
+            structNew srEnumVarDecl:
+                name: symToS field /vd name:
+                dcId: field /vd dcId:
+                payload: /pay
+                commentsBefore: l/srComment: }
+                span: zeroSrSpan
+            }.
+    srTopDecl:enumDecl
+        structNew srEnumDecl:
+            isPub: field /ed isPub:
+            pubDcSyntax: false
+            isSlInternal: false
+            dcId: field /ed dcId:
+            name: /nm
+            variants: bufFreeze /vs
+            inlineBody: false
+            commentsBefore: l/srComment: }
+            span: zeroSrSpan
+        }.
+
+: Lowers a non-generic EM3 `brand` / `opaque` declaration into a
+: StageR 3 `brand` / `type` (`srTopDecl:brandType`).
+pub v/srTopDecl/lowerNominalDecl em3NominalDecl/nd s/overrideName
+    immu s/nm
+        if gt len dcsFromS /overrideName } } u64:0
+            /overrideName.
+        else
+            symToS field /nd name:.
+    srTopDecl:brandType
+        structNew srBrandDecl:
+            isPub: field /nd isPub:
+            pubDcSyntax: false
+            isSlInternal: false
+            isOpaque: field /nd isOpaque:
+            dcId: field /nd dcId:
+            innerTy: lowerEm3Type field /nd reprType:
+            name: /nm
+            commentsBefore: l/srComment: }
+            span: zeroSrSpan
+        }.

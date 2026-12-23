@@ -1,0 +1,68 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: Registered Pass 2 Tier 1 bootstrap document transformation
+: `BootstrapEm3ToStageR3` (`dc/f1685`, `@chain(2243 > 2221)`) lowering
+: well-formed `@EM3Syntax(Strict 3.0)` EM3 Token-Dc modules
+: (`Dc 2243..2244`, with optional bundled `Dc 2192` / `Dc 2221` deps
+: and optional leading `@pin` `Dc 1965..1966`) into fault-free
+: StageR 3 Token-Dc modules (`Dc 2221..2222`).
+ns std/formats/transformations/em3_to_stager3.
+use std/formats/stager/ast: srModule }.
+use std/formats/stager/encode:
+    encodeModuleToDcTokens joinTokenChunks
+}.
+use std/formats/em3/ast: em3PinDesc }.
+use std/formats/em3/ast_expr: em3Module }.
+use std/formats/em3/encode_type: emitPinDesc }.
+use std/formats/em3/bundler_em3: em3BundledStream unpackEm3Stream }.
+use std/formats/em3/lower_env: em3LowerEnv buildLowerEnv }.
+use std/formats/em3/lower_expr: lowerEm3ModuleToStageR }.
+
+: Lowers a single or multi-module EM3 Token-Dc stream (`l/dc`) into a
+: StageR 3 Token-Dc stream (`l/dc`), failing closed on malformed
+: input, non-Strict `3.0` headers, or rejected `Core B` invariants.
+pub v/result/l/dc/lowerEm3TokensToStageR l/dc/toks
+    immu em3BundledStream/bs unpackEm3Stream? /toks.
+    immu em3LowerEnv/env
+        buildLowerEnv?
+            field /bs passthroughMods:
+            field /bs em3Mods:.
+    let buf/l/dc/chunks bufNew l/dc: u64:8.
+    match field /bs pin:
+        case some em3PinDesc/pd: bufPush /chunks emitPinDesc /pd.
+        case none: nop.
+    foreach l/dc/pm: field /bs passthroughMods:
+        bufPush /chunks /pm.
+    foreach em3Module/em: field /bs em3Mods:
+        immu srModule/sm lowerEm3ModuleToStageR? /env /em.
+        immu l/dc/stToks encodeModuleToDcTokens? /sm.
+        bufPush /chunks /stToks.
+    result/l/dc:ok joinTokenChunks bufFreeze /chunks.
+
+: Registered document transformation `BootstrapEm3ToStageR3`
+: (`f1685`, `@chain(2243 > 2221)`). Fails closed with an empty `dcs`
+: (no partial StageR 3 output) if `input` is malformed or violates
+: Tier 1 Strict 3.0 invariants.
+pub dc/f1685 v/dcs/bootstrapEm3ToStageR3 dcs/input
+    match lowerEm3TokensToStageR conv l/dc: /input
+        case ok l/dc/out: conv dcs: /out.
+        case err error/_e: conv dcs: l/dc: }.
