@@ -1,0 +1,2225 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: Pratt-precedence and statement parser for `@EM3Syntax(Strict 3.0)`
+: expressions (`std/formats/em3/parse_expr`), implementing the
+: normative 18-level table in `docs/em3/em3-operator-precedence.md`.
+ns std/formats/em3/parse_expr.
+use std/dcs: dcShort }.
+use std/dc:
+    dcBitAndOp dcBitNotOp dcBitOrOp dcBitXorOp dcContextualConvertOp
+    dcCowCopyOp dcCowSeqAppendOp dcCowSeqPopOp dcCowSeqPrependOp
+    dcCowSeqPushOp dcCowSeqShiftOp dcCowSeqUnshiftOp dcDeepCopyOp
+    dcEqOp dcExactDivOp dcGeOp dcGtOp dcLeOp dcLogicalAndOp
+    dcLogicalNotOp dcLogicalOrOp dcLtOp dcMutableBorrow dcNeOp
+    dcNodeContentOp dcPowOp dcPropagateOp dcSeqConcatOp dcSeqFirstOp
+    dcSeqGetOrPropOp dcSeqLastOp dcSeqRestOp dcSeqSliceOrPropOp
+    dcShallowCloneOp dcSharedBorrow dcStreamPipeOp dcTotalAddOp
+    dcTotalConvertOp dcTotalModOp dcTotalMulOp dcTotalNegOp
+    dcTotalSeqGetOp dcTotalSeqSliceOp dcTotalSubOp dcValueSigilRef
+}.
+use std/format: fmtVoid }.
+use std/formats/em3/diag:
+    em3Span em3Diag em3DiagKind zeroSpan makeDiag
+}.
+use std/formats/em3/ast:
+    em3Sym em3Sigil em3RoutineMod em3Type em3TypeKind em3GenericParam
+    em3BindSlot em3IntLit em3RatLit em3ScopedRef em3Pat mkEm3Type
+}.
+use std/formats/em3/ast_expr:
+    em3Param em3CallArg em3CallData em3MethodCallData em3InterpChunk
+    em3InterpData em3ListData em3MapEntry em3MapData em3ResultCtorData
+    em3OptSomeData em3UnaryData em3BinaryData em3TernaryData
+    em3RangeData em3TypedOpData em3NamedFieldData em3PosFieldData
+    em3FrameData em3AssignData em3BindData em3DestructData em3IfData
+    em3MatchArm em3MatchData em3LoopData em3JumpData em3CatchArm
+    em3TryData em3DeferData em3ClosureData em3ExprKind em3Expr
+    mkEm3Expr
+}.
+use std/formats/em3/strict_token:
+    sInterpPiece sInterpTok sTokKind sTok sLexRes dcsEqAsciiIgnoreCase
+}.
+use std/formats/em3/strict_lex: lexStrictExprFrag }.
+use std/formats/em3/parse_type:
+    pTypeStep pTypeRes pModsStep pModsRes pPatStep pPatRes pSlotStep
+    pSlotRes tokAt isKwAt isWildAt parseType parseRoutineMods
+    parseBindSlot parsePat
+}.
+
+: Parser result carrying an [`em3Expr`] and next token index.
+pub struct pExprStep:
+    em3Expr/val.
+    u64/pos.
+
+: Fallible expression parse result.
+pub enum pExprRes:
+    pExprStep/ok.
+    em3Diag/err.
+
+: Parser result carrying `l/em3Param`, `isSlurpy`, and next index.
+pub struct pParamsStep:
+    l/em3Param/params.
+    b/isSlurpy.
+    u64/pos.
+
+: Fallible parameter-list parse result.
+pub enum pParamsRes:
+    pParamsStep/ok.
+    em3Diag/err.
+
+: Helper wrapping an expression in `Dc 2459` (`PropagateOp`).
+v/em3Expr/wrapProp em3Expr/e em3Span/sp
+    mkEm3Expr
+        em3ExprKind:unary
+            structNew em3UnaryData:
+                opDc: /dcPropagateOp
+                operandBox: l/em3Expr: /e }
+            }
+        /sp.
+
+: Parses a statement or expression (including `immu`/`let`/`re*`,
+: `from`/`from?`, `defer`/`errdefer`, `return`, `throw`, `break`,
+: `continue`, and place/compound assignments).
+pub v/pExprRes/parseStmt l/sTok/toks u64/pos
+    immu sTok/tk tokAt /toks /pos.
+    immu em3Span/sp field /tk span:.
+    if or isKwAt /toks /pos b"immu" } or isKwAt /toks /pos b"reimmu"
+        or isKwAt /toks /pos b"let" } isKwAt /toks /pos b"relet"
+        return parseBindStmt /toks /pos.
+    if isKwAt /toks /pos b"return"
+        let u64/p wrapAdd /pos u64:1.
+        match field tokAt /toks /p } kind:
+            case semi:
+                return
+                    pExprRes:ok
+                        structNew pExprStep:
+                            val: mkEm3Expr em3ExprKind:retExpr l/em3Expr: } } /sp
+                            pos: /p
+                        }.
+            case rBrace:
+                return
+                    pExprRes:ok
+                        structNew pExprStep:
+                            val: mkEm3Expr em3ExprKind:retExpr l/em3Expr: } } /sp
+                            pos: /p
+                        }.
+            else:
+                match parseExpr /toks /p
+                    case err em3Diag/d: return pExprRes:err /d.
+                    case ok pExprStep/es:
+                        return
+                            pExprRes:ok
+                                structNew pExprStep:
+                                    val:
+                                        mkEm3Expr
+                                            em3ExprKind:retExpr
+                                                l/em3Expr: field /es val: }
+                                            /sp
+                                    pos: field /es pos:
+                                }.
+    if isKwAt /toks /pos b"throw"
+        match parseExpr /toks wrapAdd /pos u64:1
+            case err em3Diag/d: return pExprRes:err /d.
+            case ok pExprStep/es:
+                return
+                    pExprRes:ok
+                        structNew pExprStep:
+                            val:
+                                mkEm3Expr
+                                    em3ExprKind:throwExpr
+                                        l/em3Expr: field /es val: }
+                                    /sp
+                            pos: field /es pos:
+                        }.
+    if or isKwAt /toks /pos b"break" } or isKwAt /toks /pos b"breakTo"
+        or isKwAt /toks /pos b"continue" } isKwAt /toks /pos b"continueTo"
+        return parseJumpStmt /toks /pos.
+    if or isKwAt /toks /pos b"defer" } isKwAt /toks /pos b"errdefer"
+        immu b/isErr isKwAt /toks /pos b"errdefer".
+        match parseExpr /toks wrapAdd /pos u64:1
+            case err em3Diag/d: return pExprRes:err /d.
+            case ok pExprStep/es:
+                return
+                    pExprRes:ok
+                        structNew pExprStep:
+                            val:
+                                mkEm3Expr
+                                    em3ExprKind:deferExpr
+                                        structNew em3DeferData:
+                                            isErrDefer: /isErr
+                                            bodyBox: l/em3Expr: field /es val: }
+                                        }
+                                    /sp
+                            pos: field /es pos:
+                        }.
+    parseAssignOrExpr /toks /pos.
+
+: Parses `immu`/`reimmu`/`let`/`relet` single or `from`/`from?`
+: destructuring binding.
+v/pExprRes/parseBindStmt l/sTok/toks u64/pos
+    immu em3Span/sp field tokAt /toks /pos } span:.
+    immu b/isMut
+        or isKwAt /toks /pos b"let" } isKwAt /toks /pos b"relet".
+    immu b/isSh
+        or isKwAt /toks /pos b"reimmu" } isKwAt /toks /pos b"relet".
+    let u64/p wrapAdd /pos u64:1.
+    immu pSlotStep/s0
+        match parseBindSlot /toks /p
+            case err em3Diag/d: return pExprRes:err /d.
+            case ok pSlotStep/s: /s.
+    set /p field /s0 pos:.
+    match field tokAt /toks /p } kind:
+        case comma:
+            let buf/em3BindSlot/sls bufNew em3BindSlot: u64:4.
+            bufPush /sls field /s0 val:.
+            while
+                match field tokAt /toks /p } kind:
+                    case comma: true.
+                    else: false
+                set /p wrapAdd /p u64:1.
+                match parseBindSlot /toks /p
+                    case err em3Diag/d: return pExprRes:err /d.
+                    case ok pSlotStep/sn:
+                        bufPush /sls field /sn val:.
+                        set /p field /sn pos:.
+            if not isKwAt /toks /p b"from"
+                return pExprRes:err makeDiag em3DiagKind:unexpectedToken field tokAt /toks /p } span:.
+            set /p wrapAdd /p u64:1.
+            let b/chk false.
+            match field tokAt /toks /p } kind:
+                case qMark:
+                    set /chk true.
+                    set /p wrapAdd /p u64:1.
+                else: nop.
+            match parseExpr /toks /p
+                case err em3Diag/d: return pExprRes:err /d.
+                case ok pExprStep/sr:
+                    return
+                        pExprRes:ok
+                            structNew pExprStep:
+                                val:
+                                    mkEm3Expr
+                                        em3ExprKind:destruct
+                                            structNew em3DestructData:
+                                                isMut: /isMut
+                                                isShadow: /isSh
+                                                checked: /chk
+                                                slots: bufFreeze /sls
+                                                srcBox: l/em3Expr: field /sr val: }
+                                            }
+                                        /sp
+                                pos: field /sr pos:
+                            }.
+        else: nop.
+    if isKwAt /toks /p b"from"
+        set /p wrapAdd /p u64:1.
+        let b/chk false.
+        match field tokAt /toks /p } kind:
+            case qMark:
+                set /chk true.
+                set /p wrapAdd /p u64:1.
+            else: nop.
+        match parseExpr /toks /p
+            case err em3Diag/d: return pExprRes:err /d.
+            case ok pExprStep/sr:
+                return
+                    pExprRes:ok
+                        structNew pExprStep:
+                            val:
+                                mkEm3Expr
+                                    em3ExprKind:destruct
+                                        structNew em3DestructData:
+                                            isMut: /isMut
+                                            isShadow: /isSh
+                                            checked: /chk
+                                            slots: l/em3BindSlot: field /s0 val: }
+                                            srcBox: l/em3Expr: field /sr val: }
+                                        }
+                                    /sp
+                            pos: field /sr pos:
+                        }.
+    immu em3BindSlot/sl field /s0 val:.
+    match field tokAt /toks /p } kind:
+        case eq:
+            match parseExpr /toks wrapAdd /p u64:1
+                case err em3Diag/d: return pExprRes:err /d.
+                case ok pExprStep/inE:
+                    pExprRes:ok
+                        structNew pExprStep:
+                            val:
+                                mkEm3Expr
+                                    em3ExprKind:bind
+                                        structNew em3BindData:
+                                            isMut: /isMut
+                                            isShadow: /isSh
+                                            mode: field /sl mode:
+                                            ty: field /sl ty:
+                                            name: field /sl name:
+                                            initBox: l/em3Expr: field /inE val: }
+                                        }
+                                    /sp
+                            pos: field /inE pos:
+                        }.
+        else:
+            if not /isMut
+                return pExprRes:err makeDiag em3DiagKind:unexpectedToken field tokAt /toks /p } span:.
+            pExprRes:ok
+                structNew pExprStep:
+                    val:
+                        mkEm3Expr
+                            em3ExprKind:bind
+                                structNew em3BindData:
+                                    isMut: true
+                                    isShadow: /isSh
+                                    mode: field /sl mode:
+                                    ty: field /sl ty:
+                                    name: field /sl name:
+                                    initBox: l/em3Expr: }
+                                }
+                            /sp
+                    pos: /p
+                }.
+
+: Parses `break`/`breakTo`/`continue`/`continueTo`.
+v/pExprRes/parseJumpStmt l/sTok/toks u64/pos
+    immu em3Span/sp field tokAt /toks /pos } span:.
+    immu b/isBrk
+        or isKwAt /toks /pos b"break" } isKwAt /toks /pos b"breakTo".
+    immu b/hasLbl
+        or isKwAt /toks /pos b"breakTo" } isKwAt /toks /pos b"continueTo".
+    let u64/p wrapAdd /pos u64:1.
+    let option/dcs/lb option/dcs:none.
+    if /hasLbl
+        match field tokAt /toks /p } kind:
+            case ident dcs/nm:
+                set /lb option/dcs:some /nm.
+                set /p wrapAdd /p u64:1.
+            else:
+                return pExprRes:err makeDiag em3DiagKind:expectedIdentifier field tokAt /toks /p } span:.
+    let l/em3Expr/vb l/em3Expr: }.
+    if /isBrk
+        match field tokAt /toks /p } kind:
+            case semi: nop.
+            case rBrace: nop.
+            case eof: nop.
+            else:
+                match parseExpr /toks /p
+                    case err em3Diag/d: return pExprRes:err /d.
+                    case ok pExprStep/ve:
+                        set /vb l/em3Expr: field /ve val: }.
+                        set /p field /ve pos:.
+    pExprRes:ok
+        structNew pExprStep:
+            val:
+                mkEm3Expr
+                    em3ExprKind:jump
+                        structNew em3JumpData:
+                            isBreak: /isBrk
+                            label: /lb
+                            valBox: /vb
+                        }
+                    /sp
+            pos: /p
+        }.
+
+: Parses Level 18 assignment/compound-assignment or expression.
+v/pExprRes/parseAssignOrExpr l/sTok/toks u64/pos
+    immu pExprStep/lhs
+        match parseExpr /toks /pos
+            case err em3Diag/d: return pExprRes:err /d.
+            case ok pExprStep/s: /s.
+    immu u64/p field /lhs pos:.
+    immu sTok/opTok tokAt /toks /p.
+    immu option/dc/compOp
+        match field /opTok kind:
+            case plusEq: option/dc:some /dcTotalAddOp.
+            case minusEq: option/dc:some /dcTotalSubOp.
+            case starEq: option/dc:some /dcTotalMulOp.
+            case dotEq: option/dc:some /dcSeqConcatOp.
+            case plusEqProp: option/dc:some /dcTotalAddOp.
+            case minusEqProp: option/dc:some /dcTotalSubOp.
+            case starEqProp: option/dc:some /dcTotalMulOp.
+            case divEqProp: option/dc:some /dcExactDivOp.
+            case percentEqProp: option/dc:some /dcTotalModOp.
+            else: option/dc:none.
+    immu b/isEq
+        match field /opTok kind:
+            case eq: true.
+            else: false.
+    immu b/isProp
+        match field /opTok kind:
+            case plusEqProp: true.
+            case minusEqProp: true.
+            case starEqProp: true.
+            case divEqProp: true.
+            case percentEqProp: true.
+            else: false.
+    if or /isEq isSome /compOp
+        match parseExpr /toks wrapAdd /p u64:1
+            case err em3Diag/d: return pExprRes:err /d.
+            case ok pExprStep/rhs:
+                return
+                    pExprRes:ok
+                        structNew pExprStep:
+                            val:
+                                mkEm3Expr
+                                    em3ExprKind:assign
+                                        structNew em3AssignData:
+                                            opDc: /compOp
+                                            propagate: /isProp
+                                            placeBox: l/em3Expr: field /lhs val: }
+                                            rhsBox: l/em3Expr: field /rhs val: }
+                                        }
+                                    field field /lhs val: span:
+                            pos: field /rhs pos:
+                        }.
+    pExprRes:ok /lhs.
+
+: Parses an expression starting at Level 16 (`|` pipe).
+pub v/pExprRes/parseExpr l/sTok/toks u64/pos
+    parsePipeExpr /toks /pos.
+
+: Level 16: left-associative stream pipe (`a | b`).
+v/pExprRes/parsePipeExpr l/sTok/toks u64/pos
+    immu pExprStep/s0
+        match parseOrExpr /toks /pos
+            case err em3Diag/d: return pExprRes:err /d.
+            case ok pExprStep/s: /s.
+    let em3Expr/cur field /s0 val:.
+    let u64/p field /s0 pos:.
+    while
+        match field tokAt /toks /p } kind:
+            case spacedPipe: true.
+            else: false
+        match parseOrExpr /toks wrapAdd /p u64:1
+            case err em3Diag/d: return pExprRes:err /d.
+            case ok pExprStep/r:
+                set /cur
+                    mkEm3Expr
+                        em3ExprKind:binary
+                            structNew em3BinaryData:
+                                opDc: /dcStreamPipeOp
+                                lhsBox: l/em3Expr: /cur }
+                                rhsBox: l/em3Expr: field /r val: }
+                            }
+                        field /cur span:.
+                set /p field /r pos:.
+    pExprRes:ok structNew pExprStep: val: /cur pos: /p }.
+
+: Level 14: left-associative `||`.
+v/pExprRes/parseOrExpr l/sTok/toks u64/pos
+    immu pExprStep/s0
+        match parseAndExpr /toks /pos
+            case err em3Diag/d: return pExprRes:err /d.
+            case ok pExprStep/s: /s.
+    let em3Expr/cur field /s0 val:.
+    let u64/p field /s0 pos:.
+    while
+        match field tokAt /toks /p } kind:
+            case orOr: true.
+            else: false
+        match parseAndExpr /toks wrapAdd /p u64:1
+            case err em3Diag/d: return pExprRes:err /d.
+            case ok pExprStep/r:
+                set /cur
+                    mkEm3Expr
+                        em3ExprKind:binary
+                            structNew em3BinaryData:
+                                opDc: /dcLogicalOrOp
+                                lhsBox: l/em3Expr: /cur }
+                                rhsBox: l/em3Expr: field /r val: }
+                            }
+                        field /cur span:.
+                set /p field /r pos:.
+    pExprRes:ok structNew pExprStep: val: /cur pos: /p }.
+
+: Level 13: left-associative `&&`.
+v/pExprRes/parseAndExpr l/sTok/toks u64/pos
+    immu pExprStep/s0
+        match parseCmpExpr /toks /pos
+            case err em3Diag/d: return pExprRes:err /d.
+            case ok pExprStep/s: /s.
+    let em3Expr/cur field /s0 val:.
+    let u64/p field /s0 pos:.
+    while
+        match field tokAt /toks /p } kind:
+            case andAnd: true.
+            else: false
+        match parseCmpExpr /toks wrapAdd /p u64:1
+            case err em3Diag/d: return pExprRes:err /d.
+            case ok pExprStep/r:
+                set /cur
+                    mkEm3Expr
+                        em3ExprKind:binary
+                            structNew em3BinaryData:
+                                opDc: /dcLogicalAndOp
+                                lhsBox: l/em3Expr: /cur }
+                                rhsBox: l/em3Expr: field /r val: }
+                            }
+                        field /cur span:.
+                set /p field /r pos:.
+    pExprRes:ok structNew pExprStep: val: /cur pos: /p }.
+
+: Maps comparison token kind to Dc op, or `none`.
+v/option/dc/cmpOpDc sTokKind/k
+    match /k
+        case eqEq: option/dc:some /dcEqOp.
+        case notEq: option/dc:some /dcNeOp.
+        case lt: option/dc:some /dcLtOp.
+        case le: option/dc:some /dcLeOp.
+        case gt: option/dc:some /dcGtOp.
+        case ge: option/dc:some /dcGeOp.
+        else: option/dc:none.
+
+: Level 12: non-associative comparison operators (rejecting chains).
+v/pExprRes/parseCmpExpr l/sTok/toks u64/pos
+    immu pExprStep/s0
+        match parseRangeExpr /toks /pos
+            case err em3Diag/d: return pExprRes:err /d.
+            case ok pExprStep/s: /s.
+    immu u64/p field /s0 pos:.
+    match cmpOpDc field tokAt /toks /p } kind:
+        case none: return pExprRes:ok /s0.
+        case some dc/op:
+            immu pExprStep/r
+                match parseRangeExpr /toks wrapAdd /p u64:1
+                    case err em3Diag/d: return pExprRes:err /d.
+                    case ok pExprStep/s: /s.
+            if isSome cmpOpDc field tokAt /toks field /r pos: } kind:
+                return
+                    pExprRes:err
+                        makeDiag em3DiagKind:unexpectedToken
+                            field tokAt /toks field /r pos: } span:.
+            pExprRes:ok
+                structNew pExprStep:
+                    val:
+                        mkEm3Expr
+                            em3ExprKind:binary
+                                structNew em3BinaryData:
+                                    opDc: /op
+                                    lhsBox: l/em3Expr: field /s0 val: }
+                                    rhsBox: l/em3Expr: field /r val: }
+                                }
+                            field field /s0 val: span:
+                    pos: field /r pos:
+                }.
+
+: Level 11: non-associative `a..b` / `a..=b`.
+v/pExprRes/parseRangeExpr l/sTok/toks u64/pos
+    immu pExprStep/s0
+        match parseBitOrExpr /toks /pos
+            case err em3Diag/d: return pExprRes:err /d.
+            case ok pExprStep/s: /s.
+    immu u64/p field /s0 pos:.
+    immu b/isExcl
+        match field tokAt /toks /p } kind:
+            case dotDot: true.
+            else: false.
+    immu b/isIncl
+        match field tokAt /toks /p } kind:
+            case dotDotEq: true.
+            else: false.
+    if or /isExcl /isIncl
+        match parseBitOrExpr /toks wrapAdd /p u64:1
+            case err em3Diag/d: return pExprRes:err /d.
+            case ok pExprStep/r:
+                return
+                    pExprRes:ok
+                        structNew pExprStep:
+                            val:
+                                mkEm3Expr
+                                    em3ExprKind:rangeLit
+                                        structNew em3RangeData:
+                                            inclusive: /isIncl
+                                            startBox: l/em3Expr: field /s0 val: }
+                                            endBox: l/em3Expr: field /r val: }
+                                        }
+                                    field field /s0 val: span:
+                            pos: field /r pos:
+                        }.
+    pExprRes:ok /s0.
+
+: Level 10: bitwise OR `|'`.
+v/pExprRes/parseBitOrExpr l/sTok/toks u64/pos
+    immu pExprStep/s0
+        match parseBitXorExpr /toks /pos
+            case err em3Diag/d: return pExprRes:err /d.
+            case ok pExprStep/s: /s.
+    let em3Expr/cur field /s0 val:.
+    let u64/p field /s0 pos:.
+    while
+        match field tokAt /toks /p } kind:
+            case bitOr: true.
+            else: false
+        match parseBitXorExpr /toks wrapAdd /p u64:1
+            case err em3Diag/d: return pExprRes:err /d.
+            case ok pExprStep/r:
+                set /cur
+                    mkEm3Expr
+                        em3ExprKind:binary
+                            structNew em3BinaryData:
+                                opDc: /dcBitOrOp
+                                lhsBox: l/em3Expr: /cur }
+                                rhsBox: l/em3Expr: field /r val: }
+                            }
+                        field /cur span:.
+                set /p field /r pos:.
+    pExprRes:ok structNew pExprStep: val: /cur pos: /p }.
+
+: Level 9: bitwise XOR `^'`.
+v/pExprRes/parseBitXorExpr l/sTok/toks u64/pos
+    immu pExprStep/s0
+        match parseBitAndExpr /toks /pos
+            case err em3Diag/d: return pExprRes:err /d.
+            case ok pExprStep/s: /s.
+    let em3Expr/cur field /s0 val:.
+    let u64/p field /s0 pos:.
+    while
+        match field tokAt /toks /p } kind:
+            case bitXor: true.
+            else: false
+        match parseBitAndExpr /toks wrapAdd /p u64:1
+            case err em3Diag/d: return pExprRes:err /d.
+            case ok pExprStep/r:
+                set /cur
+                    mkEm3Expr
+                        em3ExprKind:binary
+                            structNew em3BinaryData:
+                                opDc: /dcBitXorOp
+                                lhsBox: l/em3Expr: /cur }
+                                rhsBox: l/em3Expr: field /r val: }
+                            }
+                        field /cur span:.
+                set /p field /r pos:.
+    pExprRes:ok structNew pExprStep: val: /cur pos: /p }.
+
+: Level 8: bitwise AND `&'`.
+v/pExprRes/parseBitAndExpr l/sTok/toks u64/pos
+    immu pExprStep/s0
+        match parseAddExpr /toks /pos
+            case err em3Diag/d: return pExprRes:err /d.
+            case ok pExprStep/s: /s.
+    let em3Expr/cur field /s0 val:.
+    let u64/p field /s0 pos:.
+    while
+        match field tokAt /toks /p } kind:
+            case bitAnd: true.
+            else: false
+        match parseAddExpr /toks wrapAdd /p u64:1
+            case err em3Diag/d: return pExprRes:err /d.
+            case ok pExprStep/r:
+                set /cur
+                    mkEm3Expr
+                        em3ExprKind:binary
+                            structNew em3BinaryData:
+                                opDc: /dcBitAndOp
+                                lhsBox: l/em3Expr: /cur }
+                                rhsBox: l/em3Expr: field /r val: }
+                            }
+                        field /cur span:.
+                set /p field /r pos:.
+    pExprRes:ok structNew pExprStep: val: /cur pos: /p }.
+
+: Level 7: `+`, `+?`, `-`, `-?`, and spaced `.` concat.
+v/pExprRes/parseAddExpr l/sTok/toks u64/pos
+    immu pExprStep/s0
+        match parseMulExpr /toks /pos
+            case err em3Diag/d: return pExprRes:err /d.
+            case ok pExprStep/s: /s.
+    let em3Expr/cur field /s0 val:.
+    let u64/p field /s0 pos:.
+    let b/go true.
+    while /go
+        immu sTok/tk tokAt /toks /p.
+        immu option/dc/op
+            match field /tk kind:
+                case plus: option/dc:some /dcTotalAddOp.
+                case plusProp: option/dc:some /dcTotalAddOp.
+                case minus: option/dc:some /dcTotalSubOp.
+                case minusProp: option/dc:some /dcTotalSubOp.
+                case spacedDot: option/dc:some /dcSeqConcatOp.
+                else: option/dc:none.
+        immu b/pr
+            match field /tk kind:
+                case plusProp: true.
+                case minusProp: true.
+                else: false.
+        match /op
+            case none: set /go false.
+            case some dc/opDc:
+                match parseMulExpr /toks wrapAdd /p u64:1
+                    case err em3Diag/d: return pExprRes:err /d.
+                    case ok pExprStep/r:
+                        immu em3Expr/bin
+                            mkEm3Expr
+                                em3ExprKind:binary
+                                    structNew em3BinaryData:
+                                        opDc: /opDc
+                                        lhsBox: l/em3Expr: /cur }
+                                        rhsBox: l/em3Expr: field /r val: }
+                                    }
+                                field /cur span:.
+                        set /cur if /pr wrapProp /bin field /cur span: } /bin.
+                        set /p field /r pos:.
+    pExprRes:ok structNew pExprStep: val: /cur pos: /p }.
+
+: Level 6: `*`, `*?`, `/`, `/?` (exact div), `%`, `%?` (Euclidean mod).
+v/pExprRes/parseMulExpr l/sTok/toks u64/pos
+    immu pExprStep/s0
+        match parseUnaryExpr /toks /pos
+            case err em3Diag/d: return pExprRes:err /d.
+            case ok pExprStep/s: /s.
+    let em3Expr/cur field /s0 val:.
+    let u64/p field /s0 pos:.
+    let b/go true.
+    while /go
+        immu sTok/tk tokAt /toks /p.
+        immu option/dc/op
+            match field /tk kind:
+                case star: option/dc:some /dcTotalMulOp.
+                case starProp: option/dc:some /dcTotalMulOp.
+                case divOp: option/dc:some /dcExactDivOp.
+                case divProp: option/dc:some /dcExactDivOp.
+                case percent: option/dc:some /dcTotalModOp.
+                case percentProp: option/dc:some /dcTotalModOp.
+                else: option/dc:none.
+        immu b/pr
+            match field /tk kind:
+                case starProp: true.
+                case divProp: true.
+                case percentProp: true.
+                else: false.
+        match /op
+            case none: set /go false.
+            case some dc/opDc:
+                match parseUnaryExpr /toks wrapAdd /p u64:1
+                    case err em3Diag/d: return pExprRes:err /d.
+                    case ok pExprStep/r:
+                        immu em3Expr/bin
+                            mkEm3Expr
+                                em3ExprKind:binary
+                                    structNew em3BinaryData:
+                                        opDc: /opDc
+                                        lhsBox: l/em3Expr: /cur }
+                                        rhsBox: l/em3Expr: field /r val: }
+                                    }
+                                field /cur span:.
+                        set /cur if /pr wrapProp /bin field /cur span: } /bin.
+                        set /p field /r pos:.
+    pExprRes:ok structNew pExprStep: val: /cur pos: /p }.
+
+: Level 5: unary prefix (`-`, `!`, `~'`, `&`, `&mut`) and Level 4
+: right-associative `^` / `^?` (rejecting unparenthesized `-a ^ b`).
+v/pExprRes/parseUnaryExpr l/sTok/toks u64/pos
+    immu sTok/tk tokAt /toks /pos.
+    immu em3Span/sp field /tk span:.
+    immu u64/p1 wrapAdd /pos u64:1.
+    match field /tk kind:
+        case tightMinus:
+            match parseUnaryExpr /toks /p1
+                case err em3Diag/d: return pExprRes:err /d.
+                case ok pExprStep/sub:
+                    match field tokAt /toks field /sub pos: } kind:
+                        case caret:
+                            return pExprRes:err makeDiag em3DiagKind:unexpectedToken /sp.
+                        case caretProp:
+                            return pExprRes:err makeDiag em3DiagKind:unexpectedToken /sp.
+                        else: nop.
+                    return
+                        pExprRes:ok
+                            structNew pExprStep:
+                                val:
+                                    mkEm3Expr
+                                        em3ExprKind:unary
+                                            structNew em3UnaryData:
+                                                opDc: /dcTotalNegOp
+                                                operandBox: l/em3Expr: field /sub val: }
+                                            }
+                                        /sp
+                                pos: field /sub pos:
+                            }.
+        case bang:
+            match parseUnaryExpr /toks /p1
+                case err em3Diag/d: return pExprRes:err /d.
+                case ok pExprStep/sub:
+                    return
+                        pExprRes:ok
+                            structNew pExprStep:
+                                val:
+                                    mkEm3Expr
+                                        em3ExprKind:unary
+                                            structNew em3UnaryData:
+                                                opDc: /dcLogicalNotOp
+                                                operandBox: l/em3Expr: field /sub val: }
+                                            }
+                                        /sp
+                                pos: field /sub pos:
+                            }.
+        case bitNot:
+            match parseUnaryExpr /toks /p1
+                case err em3Diag/d: return pExprRes:err /d.
+                case ok pExprStep/sub:
+                    return
+                        pExprRes:ok
+                            structNew pExprStep:
+                                val:
+                                    mkEm3Expr
+                                        em3ExprKind:unary
+                                            structNew em3UnaryData:
+                                                opDc: /dcBitNotOp
+                                                operandBox: l/em3Expr: field /sub val: }
+                                            }
+                                        /sp
+                                pos: field /sub pos:
+                            }.
+        case tightAmp:
+            return parseBorrowUnary /toks /p1 /sp.
+        case spacedAmp:
+            return parseBorrowUnary /toks /p1 /sp.
+        else: nop.
+    parsePowExpr /toks /pos.
+
+: Parses `&expr` or `&mut place`.
+v/pExprRes/parseBorrowUnary l/sTok/toks u64/pos em3Span/sp
+    immu b/isMut isKwAt /toks /pos b"mut".
+    immu u64/p if /isMut wrapAdd /pos u64:1 } /pos.
+    match parseUnaryExpr /toks /p
+        case err em3Diag/d: return pExprRes:err /d.
+        case ok pExprStep/sub:
+            immu dc/op if /isMut /dcMutableBorrow /dcSharedBorrow.
+            pExprRes:ok
+                structNew pExprStep:
+                    val:
+                        mkEm3Expr
+                            em3ExprKind:unary
+                                structNew em3UnaryData:
+                                    opDc: /op
+                                    operandBox: l/em3Expr: field /sub val: }
+                                }
+                            /sp
+                    pos: field /sub pos:
+                }.
+
+: Level 4: right-associative `^` / `^?` (rejecting negative literal
+: directly on LHS of `^`).
+v/pExprRes/parsePowExpr l/sTok/toks u64/pos
+    immu pExprStep/lhs
+        match parsePostfixExpr /toks /pos
+            case err em3Diag/d: return pExprRes:err /d.
+            case ok pExprStep/s: /s.
+    immu u64/p field /lhs pos:.
+    immu sTok/tk tokAt /toks /p.
+    immu b/isP
+        match field /tk kind:
+            case caret: true.
+            case caretProp: true.
+            else: false.
+    if not /isP
+        return pExprRes:ok /lhs.
+    immu b/isNegLit
+        match field field /lhs val: kind:
+            case intLit em3IntLit/il: field /il isNeg:.
+            else: false.
+    if /isNegLit
+        return pExprRes:err makeDiag em3DiagKind:unexpectedToken field /tk span:.
+    immu b/pr
+        match field /tk kind:
+            case caretProp: true.
+            else: false.
+    match parsePowExpr /toks wrapAdd /p u64:1
+        case err em3Diag/d: return pExprRes:err /d.
+        case ok pExprStep/rhs:
+            immu em3Expr/bin
+                mkEm3Expr
+                    em3ExprKind:binary
+                        structNew em3BinaryData:
+                            opDc: /dcPowOp
+                            lhsBox: l/em3Expr: field /lhs val: }
+                            rhsBox: l/em3Expr: field /rhs val: }
+                        }
+                    field field /lhs val: span:.
+            pExprRes:ok
+                structNew pExprStep:
+                    val: if /pr wrapProp /bin field /bin span: } /bin
+                    pos: field /rhs pos:
+                }.
+
+: Level 2–3: postfix calls, fields, methods/CoW/UFCS, indexing,
+: slicing, and `?` propagation.
+v/pExprRes/parsePostfixExpr l/sTok/toks u64/pos
+    immu pExprStep/s0
+        match parsePrimaryExpr /toks /pos
+            case err em3Diag/d: return pExprRes:err /d.
+            case ok pExprStep/s: /s.
+    let em3Expr/cur field /s0 val:.
+    let u64/p field /s0 pos:.
+    let b/go true.
+    while /go
+        immu sTok/tk tokAt /toks /p.
+        match field /tk kind:
+            case qMark:
+                set /cur wrapProp /cur field /cur span:.
+                set /p wrapAdd /p u64:1.
+            case lParen:
+                match parseCallArgs /toks wrapAdd /p u64:1
+                    case err em3Diag/d: return pExprRes:err /d.
+                    case ok pArgsStep/as:
+                        set /cur
+                            mkEm3Expr
+                                em3ExprKind:call
+                                    structNew em3CallData:
+                                        calleeExprBox: l/em3Expr: /cur }
+                                        calleeSym: em3Sym:absent
+                                        calleeIsRec: false
+                                        typeArgs: l/em3Type: }
+                                        args: field /as args:
+                                    }
+                                field /cur span:.
+                        set /p field /as pos:.
+            case lBracket:
+                match parseIndexOrSlice /toks /cur wrapAdd /p u64:1
+                    case err em3Diag/d: return pExprRes:err /d.
+                    case ok pExprStep/ix:
+                        set /cur field /ix val:.
+                        set /p field /ix pos:.
+            case tightDot:
+                match parseDotSuffix /toks /cur wrapAdd /p u64:1
+                    case err em3Diag/d: return pExprRes:err /d.
+                    case ok pExprStep/ds:
+                        set /cur field /ds val:.
+                        set /p field /ds pos:.
+            else: set /go false.
+    pExprRes:ok structNew pExprStep: val: /cur pos: /p }.
+
+: Parsed call argument list + next token index.
+struct pArgsStep:
+    l/em3CallArg/args.
+    u64/pos.
+
+: Fallible call-args result.
+enum pArgsRes:
+    pArgsStep/ok.
+    em3Diag/err.
+
+: Parses `(a, name: b, ...)` starting after `(`.
+v/pArgsRes/parseCallArgs l/sTok/toks u64/pos
+    let u64/p /pos.
+    let buf/em3CallArg/out bufNew em3CallArg: u64:4.
+    while
+        match field tokAt /toks /p } kind:
+            case rParen: false.
+            case eof: false.
+            else: true
+        let option/em3Sym/nm option/em3Sym:none.
+        match field tokAt /toks /p } kind:
+            case ident dcs/id:
+                match field tokAt /toks wrapAdd /p u64:1 } kind:
+                    case colon:
+                        set /nm option/em3Sym:some em3Sym:ident /id.
+                        set /p wrapAdd /p u64:2.
+                    else: nop.
+            else: nop.
+        match parseExpr /toks /p
+            case err em3Diag/d: return pArgsRes:err /d.
+            case ok pExprStep/ve:
+                bufPush /out
+                    structNew em3CallArg: name: /nm val: field /ve val: }.
+                set /p field /ve pos:.
+        match field tokAt /toks /p } kind:
+            case comma: set /p wrapAdd /p u64:1.
+            else: break.
+    match field tokAt /toks /p } kind:
+        case rParen:
+            pArgsRes:ok
+                structNew pArgsStep:
+                    args: bufFreeze /out
+                    pos: wrapAdd /p u64:1
+                }.
+        else:
+            pArgsRes:err
+                makeDiag em3DiagKind:unclosedDelimiter
+                    field tokAt /toks /p } span:.
+
+: Parses `$x[$i]`, `$x[$i]?`, `$xs[$a..$b]`, or `$xs[$a..$b]?`.
+v/pExprRes/parseIndexOrSlice l/sTok/toks em3Expr/base u64/pos
+    immu pExprStep/e0
+        match parseExpr /toks /pos
+            case err em3Diag/d: return pExprRes:err /d.
+            case ok pExprStep/s: /s.
+    let u64/p field /e0 pos:.
+    match field tokAt /toks /p } kind:
+        case rBracket:
+            set /p wrapAdd /p u64:1.
+            let b/prop false.
+            match field tokAt /toks /p } kind:
+                case qMark:
+                    set /prop true.
+                    set /p wrapAdd /p u64:1.
+                else: nop.
+            match field field /e0 val: kind:
+                case rangeLit em3RangeData/rd:
+                    immu dc/sop
+                        if /prop /dcSeqSliceOrPropOp /dcTotalSeqSliceOp.
+                    return
+                        pExprRes:ok
+                            structNew pExprStep:
+                                val:
+                                    mkEm3Expr
+                                        em3ExprKind:ternary
+                                            structNew em3TernaryData:
+                                                opDc: /sop
+                                                aBox: l/em3Expr: /base }
+                                                bBox: field /rd startBox:
+                                                cBox: field /rd endBox:
+                                            }
+                                        field /base span:
+                                pos: /p
+                            }.
+                else:
+                    immu dc/gop
+                        if /prop /dcSeqGetOrPropOp /dcTotalSeqGetOp.
+                    return
+                        pExprRes:ok
+                            structNew pExprStep:
+                                val:
+                                    mkEm3Expr
+                                        em3ExprKind:binary
+                                            structNew em3BinaryData:
+                                                opDc: /gop
+                                                lhsBox: l/em3Expr: /base }
+                                                rhsBox: l/em3Expr: field /e0 val: }
+                                            }
+                                        field /base span:
+                                pos: /p
+                            }.
+        else:
+            pExprRes:err
+                makeDiag em3DiagKind:unclosedDelimiter
+                    field tokAt /toks /p } span:.
+
+: Parses `.field`, `.0`, `.to()`, `.to/<T>()`, CoW mutators, or
+: `.method/<T>(...)`.
+v/pExprRes/parseDotSuffix l/sTok/toks em3Expr/recv u64/pos
+    immu sTok/tk tokAt /toks /pos.
+    immu u64/p1 wrapAdd /pos u64:1.
+    match field /tk kind:
+        case intLit em3IntLit/il:
+            immu u64/ix
+                match conv u64: field /il mag:
+                    case ok u64/v: /v.
+                    case err error/_e:
+                        return pExprRes:err makeDiag em3DiagKind:invalidNumberLiteral field /tk span:.
+            return
+                pExprRes:ok
+                    structNew pExprStep:
+                        val:
+                            mkEm3Expr
+                                em3ExprKind:posField
+                                    structNew em3PosFieldData:
+                                        baseBox: l/em3Expr: /recv }
+                                        index: /ix
+                                        valBox: l/em3Expr: }
+                                    }
+                                field /recv span:
+                        pos: /p1
+                    }.
+        case ident dcs/nm:
+            let u64/p /p1.
+            let l/em3Type/targs l/em3Type: }.
+            match field tokAt /toks /p } kind:
+                case slashLt:
+                    set /p wrapAdd /p u64:1.
+                    let buf/em3Type/ts bufNew em3Type: u64:2.
+                    let b/go true.
+                    while /go
+                        match parseType /toks /p
+                            case err em3Diag/d: return pExprRes:err /d.
+                            case ok pTypeStep/t:
+                                bufPush /ts field /t val:.
+                                set /p field /t pos:.
+                        match field tokAt /toks /p } kind:
+                            case comma: set /p wrapAdd /p u64:1.
+                            case gt:
+                                set /p wrapAdd /p u64:1.
+                                set /go false.
+                            else:
+                                return pExprRes:err makeDiag em3DiagKind:unclosedDelimiter field tokAt /toks /p } span:.
+                    set /targs bufFreeze /ts.
+                else: nop.
+            match field tokAt /toks /p } kind:
+                case lParen:
+                    immu pArgsStep/as
+                        match parseCallArgs /toks wrapAdd /p u64:1
+                            case err em3Diag/d: return pExprRes:err /d.
+                            case ok pArgsStep/s: /s.
+                    return buildMethodOrBuiltin /recv /nm /targs field /as args: field /as pos:.
+                else:
+                    return
+                        pExprRes:ok
+                            structNew pExprStep:
+                                val:
+                                    mkEm3Expr
+                                        em3ExprKind:namedField
+                                            structNew em3NamedFieldData:
+                                                baseBox: l/em3Expr: /recv }
+                                                fieldSym: em3Sym:ident /nm
+                                                valBox: l/em3Expr: }
+                                            }
+                                        field /recv span:
+                                pos: /p
+                            }.
+        else:
+            pExprRes:err makeDiag em3DiagKind:expectedIdentifier field /tk span:.
+
+: Maps canonical prelude method names (`.to()`, `.to/<T>()`,
+: `.copy()`, `.clone()`, `.deepCopy()`, `.push`/`.pop`/`.shift`/
+: `.unshift`/`.append`/`.prepend`, `.first`/`.last`/`.rest`) to
+: their dedicated EM3 Short Dcs, or emits `Dc 2295..2296`.
+v/pExprRes/buildMethodOrBuiltin em3Expr/recv dcs/nm l/em3Type/targs
+        l/em3CallArg/args u64/nextPos
+    immu em3Span/sp field /recv span:.
+    if and dcsEqAsciiIgnoreCase /nm b"to" } eq len /args } u64:0
+        if eq len /targs } u64:0
+            return
+                pExprRes:ok
+                    structNew pExprStep:
+                        val:
+                            mkEm3Expr
+                                em3ExprKind:unary
+                                    structNew em3UnaryData:
+                                        opDc: /dcContextualConvertOp
+                                        operandBox: l/em3Expr: /recv }
+                                    }
+                                /sp
+                        pos: /nextPos
+                    }.
+        if eq len /targs } u64:1
+            match get /targs u64:0
+                case some em3Type/tt:
+                    return
+                        pExprRes:ok
+                            structNew pExprStep:
+                                val:
+                                    mkEm3Expr
+                                        em3ExprKind:typedOp
+                                            structNew em3TypedOpData:
+                                                opDc: /dcTotalConvertOp
+                                                exprBox: l/em3Expr: /recv }
+                                                targetType: /tt
+                                            }
+                                        /sp
+                                pos: /nextPos
+                            }.
+                case none: nop.
+    if and eq len /targs } u64:0 } eq len /args } u64:0
+        immu option/dc/uop
+            if dcsEqAsciiIgnoreCase /nm b"copy" } option/dc:some /dcCowCopyOp
+            elif dcsEqAsciiIgnoreCase /nm b"clone" } option/dc:some /dcShallowCloneOp
+            elif dcsEqAsciiIgnoreCase /nm b"deepCopy" } option/dc:some /dcDeepCopyOp
+            elif dcsEqAsciiIgnoreCase /nm b"pop" } option/dc:some /dcCowSeqPopOp
+            elif dcsEqAsciiIgnoreCase /nm b"shift" } option/dc:some /dcCowSeqShiftOp
+            elif dcsEqAsciiIgnoreCase /nm b"first" } option/dc:some /dcSeqFirstOp
+            elif dcsEqAsciiIgnoreCase /nm b"last" } option/dc:some /dcSeqLastOp
+            elif dcsEqAsciiIgnoreCase /nm b"rest" } option/dc:some /dcSeqRestOp
+            else } option/dc:none.
+        match /uop
+            case some dc/op:
+                return
+                    pExprRes:ok
+                        structNew pExprStep:
+                            val:
+                                mkEm3Expr
+                                    em3ExprKind:unary
+                                        structNew em3UnaryData:
+                                            opDc: /op
+                                            operandBox: l/em3Expr: /recv }
+                                        }
+                                    /sp
+                            pos: /nextPos
+                        }.
+            case none: nop.
+    if and eq len /targs } u64:0 } eq len /args } u64:1
+        immu option/dc/bop
+            if dcsEqAsciiIgnoreCase /nm b"push" } option/dc:some /dcCowSeqPushOp
+            elif dcsEqAsciiIgnoreCase /nm b"unshift" } option/dc:some /dcCowSeqUnshiftOp
+            elif dcsEqAsciiIgnoreCase /nm b"append" } option/dc:some /dcCowSeqAppendOp
+            elif dcsEqAsciiIgnoreCase /nm b"prepend" } option/dc:some /dcCowSeqPrependOp
+            else } option/dc:none.
+        match /bop
+            case some dc/op:
+                match get /args u64:0
+                    case some em3CallArg/a0:
+                        return
+                            pExprRes:ok
+                                structNew pExprStep:
+                                    val:
+                                        mkEm3Expr
+                                            em3ExprKind:binary
+                                                structNew em3BinaryData:
+                                                    opDc: /op
+                                                    lhsBox: l/em3Expr: /recv }
+                                                    rhsBox: l/em3Expr: field /a0 val: }
+                                                }
+                                            /sp
+                                    pos: /nextPos
+                                }.
+                    case none: nop.
+            case none: nop.
+    pExprRes:ok
+        structNew pExprStep:
+            val:
+                mkEm3Expr
+                    em3ExprKind:methodCall
+                        structNew em3MethodCallData:
+                            recvBox: l/em3Expr: /recv }
+                            method: em3Sym:ident /nm
+                            typeArgs: /targs
+                            args: /args
+                        }
+                    /sp
+            pos: /nextPos
+        }.
+
+: Parses Level 1 primary expressions.
+v/pExprRes/parsePrimaryExpr l/sTok/toks u64/pos
+    immu sTok/tk tokAt /toks /pos.
+    immu em3Span/sp field /tk span:.
+    immu u64/p1 wrapAdd /pos u64:1.
+    match field /tk kind:
+        case intLit em3IntLit/il:
+            return pExprRes:ok structNew pExprStep: val: mkEm3Expr em3ExprKind:intLit /il } /sp pos: /p1 }.
+        case ratLit em3RatLit/rl:
+            return pExprRes:ok structNew pExprStep: val: mkEm3Expr em3ExprKind:ratLit /rl } /sp pos: /p1 }.
+        case strLit dcs/s:
+            return pExprRes:ok structNew pExprStep: val: mkEm3Expr em3ExprKind:strLit /s } /sp pos: /p1 }.
+        case dcsLit dcs/d:
+            return pExprRes:ok structNew pExprStep: val: mkEm3Expr em3ExprKind:dcsLit /d } /sp pos: /p1 }.
+        case bytesLit l/u8/bs:
+            return pExprRes:ok structNew pExprStep: val: mkEm3Expr em3ExprKind:bytesLit /bs } /sp pos: /p1 }.
+        case dcLit dc/d:
+            return pExprRes:ok structNew pExprStep: val: mkEm3Expr em3ExprKind:dcLit /d } /sp pos: /p1 }.
+        case interpLit sInterpTok/it:
+            return parseInterpLit /it /sp /p1.
+        case atomShorthand dc/d:
+            immu b/isCoreErr
+                match dcShort /d
+                    case some u32/sid: and ge /sid u32:1991 } le /sid u32:2003.
+                    case none: false.
+            immu em3ExprKind/ek
+                if /isCoreErr em3ExprKind:coreErrLit /d } em3ExprKind:nodeLit /d.
+            return pExprRes:ok structNew pExprStep: val: mkEm3Expr /ek /sp pos: /p1 }.
+        case dollarIdent dcs/nm:
+            return
+                pExprRes:ok
+                    structNew pExprStep:
+                        val: mkEm3Expr em3ExprKind:valRef em3Sym:ident /nm } /sp
+                        pos: /p1
+                    }.
+        case ampIdent dcs/nm:
+            return
+                pExprRes:ok
+                    structNew pExprStep:
+                        val:
+                            mkEm3Expr
+                                em3ExprKind:unary
+                                    structNew em3UnaryData:
+                                        opDc: /dcSharedBorrow
+                                        operandBox:
+                                            l/em3Expr:
+                                                mkEm3Expr em3ExprKind:valRef em3Sym:ident /nm } /sp
+                                            }
+                                    }
+                                /sp
+                        pos: /p1
+                    }.
+        case ampMutIdent dcs/nm:
+            return
+                pExprRes:ok
+                    structNew pExprStep:
+                        val:
+                            mkEm3Expr
+                                em3ExprKind:unary
+                                    structNew em3UnaryData:
+                                        opDc: /dcMutableBorrow
+                                        operandBox:
+                                            l/em3Expr:
+                                                mkEm3Expr em3ExprKind:valRef em3Sym:ident /nm } /sp
+                                            }
+                                    }
+                                /sp
+                        pos: /p1
+                    }.
+        case lParen: return parseParenOrClosure /toks /p1 /sp.
+        case lBracket: return parseListOrMapLit /toks /p1 /sp.
+        case lBrace: return parseBlockExpr /toks /p1 /sp.
+        case ident dcs/nm:
+            return parseIdentPrimary /toks /nm /sp /p1.
+        else:
+            pExprRes:err makeDiag em3DiagKind:expectedExpression /sp.
+
+: Parses interpolated literal pieces by recursively parsing each
+: `{$expr}` / `$(expr)` / `{!! expr !!}` slot.
+v/pExprRes/parseInterpLit sInterpTok/it em3Span/sp u64/nextPos
+    let buf/em3InterpChunk/cs bufNew em3InterpChunk: len field /it pieces:.
+    foreach sInterpPiece/pc: field /it pieces:
+        match /pc
+            case lit dcs/s: bufPush /cs em3InterpChunk:lit /s.
+            case framedSrc dcs/esrc:
+                match lexStrictExprFrag /esrc
+                    case err em3Diag/d: return pExprRes:err /d.
+                    case ok l/sTok/etoks:
+                        match parseExpr /etoks u64:0
+                            case err em3Diag/d: return pExprRes:err /d.
+                            case ok pExprStep/es:
+                                bufPush /cs em3InterpChunk:framed field /es val:.
+            case rawSrc dcs/esrc:
+                match lexStrictExprFrag /esrc
+                    case err em3Diag/d: return pExprRes:err /d.
+                    case ok l/sTok/etoks:
+                        match parseExpr /etoks u64:0
+                            case err em3Diag/d: return pExprRes:err /d.
+                            case ok pExprStep/es:
+                                bufPush /cs em3InterpChunk:raw field /es val:.
+    pExprRes:ok
+        structNew pExprStep:
+            val:
+                mkEm3Expr
+                    em3ExprKind:interp
+                        structNew em3InterpData:
+                            kindDc: field /it kindDc:
+                            chunks: bufFreeze /cs
+                        }
+                    /sp
+            pos: /nextPos
+        }.
+
+: Parses `(expr)`, `(a, b)` tuple, `()`, or `(params): Ret => body`
+: arrow closure.
+v/pExprRes/parseParenOrClosure l/sTok/toks u64/pos em3Span/sp
+    match tryParseClosure /toks /pos /sp
+        case some pExprRes/cr: return /cr.
+        case none: nop.
+    let u64/p /pos.
+    match field tokAt /toks /p } kind:
+        case rParen:
+            return
+                pExprRes:ok
+                    structNew pExprStep:
+                        val: mkEm3Expr em3ExprKind:nop /sp
+                        pos: wrapAdd /p u64:1
+                    }.
+        else: nop.
+    immu pExprStep/e0
+        match parseExpr /toks /p
+            case err em3Diag/d: return pExprRes:err /d.
+            case ok pExprStep/s: /s.
+    set /p field /e0 pos:.
+    match field tokAt /toks /p } kind:
+        case rParen:
+            pExprRes:ok
+                structNew pExprStep:
+                    val: field /e0 val:
+                    pos: wrapAdd /p u64:1
+                }.
+        case comma:
+            let buf/em3Expr/es bufNew em3Expr: u64:4.
+            bufPush /es field /e0 val:.
+            while
+                match field tokAt /toks /p } kind:
+                    case comma: true.
+                    else: false
+                set /p wrapAdd /p u64:1.
+                match field tokAt /toks /p } kind:
+                    case rParen: break.
+                    else: nop.
+                match parseExpr /toks /p
+                    case err em3Diag/d: return pExprRes:err /d.
+                    case ok pExprStep/en:
+                        bufPush /es field /en val:.
+                        set /p field /en pos:.
+            match field tokAt /toks /p } kind:
+                case rParen:
+                    pExprRes:ok
+                        structNew pExprStep:
+                            val: mkEm3Expr em3ExprKind:tupleLit bufFreeze /es } /sp
+                            pos: wrapAdd /p u64:1
+                        }.
+                else:
+                    pExprRes:err makeDiag em3DiagKind:unclosedDelimiter field tokAt /toks /p } span:.
+        else:
+            pExprRes:err makeDiag em3DiagKind:unclosedDelimiter field tokAt /toks /p } span:.
+
+: Speculatively parses `(params): Ret [mods] => body` closure; returns
+: `none` if `=>` does not follow the closing `)`.
+v/option/pExprRes/tryParseClosure l/sTok/toks u64/pos em3Span/sp
+    immu pParamsStep/ps
+        match parseParamList /toks /pos
+            case err em3Diag/_d: return option/pExprRes:none.
+            case ok pParamsStep/s: /s.
+    let u64/p field /ps pos:.
+    let em3Type/rt mkEm3Type em3TypeKind:primDc /fmtVoid } /sp.
+    match field tokAt /toks /p } kind:
+        case colon:
+            set /p wrapAdd /p u64:1.
+            match parseType /toks /p
+                case err em3Diag/_d: return option/pExprRes:none.
+                case ok pTypeStep/ts:
+                    set /rt field /ts val:.
+                    set /p field /ts pos:.
+        else: nop.
+    immu pModsStep/ms
+        match parseRoutineMods /toks /p
+            case err em3Diag/_d: return option/pExprRes:none.
+            case ok pModsStep/s: /s.
+    set /p field /ms pos:.
+    match field tokAt /toks /p } kind:
+        case fatArrow: set /p wrapAdd /p u64:1.
+        else: return option/pExprRes:none.
+    match parseExpr /toks /p
+        case err em3Diag/d: option/pExprRes:some pExprRes:err /d.
+        case ok pExprStep/bd:
+            option/pExprRes:some
+                pExprRes:ok
+                    structNew pExprStep:
+                        val:
+                            mkEm3Expr
+                                em3ExprKind:closure
+                                    structNew em3ClosureData:
+                                        generics: l/em3GenericParam: }
+                                        params: field /ps params:
+                                        isSlurpy: field /ps isSlurpy:
+                                        retType: /rt
+                                        mods: field /ms val:
+                                        bodyBox: l/em3Expr: field /bd val: }
+                                    }
+                                /sp
+                        pos: field /bd pos:
+                    }.
+
+: Parses formal parameter list starting after `(` through `)`.
+pub v/pParamsRes/parseParamList l/sTok/toks u64/pos
+    let u64/p /pos.
+    let buf/em3Param/out bufNew em3Param: u64:4.
+    let b/slurpy false.
+    while
+        match field tokAt /toks /p } kind:
+            case rParen: false.
+            case eof: false.
+            else: true
+        immu em3Span/sp field tokAt /toks /p } span:.
+        match field tokAt /toks /p } kind:
+            case ellipsis:
+                set /slurpy true.
+                set /p wrapAdd /p u64:1.
+            else: nop.
+        immu pTypeStep/ts
+            match parseType /toks /p
+                case err em3Diag/d: return pParamsRes:err /d.
+                case ok pTypeStep/s: /s.
+        set /p field /ts pos:.
+        immu sTok/ntk tokAt /toks /p.
+        let em3Sigil/md em3Sigil:val.
+        let dcs/nm conv dcs: l/dc: }.
+        match field /ntk kind:
+            case dollarIdent dcs/s:
+                set /md em3Sigil:val.
+                set /nm /s.
+            case ampIdent dcs/s:
+                set /md em3Sigil:ref.
+                set /nm /s.
+            case ampMutIdent dcs/s:
+                set /md em3Sigil:mutRef.
+                set /nm /s.
+            else:
+                return pParamsRes:err makeDiag em3DiagKind:expectedIdentifier field /ntk span:.
+        set /p wrapAdd /p u64:1.
+        let l/em3Expr/defB l/em3Expr: }.
+        match field tokAt /toks /p } kind:
+            case eq:
+                match parseExpr /toks wrapAdd /p u64:1
+                    case err em3Diag/d: return pParamsRes:err /d.
+                    case ok pExprStep/de:
+                        set /defB l/em3Expr: field /de val: }.
+                        set /p field /de pos:.
+            else: nop.
+        bufPush /out
+            structNew em3Param:
+                mode: /md
+                ty: field /ts val:
+                name: /nm
+                defaultBox: /defB
+                span: /sp
+            }.
+        match field tokAt /toks /p } kind:
+            case comma: set /p wrapAdd /p u64:1.
+            else: break.
+    match field tokAt /toks /p } kind:
+        case rParen:
+            pParamsRes:ok
+                structNew pParamsStep:
+                    params: bufFreeze /out
+                    isSlurpy: /slurpy
+                    pos: wrapAdd /p u64:1
+                }.
+        else:
+            pParamsRes:err makeDiag em3DiagKind:unclosedDelimiter field tokAt /toks /p } span:.
+
+: Parses `[a, b]` list or `[k: v, ...]` map literal starting after `[`.
+v/pExprRes/parseListOrMapLit l/sTok/toks u64/pos em3Span/sp
+    let u64/p /pos.
+    match field tokAt /toks /p } kind:
+        case rBracket:
+            return
+                pExprRes:ok
+                    structNew pExprStep:
+                        val:
+                            mkEm3Expr
+                                em3ExprKind:listLit
+                                    structNew em3ListData:
+                                        elemType: option/em3Type:none
+                                        elems: l/em3Expr: }
+                                    }
+                                /sp
+                        pos: wrapAdd /p u64:1
+                    }.
+        else: nop.
+    immu pExprStep/e0
+        match parseExpr /toks /p
+            case err em3Diag/d: return pExprRes:err /d.
+            case ok pExprStep/s: /s.
+    set /p field /e0 pos:.
+    match field tokAt /toks /p } kind:
+        case colon:
+            match parseExpr /toks wrapAdd /p u64:1
+                case err em3Diag/d: return pExprRes:err /d.
+                case ok pExprStep/v0:
+                    let buf/em3MapEntry/es bufNew em3MapEntry: u64:4.
+                    bufPush /es
+                        structNew em3MapEntry:
+                            key: field /e0 val:
+                            val: field /v0 val:
+                        }.
+                    set /p field /v0 pos:.
+                    while
+                        match field tokAt /toks /p } kind:
+                            case comma: true.
+                            else: false
+                        set /p wrapAdd /p u64:1.
+                        match field tokAt /toks /p } kind:
+                            case rBracket: break.
+                            else: nop.
+                        immu pExprStep/kn
+                            match parseExpr /toks /p
+                                case err em3Diag/d: return pExprRes:err /d.
+                                case ok pExprStep/s: /s.
+                        set /p field /kn pos:.
+                        match field tokAt /toks /p } kind:
+                            case colon: set /p wrapAdd /p u64:1.
+                            else: return pExprRes:err makeDiag em3DiagKind:unexpectedToken field tokAt /toks /p } span:.
+                        match parseExpr /toks /p
+                            case err em3Diag/d: return pExprRes:err /d.
+                            case ok pExprStep/vn:
+                                bufPush /es
+                                    structNew em3MapEntry:
+                                        key: field /kn val:
+                                        val: field /vn val:
+                                    }.
+                                set /p field /vn pos:.
+                    match field tokAt /toks /p } kind:
+                        case rBracket:
+                            return
+                                pExprRes:ok
+                                    structNew pExprStep:
+                                        val:
+                                            mkEm3Expr
+                                                em3ExprKind:mapLit
+                                                    structNew em3MapData:
+                                                        keyType: option/em3Type:none
+                                                        valType: option/em3Type:none
+                                                        entries: bufFreeze /es
+                                                    }
+                                                /sp
+                                        pos: wrapAdd /p u64:1
+                                    }.
+                        else:
+                            return pExprRes:err makeDiag em3DiagKind:unclosedDelimiter field tokAt /toks /p } span:.
+        else: nop.
+    let buf/em3Expr/es bufNew em3Expr: u64:4.
+    bufPush /es field /e0 val:.
+    while
+        match field tokAt /toks /p } kind:
+            case comma: true.
+            else: false
+        set /p wrapAdd /p u64:1.
+        match field tokAt /toks /p } kind:
+            case rBracket: break.
+            else: nop.
+        match parseExpr /toks /p
+            case err em3Diag/d: return pExprRes:err /d.
+            case ok pExprStep/en:
+                bufPush /es field /en val:.
+                set /p field /en pos:.
+    match field tokAt /toks /p } kind:
+        case rBracket:
+            pExprRes:ok
+                structNew pExprStep:
+                    val:
+                        mkEm3Expr
+                            em3ExprKind:listLit
+                                structNew em3ListData:
+                                    elemType: option/em3Type:none
+                                    elems: bufFreeze /es
+                                }
+                            /sp
+                    pos: wrapAdd /p u64:1
+                }.
+        else:
+            pExprRes:err makeDiag em3DiagKind:unclosedDelimiter field tokAt /toks /p } span:.
+
+: Parses `{ stmt; stmt; ... }` code block starting after `{`.
+pub v/pExprRes/parseBlockExpr l/sTok/toks u64/pos em3Span/sp
+    let u64/p /pos.
+    let buf/em3Expr/ss bufNew em3Expr: u64:8.
+    while
+        match field tokAt /toks /p } kind:
+            case rBrace: false.
+            case eof: false.
+            else: true
+        match field tokAt /toks /p } kind:
+            case semi:
+                set /p wrapAdd /p u64:1.
+            else:
+                match parseStmt /toks /p
+                    case err em3Diag/d: return pExprRes:err /d.
+                    case ok pExprStep/st:
+                        bufPush /ss field /st val:.
+                        set /p field /st pos:.
+                        match field tokAt /toks /p } kind:
+                            case semi: set /p wrapAdd /p u64:1.
+                            else: nop.
+    match field tokAt /toks /p } kind:
+        case rBrace:
+            pExprRes:ok
+                structNew pExprStep:
+                    val: mkEm3Expr em3ExprKind:block bufFreeze /ss } /sp
+                    pos: wrapAdd /p u64:1
+                }.
+        else:
+            pExprRes:err makeDiag em3DiagKind:unclosedDelimiter field tokAt /toks /p } span:.
+
+: Parses identifier-headed primary expressions (`true`/`false`/`none`,
+: `if`, `match`, `loop`/`while`/`foreach`, `try`, `const { ... }`,
+: `super`, `rec`, `some`/`ok`/`err`/`e`/`nodeContent`, `Type::item`,
+: `name/<T>(...)`, or labeled loop `lbl: loop`).
+v/pExprRes/parseIdentPrimary l/sTok/toks dcs/nm em3Span/sp u64/pos
+    if dcsEqAsciiIgnoreCase /nm b"true"
+        return pExprRes:ok structNew pExprStep: val: mkEm3Expr em3ExprKind:boolLit true } /sp pos: /pos }.
+    if dcsEqAsciiIgnoreCase /nm b"false"
+        return pExprRes:ok structNew pExprStep: val: mkEm3Expr em3ExprKind:boolLit false } /sp pos: /pos }.
+    if dcsEqAsciiIgnoreCase /nm b"none"
+        return pExprRes:ok structNew pExprStep: val: mkEm3Expr em3ExprKind:noneLit /sp pos: /pos }.
+    if dcsEqAsciiIgnoreCase /nm b"if"
+        return parseIfExpr /toks /pos /sp.
+    if dcsEqAsciiIgnoreCase /nm b"match"
+        return parseMatchExpr /toks /pos /sp.
+    if dcsEqAsciiIgnoreCase /nm b"loop"
+        return parseLoopExpr /toks option/dcs:none /pos /sp.
+    if dcsEqAsciiIgnoreCase /nm b"while"
+        return parseWhileExpr /toks option/dcs:none /pos /sp.
+    if dcsEqAsciiIgnoreCase /nm b"foreach"
+        return parseForEachExpr /toks option/dcs:none /pos /sp.
+    if dcsEqAsciiIgnoreCase /nm b"try"
+        return parseTryExpr /toks /pos /sp.
+    if and dcsEqAsciiIgnoreCase /nm b"const"
+        match field tokAt /toks /pos } kind:
+            case lBrace: true.
+            else: false
+        match parseBlockExpr /toks wrapAdd /pos u64:1 } /sp
+            case err em3Diag/d: return pExprRes:err /d.
+            case ok pExprStep/bs:
+                return
+                    pExprRes:ok
+                        structNew pExprStep:
+                            val:
+                                mkEm3Expr
+                                    em3ExprKind:constBlock
+                                        l/em3Expr: field /bs val: }
+                                    /sp
+                            pos: field /bs pos:
+                        }.
+    match field tokAt /toks /pos } kind:
+        case colon:
+            immu u64/afterCol wrapAdd /pos u64:1.
+            if isKwAt /toks /afterCol b"loop"
+                return parseLoopExpr /toks option/dcs:some /nm wrapAdd /afterCol u64:1 } /sp.
+            if isKwAt /toks /afterCol b"while"
+                return parseWhileExpr /toks option/dcs:some /nm wrapAdd /afterCol u64:1 } /sp.
+            if isKwAt /toks /afterCol b"foreach"
+                return parseForEachExpr /toks option/dcs:some /nm wrapAdd /afterCol u64:1 } /sp.
+        else: nop.
+    if dcsEqAsciiIgnoreCase /nm b"super"
+        match field tokAt /toks /pos } kind:
+            case doubleColon:
+                immu sTok/mt tokAt /toks wrapAdd /pos u64:1.
+                match field /mt kind:
+                    case ident dcs/mn:
+                        return
+                            pExprRes:ok
+                                structNew pExprStep:
+                                    val:
+                                        mkEm3Expr
+                                            em3ExprKind:scopedRef
+                                                structNew em3ScopedRef:
+                                                    baseType: option/em3Type:none
+                                                    baseSym: em3Sym:absent
+                                                    baseIsSuper: true
+                                                    member: em3Sym:ident /mn
+                                                }
+                                            /sp
+                                    pos: wrapAdd /pos u64:2
+                                }.
+                    else:
+                        return pExprRes:err makeDiag em3DiagKind:expectedIdentifier field /mt span:.
+            else:
+                return pExprRes:ok structNew pExprStep: val: mkEm3Expr em3ExprKind:superRef /sp pos: /pos }.
+    if dcsEqAsciiIgnoreCase /nm b"rec"
+        match field tokAt /toks /pos } kind:
+            case lParen:
+                match parseCallArgs /toks wrapAdd /pos u64:1
+                    case err em3Diag/d: return pExprRes:err /d.
+                    case ok pArgsStep/as:
+                        return
+                            pExprRes:ok
+                                structNew pExprStep:
+                                    val:
+                                        mkEm3Expr
+                                            em3ExprKind:call
+                                                structNew em3CallData:
+                                                    calleeExprBox: l/em3Expr: }
+                                                    calleeSym: em3Sym:absent
+                                                    calleeIsRec: true
+                                                    typeArgs: l/em3Type: }
+                                                    args: field /as args:
+                                                }
+                                            /sp
+                                    pos: field /as pos:
+                                }.
+            else:
+                return pExprRes:err makeDiag em3DiagKind:unexpectedToken field tokAt /toks /pos } span:.
+    if and dcsEqAsciiIgnoreCase /nm b"r"
+        match field tokAt /toks /pos } kind:
+            case divOp: true.
+            else: false
+        match field tokAt /toks wrapAdd /pos u64:1 } kind:
+            case lBracket:
+                match field tokAt /toks wrapAdd /pos u64:2 } kind:
+                    case rBracket:
+                        return
+                            pExprRes:ok
+                                structNew pExprStep:
+                                    val:
+                                        mkEm3Expr
+                                            em3ExprKind:mapLit
+                                                structNew em3MapData:
+                                                    keyType: option/em3Type:none
+                                                    valType: option/em3Type:none
+                                                    entries: l/em3MapEntry: }
+                                                }
+                                            /sp
+                                    pos: wrapAdd /pos u64:3
+                                }.
+                    else: nop.
+            else: nop.
+    match field tokAt /toks /pos } kind:
+        case doubleColon:
+            immu sTok/mt tokAt /toks wrapAdd /pos u64:1.
+            match field /mt kind:
+                case ident dcs/mn:
+                    return
+                        pExprRes:ok
+                            structNew pExprStep:
+                                val:
+                                    mkEm3Expr
+                                        em3ExprKind:scopedRef
+                                            structNew em3ScopedRef:
+                                                baseType: option/em3Type:none
+                                                baseSym: em3Sym:ident /nm
+                                                baseIsSuper: false
+                                                member: em3Sym:ident /mn
+                                            }
+                                        /sp
+                                pos: wrapAdd /pos u64:2
+                            }.
+                else:
+                    return pExprRes:err makeDiag em3DiagKind:expectedIdentifier field /mt span:.
+        else: nop.
+    let u64/p /pos.
+    let l/em3Type/targs l/em3Type: }.
+    match field tokAt /toks /p } kind:
+        case slashLt:
+            set /p wrapAdd /p u64:1.
+            let buf/em3Type/ts bufNew em3Type: u64:2.
+            let b/go true.
+            while /go
+                match parseType /toks /p
+                    case err em3Diag/d: return pExprRes:err /d.
+                    case ok pTypeStep/t:
+                        bufPush /ts field /t val:.
+                        set /p field /t pos:.
+                match field tokAt /toks /p } kind:
+                    case comma: set /p wrapAdd /p u64:1.
+                    case gt:
+                        set /p wrapAdd /p u64:1.
+                        set /go false.
+                    else:
+                        return pExprRes:err makeDiag em3DiagKind:unclosedDelimiter field tokAt /toks /p } span:.
+            set /targs bufFreeze /ts.
+        else: nop.
+    match field tokAt /toks /p } kind:
+        case lParen:
+            immu pArgsStep/as
+                match parseCallArgs /toks wrapAdd /p u64:1
+                    case err em3Diag/d: return pExprRes:err /d.
+                    case ok pArgsStep/s: /s.
+            return buildDirectCallOrCtor /nm /targs field /as args: /sp field /as pos:.
+        else:
+            pExprRes:err makeDiag em3DiagKind:unexpectedToken /sp.
+
+: Maps prelude constructors (`some`, `ok`, `err`, `e`, `nodeContent`)
+: or emits a `Dc 2293..2294` direct call.
+v/pExprRes/buildDirectCallOrCtor dcs/nm l/em3Type/targs
+        l/em3CallArg/args em3Span/sp u64/nextPos
+    if and dcsEqAsciiIgnoreCase /nm b"some" } eq len /args } u64:1
+        match get /args u64:0
+            case some em3CallArg/a0:
+                return
+                    pExprRes:ok
+                        structNew pExprStep:
+                            val:
+                                mkEm3Expr
+                                    em3ExprKind:optSome
+                                        structNew em3OptSomeData:
+                                            elemType: get /targs u64:0
+                                            valBox: l/em3Expr: field /a0 val: }
+                                        }
+                                    /sp
+                            pos: /nextPos
+                        }.
+            case none: nop.
+    if and or dcsEqAsciiIgnoreCase /nm b"ok" } dcsEqAsciiIgnoreCase /nm b"err"
+        eq len /args } u64:1
+        match get /args u64:0
+            case some em3CallArg/a0:
+                return
+                    pExprRes:ok
+                        structNew pExprStep:
+                            val:
+                                mkEm3Expr
+                                    em3ExprKind:resCtor
+                                        structNew em3ResultCtorData:
+                                            isErr: dcsEqAsciiIgnoreCase /nm b"err"
+                                            okType: get /targs u64:0
+                                            errType: get /targs u64:1
+                                            valBox: l/em3Expr: field /a0 val: }
+                                        }
+                                    /sp
+                            pos: /nextPos
+                        }.
+            case none: nop.
+    if and dcsEqAsciiIgnoreCase /nm b"e"
+        and ge len /args } u64:1 } le len /args } u64:2
+        match get /args u64:0
+            case some em3CallArg/a0:
+                immu l/em3Expr/optB
+                    match get /args u64:1
+                        case some em3CallArg/a1: l/em3Expr: field /a1 val: }.
+                        case none: l/em3Expr: }.
+                return
+                    pExprRes:ok
+                        structNew pExprStep:
+                            val:
+                                mkEm3Expr
+                                    em3ExprKind:frameSubdoc
+                                        structNew em3FrameData:
+                                            valBox: l/em3Expr: field /a0 val: }
+                                            optsBox: /optB
+                                        }
+                                    /sp
+                            pos: /nextPos
+                        }.
+            case none: nop.
+    if and dcsEqAsciiIgnoreCase /nm b"nodeContent" } eq len /args } u64:1
+        match get /args u64:0
+            case some em3CallArg/a0:
+                return
+                    pExprRes:ok
+                        structNew pExprStep:
+                            val:
+                                mkEm3Expr
+                                    em3ExprKind:unary
+                                        structNew em3UnaryData:
+                                            opDc: /dcNodeContentOp
+                                            operandBox: l/em3Expr: field /a0 val: }
+                                        }
+                                    /sp
+                            pos: /nextPos
+                        }.
+            case none: nop.
+    pExprRes:ok
+        structNew pExprStep:
+            val:
+                mkEm3Expr
+                    em3ExprKind:call
+                        structNew em3CallData:
+                            calleeExprBox: l/em3Expr: }
+                            calleeSym: em3Sym:ident /nm
+                            calleeIsRec: false
+                            typeArgs: /targs
+                            args: /args
+                        }
+                    /sp
+            pos: /nextPos
+        }.
+
+: Parses `if (cond) { ... } [elif (cond) { ... }]* [else { ... }]`.
+v/pExprRes/parseIfExpr l/sTok/toks u64/pos em3Span/sp
+    immu pExprStep/cs
+        match parseExpr /toks /pos
+            case err em3Diag/d: return pExprRes:err /d.
+            case ok pExprStep/s: /s.
+    immu pExprStep/ts
+        match parseExpr /toks field /cs pos:
+            case err em3Diag/d: return pExprRes:err /d.
+            case ok pExprStep/s: /s.
+    let u64/p field /ts pos:.
+    let em3Expr/elE mkEm3Expr em3ExprKind:nop /sp.
+    if isKwAt /toks /p b"elif"
+        match parseIfExpr /toks wrapAdd /p u64:1 } field tokAt /toks /p } span:
+            case err em3Diag/d: return pExprRes:err /d.
+            case ok pExprStep/es:
+                set /elE field /es val:.
+                set /p field /es pos:.
+    elif isKwAt /toks /p b"else"
+        match parseExpr /toks wrapAdd /p u64:1
+            case err em3Diag/d: return pExprRes:err /d.
+            case ok pExprStep/es:
+                set /elE field /es val:.
+                set /p field /es pos:.
+    pExprRes:ok
+        structNew pExprStep:
+            val:
+                mkEm3Expr
+                    em3ExprKind:ifExpr
+                        structNew em3IfData:
+                            condBox: l/em3Expr: field /cs val: }
+                            thenBox: l/em3Expr: field /ts val: }
+                            elseBox: l/em3Expr: /elE }
+                        }
+                    /sp
+            pos: /p
+        }.
+
+: Parses `match (scrutinee) { [case|eq ...] ... [else ...] }`.
+v/pExprRes/parseMatchExpr l/sTok/toks u64/pos em3Span/sp
+    immu pExprStep/sc
+        match parseExpr /toks /pos
+            case err em3Diag/d: return pExprRes:err /d.
+            case ok pExprStep/s: /s.
+    let u64/p field /sc pos:.
+    match field tokAt /toks /p } kind:
+        case lBrace: set /p wrapAdd /p u64:1.
+        else: return pExprRes:err makeDiag em3DiagKind:unexpectedToken field tokAt /toks /p } span:.
+    immu b/isTrueMatch
+        match field field /sc val: kind:
+            case boolLit b/bv: /bv.
+            else: false.
+    let buf/em3MatchArm/arms bufNew em3MatchArm: u64:4.
+    let l/em3Expr/elB l/em3Expr: }.
+    while
+        match field tokAt /toks /p } kind:
+            case rBrace: false.
+            case eof: false.
+            else: true
+        if isKwAt /toks /p b"else"
+            set /p wrapAdd /p u64:1.
+            match field tokAt /toks /p } kind:
+                case fatArrow: set /p wrapAdd /p u64:1.
+                case colon: set /p wrapAdd /p u64:1.
+                else: nop.
+            match parseExpr /toks /p
+                case err em3Diag/d: return pExprRes:err /d.
+                case ok pExprStep/ee:
+                    set /elB l/em3Expr: field /ee val: }.
+                    set /p field /ee pos:.
+            match field tokAt /toks /p } kind:
+                case comma: set /p wrapAdd /p u64:1.
+                case semi: set /p wrapAdd /p u64:1.
+                else: nop.
+        else
+            immu em3Span/asp field tokAt /toks /p } span:.
+            if or isKwAt /toks /p b"case" } isKwAt /toks /p b"eq"
+                set /p wrapAdd /p u64:1.
+            let buf/em3Pat/ps bufNew em3Pat: u64:2.
+            let buf/em3Expr/cs bufNew em3Expr: u64:2.
+            let b/more true.
+            while /more
+                if /isTrueMatch
+                    match parseExpr /toks /p
+                        case err em3Diag/d: return pExprRes:err /d.
+                        case ok pExprStep/ce:
+                            bufPush /cs field /ce val:.
+                            set /p field /ce pos:.
+                else
+                    match parsePat /toks /p
+                        case err em3Diag/d: return pExprRes:err /d.
+                        case ok pPatStep/pe:
+                            bufPush /ps field /pe val:.
+                            set /p field /pe pos:.
+                match field tokAt /toks /p } kind:
+                    case comma: set /p wrapAdd /p u64:1.
+                    else: set /more false.
+            match field tokAt /toks /p } kind:
+                case fatArrow: set /p wrapAdd /p u64:1.
+                case colon: set /p wrapAdd /p u64:1.
+                else: return pExprRes:err makeDiag em3DiagKind:unexpectedToken field tokAt /toks /p } span:.
+            immu pExprStep/bd
+                match parseExpr /toks /p
+                    case err em3Diag/d: return pExprRes:err /d.
+                    case ok pExprStep/s: /s.
+            set /p field /bd pos:.
+            match field tokAt /toks /p } kind:
+                case comma: set /p wrapAdd /p u64:1.
+                case semi: set /p wrapAdd /p u64:1.
+                else: nop.
+            bufPush /arms
+                structNew em3MatchArm:
+                    isCondArm: /isTrueMatch
+                    pats: bufFreeze /ps
+                    conds: bufFreeze /cs
+                    body: field /bd val:
+                    span: /asp
+                }.
+    match field tokAt /toks /p } kind:
+        case rBrace:
+            pExprRes:ok
+                structNew pExprStep:
+                    val:
+                        mkEm3Expr
+                            em3ExprKind:matchExpr
+                                structNew em3MatchData:
+                                    scrutineeBox: l/em3Expr: field /sc val: }
+                                    arms: bufFreeze /arms
+                                    elseBox: /elB
+                                }
+                            /sp
+                    pos: wrapAdd /p u64:1
+                }.
+        else:
+            pExprRes:err makeDiag em3DiagKind:unclosedDelimiter field tokAt /toks /p } span:.
+
+: Parses `[lbl:] loop { ... }`.
+v/pExprRes/parseLoopExpr l/sTok/toks option/dcs/lbl u64/pos em3Span/sp
+    match parseExpr /toks /pos
+        case err em3Diag/d: return pExprRes:err /d.
+        case ok pExprStep/bd:
+            pExprRes:ok
+                structNew pExprStep:
+                    val:
+                        mkEm3Expr
+                            em3ExprKind:loopExpr
+                                structNew em3LoopData:
+                                    loopKind: u8:0
+                                    label: /lbl
+                                    checkedPull: false
+                                    keySlot: option/em3BindSlot:none
+                                    valSlot: option/em3BindSlot:none
+                                    condOrIterBox: l/em3Expr: }
+                                    bodyBox: l/em3Expr: field /bd val: }
+                                    elseBox: l/em3Expr: }
+                                }
+                            /sp
+                    pos: field /bd pos:
+                }.
+
+: Parses `[lbl:] while (cond) { ... } [else { ... }]`.
+v/pExprRes/parseWhileExpr l/sTok/toks option/dcs/lbl u64/pos em3Span/sp
+    immu pExprStep/cd
+        match parseExpr /toks /pos
+            case err em3Diag/d: return pExprRes:err /d.
+            case ok pExprStep/s: /s.
+    immu pExprStep/bd
+        match parseExpr /toks field /cd pos:
+            case err em3Diag/d: return pExprRes:err /d.
+            case ok pExprStep/s: /s.
+    let u64/p field /bd pos:.
+    let l/em3Expr/elB l/em3Expr: }.
+    if isKwAt /toks /p b"else"
+        match parseExpr /toks wrapAdd /p u64:1
+            case err em3Diag/d: return pExprRes:err /d.
+            case ok pExprStep/ee:
+                set /elB l/em3Expr: field /ee val: }.
+                set /p field /ee pos:.
+    pExprRes:ok
+        structNew pExprStep:
+            val:
+                mkEm3Expr
+                    em3ExprKind:loopExpr
+                        structNew em3LoopData:
+                            loopKind: u8:1
+                            label: /lbl
+                            checkedPull: false
+                            keySlot: option/em3BindSlot:none
+                            valSlot: option/em3BindSlot:none
+                            condOrIterBox: l/em3Expr: field /cd val: }
+                            bodyBox: l/em3Expr: field /bd val: }
+                            elseBox: /elB
+                        }
+                    /sp
+            pos: /p
+        }.
+
+: Parses `[lbl:] foreach[?] ([k:] v in iter) { ... } [else { ... }]`.
+v/pExprRes/parseForEachExpr l/sTok/toks option/dcs/lbl u64/pos em3Span/sp
+    let u64/p /pos.
+    let b/chk false.
+    match field tokAt /toks /p } kind:
+        case qMark:
+            set /chk true.
+            set /p wrapAdd /p u64:1.
+        else: nop.
+    match field tokAt /toks /p } kind:
+        case lParen: set /p wrapAdd /p u64:1.
+        else: return pExprRes:err makeDiag em3DiagKind:unexpectedToken field tokAt /toks /p } span:.
+    immu pSlotStep/s0
+        match parseBindSlot /toks /p
+            case err em3Diag/d: return pExprRes:err /d.
+            case ok pSlotStep/s: /s.
+    set /p field /s0 pos:.
+    let option/em3BindSlot/ks option/em3BindSlot:none.
+    let em3BindSlot/vs field /s0 val:.
+    match field tokAt /toks /p } kind:
+        case colon:
+            set /ks option/em3BindSlot:some field /s0 val:.
+            match parseBindSlot /toks wrapAdd /p u64:1
+                case err em3Diag/d: return pExprRes:err /d.
+                case ok pSlotStep/s1:
+                    set /vs field /s1 val:.
+                    set /p field /s1 pos:.
+        else: nop.
+    if not isKwAt /toks /p b"in"
+        return pExprRes:err makeDiag em3DiagKind:unexpectedToken field tokAt /toks /p } span:.
+    immu pExprStep/it
+        match parseExpr /toks wrapAdd /p u64:1
+            case err em3Diag/d: return pExprRes:err /d.
+            case ok pExprStep/s: /s.
+    set /p field /it pos:.
+    match field tokAt /toks /p } kind:
+        case rParen: set /p wrapAdd /p u64:1.
+        else: return pExprRes:err makeDiag em3DiagKind:unclosedDelimiter field tokAt /toks /p } span:.
+    immu pExprStep/bd
+        match parseExpr /toks /p
+            case err em3Diag/d: return pExprRes:err /d.
+            case ok pExprStep/s: /s.
+    set /p field /bd pos:.
+    let l/em3Expr/elB l/em3Expr: }.
+    if isKwAt /toks /p b"else"
+        match parseExpr /toks wrapAdd /p u64:1
+            case err em3Diag/d: return pExprRes:err /d.
+            case ok pExprStep/ee:
+                set /elB l/em3Expr: field /ee val: }.
+                set /p field /ee pos:.
+    pExprRes:ok
+        structNew pExprStep:
+            val:
+                mkEm3Expr
+                    em3ExprKind:loopExpr
+                        structNew em3LoopData:
+                            loopKind: u8:2
+                            label: /lbl
+                            checkedPull: /chk
+                            keySlot: /ks
+                            valSlot: option/em3BindSlot:some /vs
+                            condOrIterBox: l/em3Expr: field /it val: }
+                            bodyBox: l/em3Expr: field /bd val: }
+                            elseBox: /elB
+                        }
+                    /sp
+            pos: /p
+        }.
+
+: Parses `try { ... } catch (ErrType $e) { ... }+`.
+v/pExprRes/parseTryExpr l/sTok/toks u64/pos em3Span/sp
+    immu pExprStep/bd
+        match parseExpr /toks /pos
+            case err em3Diag/d: return pExprRes:err /d.
+            case ok pExprStep/s: /s.
+    let u64/p field /bd pos:.
+    let buf/em3CatchArm/cs bufNew em3CatchArm: u64:2.
+    while isKwAt /toks /p b"catch"
+        immu em3Span/csp field tokAt /toks /p } span:.
+        set /p wrapAdd /p u64:1.
+        match field tokAt /toks /p } kind:
+            case lParen: set /p wrapAdd /p u64:1.
+            else: return pExprRes:err makeDiag em3DiagKind:unexpectedToken field tokAt /toks /p } span:.
+        immu pTypeStep/et
+            match parseType /toks /p
+                case err em3Diag/d: return pExprRes:err /d.
+                case ok pTypeStep/s: /s.
+        set /p field /et pos:.
+        let option/dcs/bn option/dcs:none.
+        match field tokAt /toks /p } kind:
+            case dollarIdent dcs/nm:
+                set /bn option/dcs:some /nm.
+                set /p wrapAdd /p u64:1.
+            else:
+                if isWildAt /toks /p
+                    set /p wrapAdd /p u64:1.
+                else
+                    return pExprRes:err makeDiag em3DiagKind:expectedIdentifier field tokAt /toks /p } span:.
+        match field tokAt /toks /p } kind:
+            case rParen: set /p wrapAdd /p u64:1.
+            else: return pExprRes:err makeDiag em3DiagKind:unclosedDelimiter field tokAt /toks /p } span:.
+        immu pExprStep/cb
+            match parseExpr /toks /p
+                case err em3Diag/d: return pExprRes:err /d.
+                case ok pExprStep/s: /s.
+        bufPush /cs
+            structNew em3CatchArm:
+                errType: field /et val:
+                bindName: /bn
+                body: field /cb val:
+                span: /csp
+            }.
+        set /p field /cb pos:.
+    if eq len /cs } u64:0
+        return pExprRes:err makeDiag em3DiagKind:unexpectedToken field tokAt /toks /p } span:.
+    pExprRes:ok
+        structNew pExprStep:
+            val:
+                mkEm3Expr
+                    em3ExprKind:tryExpr
+                        structNew em3TryData:
+                            bodyBox: l/em3Expr: field /bd val: }
+                            catches: bufFreeze /cs
+                        }
+                    /sp
+            pos: /p
+        }.
