@@ -27,6 +27,122 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 use crate::utilities::*;
 use super::*;
 
+#[allow(
+    clippy::too_many_arguments,
+    reason = "Internal helper factoring shared Stage 0 WASM substitute discovery and rev-hash caching across HEAD and historical pin snapshots"
+)]
+fn collect_stage0_wasm_targets_for_snapshot(
+    sg: &SeedGraphIndex,
+    res: &DatasetRuleResolver,
+    pin_id: u128,
+    is_head: bool,
+    head_span_min: u128,
+    stage0_wasm_sha_by_rev: &mut BTreeMap<(u128, [u8; 32]), [u8; 32]>,
+    stage0_wasm_by_sha: &mut BTreeMap<[u8; 32], (String, String)>,
+    stage0_regs_by_sha: &mut BTreeMap<[u8; 32], DescriptorRegistration>,
+    compiled_target_count: &mut usize,
+) -> Result<()> {
+    let targets = match sg.discover_stage0_wasm_substitute_targets(is_head) {
+        Ok(t) => t,
+        Err(err) if !is_head => {
+            warn_fmt!(
+                "Skipping Stage 0 target discovery at historical pin l{pin_id}: {err:#}"
+            );
+            return Ok(());
+        }
+        Err(err) => return Err(err),
+    };
+    let span = if is_head {
+        (head_span_min, pin_id)
+    } else {
+        (pin_id, pin_id)
+    };
+    for target in targets {
+        let rev_sha256 =
+            match sg.compute_substitute_target_revision_sha256(&target) {
+                Ok(d) => d,
+                Err(err) if !is_head => {
+                    warn_fmt!(
+                        "Skipping historical Stage 0 revision {} @ l{pin_id}: {err:#}",
+                        target.subject
+                    );
+                    continue;
+                }
+                Err(err) => return Err(err),
+            };
+        let wasm_sha256 = if let Some(&cached_sha) =
+            stage0_wasm_sha_by_rev.get(&(target.global_id, rev_sha256))
+        {
+            cached_sha
+        } else {
+            let wasm_bytes = match compile_system_substitute_target_wasm_bytes(
+                &target,
+                res,
+            ) {
+                Ok(b) => b,
+                Err(err) if !is_head => {
+                    warn_fmt!(
+                        "Skipping historical Stage 0 WASM {} @ l{pin_id}: {err:#}",
+                        target.subject
+                    );
+                    continue;
+                }
+                Err(err) => return Err(err),
+            };
+            let label = format!("{}@l{pin_id}", target.subject);
+            if let Err(err) = validate_wasm_for_substitute(&label, &wasm_bytes)
+            {
+                if !is_head {
+                    continue;
+                }
+                return Err(err);
+            }
+            let digest: [u8; 32] = Sha256::digest(&wasm_bytes).into();
+            if !stage0_wasm_by_sha.contains_key(&digest) {
+                let sha_hex = encode_hex_lower(&digest);
+                // Reason for fallback: SHA-256 hex digest is always 64 chars.
+                let short_sha = sha_hex.get(..16).unwrap_or(&sha_hex);
+                let mod_ident = format!("w_{short_sha}");
+                let rust_src = transpile_wasm_to_safe_rust(
+                    &wasm_bytes,
+                    &TranspileWasmOptions {
+                        name: &label,
+                        input_sha256_hex: None,
+                    },
+                )?
+                .replace("\nuse crate::utilities::*;\n", "\n");
+                stage0_wasm_by_sha.insert(digest, (mod_ident, rust_src));
+            }
+            stage0_wasm_sha_by_rev
+                .insert((target.global_id, rev_sha256), digest);
+            digest
+        };
+        // Reason for fallback: `wasm_sha256` is always present in `stage0_wasm_by_sha` when cached or just inserted.
+        let mod_ident = stage0_wasm_by_sha
+            .get(&wasm_sha256)
+            .map(|(m, _)| m.clone())
+            .unwrap_or_default();
+        let reg = stage0_regs_by_sha.entry(wasm_sha256).or_insert_with(|| {
+            DescriptorRegistration {
+                desc_expr: format!(
+                    "ctb_sub_std_core::stage0_wasm::{mod_ident}::descriptor()"
+                ),
+                aliases: BTreeSet::new(),
+                pin_spans: Vec::new(),
+            }
+        });
+        reg.aliases.insert((target.global_id, rev_sha256));
+        reg.pin_spans.push((
+            target.global_id,
+            target.kind.abi_kind_tag(),
+            span.0,
+            span.1,
+        ));
+        *compiled_target_count = compiled_target_count.saturating_add(1);
+    }
+    Ok(())
+}
+
 /// Generates all per-crate `.generated.rs` files (`<crate_subdir>/<rel_path> -> source`)
 /// for an ordered [`GraphNode`] slice.
 ///
@@ -62,123 +178,37 @@ pub fn generate_crate_files_for_nodes(
         build_snapshot_resolver(&ordered_nodes, head_id, true)?
             .context("Failed building HEAD SeedGraphIndex + DatasetRuleResolver")?;
 
-    let allowlisted_pins = collect_allowlisted_test_pins(repo_root, head_id);
+    // Seed pass only needs HEAD's `std_*` crates + `f1682` so Pass 2 can link
+    // `--features use-substitutes`; skip historical pins in the seed pass.
+    let allowlisted_pins = if seed_without_computable_docs {
+        BTreeSet::new()
+    } else {
+        collect_allowlisted_test_pins(repo_root, head_id)
+    };
 
     // -------------------------------------------------------------------------
-    // Pass A: Stage 0 `.WASM` targets (`HEAD` + allowlisted historical pins)
+    // Pass A (HEAD): Stage 0 `.WASM` targets at `HEAD` (historical pins are
+    // processed in a single snapshot pass alongside Pass C below).
     // -------------------------------------------------------------------------
+    let mut stage0_wasm_sha_by_rev: BTreeMap<(u128, [u8; 32]), [u8; 32]> =
+        BTreeMap::new();
     let mut stage0_wasm_by_sha: BTreeMap<[u8; 32], (String, String)> =
         BTreeMap::new();
     let mut stage0_regs_by_sha: BTreeMap<[u8; 32], DescriptorRegistration> =
         BTreeMap::new();
     let mut compiled_target_count = 0usize;
 
-    let mut eval_pins_for_wasm: Vec<(u128, bool)> = allowlisted_pins
-        .iter()
-        .copied()
-        .map(|p| (p, false))
-        .collect();
-    eval_pins_for_wasm.push((head_id, true));
-
-    for (pin_id, is_head) in eval_pins_for_wasm {
-        let snap_pair = if is_head {
-            Some((Arc::clone(&head_sg), Arc::clone(&head_resolver)))
-        } else {
-            build_snapshot_resolver(&ordered_nodes, pin_id, false)?
-        };
-        let Some((sg, res)) = snap_pair else {
-            continue;
-        };
-        let targets = match sg.discover_stage0_wasm_substitute_targets(is_head) {
-            Ok(t) => t,
-            Err(err) if !is_head => {
-                warn_fmt!(
-                    "Skipping Stage 0 target discovery at historical pin l{pin_id}: {err:#}"
-                );
-                continue;
-            }
-            Err(err) => return Err(err),
-        };
-        for target in targets {
-            let rev_sha256 =
-                match sg.compute_substitute_target_revision_sha256(&target) {
-                    Ok(d) => d,
-                    Err(err) if !is_head => {
-                        warn_fmt!(
-                            "Skipping historical Stage 0 revision {} @ l{pin_id}: {err:#}",
-                            target.subject
-                        );
-                        continue;
-                    }
-                    Err(err) => return Err(err),
-                };
-            let wasm_bytes = match compile_system_substitute_target_wasm_bytes(
-                &target,
-                res.as_ref(),
-            ) {
-                Ok(b) => b,
-                Err(err) if !is_head => {
-                    warn_fmt!(
-                        "Skipping historical Stage 0 WASM {} @ l{pin_id}: {err:#}",
-                        target.subject
-                    );
-                    continue;
-                }
-                Err(err) => return Err(err),
-            };
-            let label = format!("{}@l{pin_id}", target.subject);
-            if let Err(err) = validate_wasm_for_substitute(&label, &wasm_bytes)
-            {
-                if !is_head {
-                    continue;
-                }
-                return Err(err);
-            }
-            let wasm_sha256: [u8; 32] = Sha256::digest(&wasm_bytes).into();
-            if !stage0_wasm_by_sha.contains_key(&wasm_sha256) {
-                let sha_hex = encode_hex_lower(&wasm_sha256);
-                // Reason for fallback: SHA-256 hex digest is always 64 chars.
-                let short_sha = sha_hex.get(..16).unwrap_or(&sha_hex);
-                let mod_ident = format!("w_{short_sha}");
-                let rust_src = transpile_wasm_to_safe_rust(
-                    &wasm_bytes,
-                    &TranspileWasmOptions {
-                        name: &label,
-                        input_sha256_hex: None,
-                    },
-                )?
-                .replace("\nuse crate::utilities::*;\n", "\n");
-                stage0_wasm_by_sha.insert(wasm_sha256, (mod_ident, rust_src));
-            }
-            // Reason for fallback: `wasm_sha256` was just inserted into `stage0_wasm_by_sha` immediately above.
-            let mod_ident = stage0_wasm_by_sha
-                .get(&wasm_sha256)
-                .map(|(m, _)| m.clone())
-                .unwrap_or_default();
-            let reg = stage0_regs_by_sha.entry(wasm_sha256).or_insert_with(|| {
-                DescriptorRegistration {
-                    desc_expr: format!(
-                        "ctb_sub_std_core::stage0_wasm::{mod_ident}::descriptor()"
-                    ),
-                    aliases: BTreeSet::new(),
-                    pin_spans: Vec::new(),
-                }
-            });
-            reg.aliases.insert((target.global_id, rev_sha256));
-            let span = if is_head {
-                (head_span_min, head_id)
-            } else {
-                (pin_id, pin_id)
-            };
-            reg.pin_spans.push((
-                target.global_id,
-                target.kind.abi_kind_tag(),
-                span.0,
-                span.1,
-            ));
-            compiled_target_count = compiled_target_count.saturating_add(1);
-        }
-    }
+    collect_stage0_wasm_targets_for_snapshot(
+        &head_sg,
+        head_resolver.as_ref(),
+        head_id,
+        true,
+        head_span_min,
+        &mut stage0_wasm_sha_by_rev,
+        &mut stage0_wasm_by_sha,
+        &mut stage0_regs_by_sha,
+        &mut compiled_target_count,
+    )?;
 
     // -------------------------------------------------------------------------
     // Pass B: `HEAD` StageL 3 / StageR 3 items & standalone `ComputableDcDocument`s
@@ -363,7 +393,8 @@ pub fn generate_crate_files_for_nodes(
     }
 
     // -------------------------------------------------------------------------
-    // Pass C: Allowlisted Historical StageR Test/Fallback Pins (`>= l8589993123`)
+    // Pass C: Allowlisted Historical Pins (single snapshot build per pin for
+    // both Stage 0 `.WASM` and StageR/StageL deltas `>= l8589993123`)
     // -------------------------------------------------------------------------
     let mut historical_pin_files: BTreeMap<String, String> = BTreeMap::new();
     let mut historical_pin_mods: Vec<String> = Vec::new();
@@ -372,14 +403,25 @@ pub fn generate_crate_files_for_nodes(
     let first_stager_pin = first_stager_dc_2608_pin()?;
     for &pin_id in &allowlisted_pins {
         {
-            if pin_id < first_stager_pin {
-                continue;
-            }
             let Some((pin_sg, pin_res)) =
                 build_snapshot_resolver(&ordered_nodes, pin_id, false)?
             else {
                 continue;
             };
+            collect_stage0_wasm_targets_for_snapshot(
+                &pin_sg,
+                pin_res.as_ref(),
+                pin_id,
+                false,
+                head_span_min,
+                &mut stage0_wasm_sha_by_rev,
+                &mut stage0_wasm_by_sha,
+                &mut stage0_regs_by_sha,
+                &mut compiled_target_count,
+            )?;
+            if pin_id < first_stager_pin {
+                continue;
+            }
             let Ok(pin_targets) = pin_sg.discover_system_wasm_substitute_targets()
             else {
                 continue;
@@ -1219,6 +1261,14 @@ fn sync_substitutes_dir_with_nodes(
 
     for old_rel in &existing_disk {
         if !generated_files.contains_key(old_rel) {
+            // Preserve existing historical pin files during `--seed-without-computable-docs`
+            // so Pass 2 sees unchanged mtimes/contents on disk instead of recreating them.
+            if opts.seed_without_computable_docs
+                && (old_rel.starts_with("umbrella/historical_pins")
+                    || old_rel.starts_with("umbrella/historical_wasm"))
+            {
+                continue;
+            }
             let orphan = out_dir.join(old_rel);
             fs::remove_file(&orphan).with_context(|| {
                 format!(
