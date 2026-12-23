@@ -271,16 +271,16 @@ pub(crate) fn reprotect_shadow_chunks(shadow_dir: &Path) {
     }
 }
 
-/// When `ledger-journal.jsonl` has no open `BATCH_PENDING` record (for example, if
-/// `ledger-journal.jsonl` was reverted while kernel append-only flags preserved
-/// `assets/data/graph/*.ctbnodes` and `built/graph-ledger/highwater/*.ctbnodes`),
+/// When `graph-journal.jsonl` has no open `BATCH_PENDING` record (for example, if
+/// `graph-journal.jsonl` was reverted while kernel append-only flags preserved
+/// `assets/data/graph/*.ctbnodes` and `built/graph/highwater/*.ctbnodes`),
 /// checks whether `.ctbnodes` has a strictly appended suffix beyond
 /// `last_committed.final_last_id` and, if so, verifies all four recovery invariants
 /// before synthesizing the missing `BATCH_PENDING` record:
 /// 1. The `.ctbnodes` prefix `<= last_committed.final_last_id` matches both
 ///    `last_committed.final_last_id` and `last_committed.final_graph_sha256`.
 /// 2. The appended `.ctbnodes` suffix has no torn line and strictly contiguous IDs.
-/// 3. At least one non-empty high-water shadow graph (`built/graph-ledger/highwater`)
+/// 3. At least one non-empty high-water shadow graph (`built/graph/highwater`)
 ///    corroborates the exact full `.ctbnodes` sequence line-for-line.
 /// 4. Every appended node ID is covered by an in-graph
 ///    `CollectiveToolboxDcCsvSeedDatabase` provenance pair within the appended suffix.
@@ -312,7 +312,7 @@ pub(crate) fn try_synthesize_pending_for_verified_csv_tail(
 
     ensure!(
         torn_tail.is_none(),
-        "CRITICAL: {} has nodes beyond latest BATCH_COMMITTED (l{}) AND an unterminated trailing line, with no open BATCH_PENDING record in ledger-journal.jsonl",
+        "CRITICAL: {} has nodes beyond latest BATCH_COMMITTED (l{}) AND an unterminated trailing line, with no open BATCH_PENDING record in graph-journal.jsonl",
         graph_dir.display(),
         last_committed.final_last_id
     );
@@ -670,7 +670,7 @@ pub(crate) fn try_synthesize_pending_for_bundle_format_refresh(
 }
 
 /// Executes standalone recovery of any open `BATCH_PENDING` record, torn journal line, or
-/// verified CSV-provenanced `.ctbnodes` tail ahead of `ledger-journal.jsonl`.
+/// verified CSV-provenanced `.ctbnodes` tail ahead of `graph-journal.jsonl`.
 ///
 /// This function lives in `ctb_build_support` so it can be built and invoked via
 /// `ctb-lint recover-graph-journal` even when `ctb-formats-dcdata/build.rs` is blocked by an

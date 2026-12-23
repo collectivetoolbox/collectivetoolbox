@@ -263,7 +263,7 @@ pub fn parse_ctbnode_incoming_file(
 /// matching `.ctbnode-incoming` files in `src/formats/dcdata/data-src/nodes/allocated/`, with zero
 /// unrecorded files in `nodes/allocated/`.
 ///
-/// Note: Here "committed entry" means a `BATCH_PENDING` + `BATCH_COMMITTED` pair in `ledger-journal.jsonl`,
+/// Note: Here "committed entry" means a `BATCH_PENDING` + `BATCH_COMMITTED` pair in `graph-journal.jsonl`,
 /// not a Git commit. Pending recovery (`recover_pending_graph_journal_with_guard`) must always run
 /// before calling this function.
 pub fn load_and_validate_node_provenance(
@@ -382,7 +382,7 @@ pub fn load_and_validate_node_provenance(
                         },
                     )
                     .is_none(),
-                "CRITICAL: Duplicate provenance entry for node l{} in ledger-journal.jsonl",
+                "CRITICAL: Duplicate provenance entry for node l{} in graph-journal.jsonl",
                 item.node_id
             );
         }
@@ -1391,7 +1391,7 @@ mod tests {
 
         // 8. Pad chunk 1 to 100 nodes + 1 node in chunk 2 (101 total nodes), closing chunk 1!
         // Verify that all allocated `.ctbnode-incoming` files from closed chunk 1 (nodes 1..=100)
-        // are automatically cleaned up from `nodes/allocated/`, `ledger-journal.jsonl` is truncated/compacted
+        // are automatically cleaned up from `nodes/allocated/`, `graph-journal.jsonl` is truncated/compacted
         // to the closed chunk boundary, only the 101st node's `.ctbnode-incoming` file in open chunk 2
         // remains in `nodes/allocated/`, and `next_manual_id`'s `Manual` provenance + rationale are preserved!
         let current_count = final_nodes.len() + 1;

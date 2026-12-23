@@ -28,7 +28,7 @@ use crate::utilities::*;
 
 use super::*;
 
-/// Compacts `ledger-journal.jsonl` and removes closed-chunk `.ctbnode-incoming` (and legacy `.dcsh`)
+/// Compacts `graph-journal.jsonl` and removes closed-chunk `.ctbnode-incoming` (and legacy `.dcsh`)
 /// files from `src/formats/dcdata/data-src/nodes/allocated/` for all `.ctbnodes` chunk files that
 /// have reached `MAX_NODES_PER_CHUNK` (`100` nodes) and are therefore closed.
 ///
@@ -301,9 +301,9 @@ pub fn compact_closed_graph_chunks_with_guard(
 }
 
 /// External reader/packager gate: verifies under `GraphReadGuard` (`LOCK_SH`) that:
-/// 1. `ledger-journal.jsonl` exists on disk (never trusting a missing journal),
-/// 2. `ledger-journal.jsonl` has no torn trailing line and no open `BATCH_PENDING` transaction,
-/// 3. `ledger-journal.jsonl` ends with a verified `BATCH_COMMITTED` record whose `final_graph_sha256`
+/// 1. `graph-journal.jsonl` exists on disk (never trusting a missing journal),
+/// 2. `graph-journal.jsonl` has no torn trailing line and no open `BATCH_PENDING` transaction,
+/// 3. `graph-journal.jsonl` ends with a verified `BATCH_COMMITTED` record whose `final_graph_sha256`
 ///    and `final_last_id` match `assets/data/graph/*.ctbnodes`, and
 /// 4. `assets/data/graph/*.ctbnbdl` and `assets/data/graph/system/*.ctbnbdl` match `BATCH_COMMITTED`'s
 ///    recorded bundle SHA-256 inventory and pass full `(node.id, &node.tokens)` union and partition verification.
@@ -322,11 +322,11 @@ static VERIFIED_COMMITTED_GRAPH_CACHE: std::sync::LazyLock<
     std::sync::Mutex<Option<VerifiedCommittedGraphCacheEntry>>,
 > = std::sync::LazyLock::new(|| std::sync::Mutex::new(None));
 
-/// Verifies `ledger-journal.jsonl`, `assets/data/graph/*.ctbnodes`, and `.ctbnbdl` bundles under
+/// Verifies `graph-journal.jsonl`, `assets/data/graph/*.ctbnodes`, and `.ctbnbdl` bundles under
 /// `_read_guard`, returning `(final_graph_sha256, committed_nodes)`.
 ///
 /// Reuses the decoded node slice in-process only when the on-disk SHA-256 digests of
-/// `ledger-journal.jsonl`, every `.ctbnodes` chunk file, and every `.ctbnbdl` bundle file match
+/// `graph-journal.jsonl`, every `.ctbnodes` chunk file, and every `.ctbnbdl` bundle file match
 /// a previously verified state byte-for-byte.
 pub(crate) fn ensure_graph_journal_clean_and_load_committed(
     repo_root: &Path,
@@ -392,7 +392,7 @@ pub(crate) fn ensure_graph_journal_clean_and_load_committed(
 
     ensure!(
         actual_graph_sha == last_committed.final_graph_sha256,
-        "CRITICAL: On-disk .ctbnodes graph SHA-256 {} in {} does not match latest BATCH_COMMITTED ({}) final_graph_sha256 {}; if ledger-journal.jsonl fell behind an append-only CSV write, run `ctb-lint recover-graph-journal`.",
+        "CRITICAL: On-disk .ctbnodes graph SHA-256 {} in {} does not match latest BATCH_COMMITTED ({}) final_graph_sha256 {}; if graph-journal.jsonl fell behind an append-only CSV write, run `ctb-lint recover-graph-journal`.",
         actual_graph_sha,
         graph_dir.display(),
         last_committed.batch_id,

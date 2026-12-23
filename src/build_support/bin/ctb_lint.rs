@@ -50,7 +50,7 @@ Subcommands:
   unwrap-or         Check unwrap_or domain fallback comments
   vendor-versions   Check for newer versions of vendored crates
   recover-graph-journal
-                    Recover an interrupted BATCH_PENDING or torn journal line in ledger-journal.jsonl
+                    Recover an interrupted BATCH_PENDING or torn journal line in graph-journal.jsonl
 
 Options:
   --offline         Disable network checks (for all and vendor-versions)

@@ -17,7 +17,7 @@ You should have received a copy of the GNU Affero General Public License along
 with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-//! Unified durable append-only journal (`ledger-journal.jsonl`), single-inode reader/writer
+//! Unified durable append-only journal (`graph-journal.jsonl`), single-inode reader/writer
 //! `flock` guards on the repository's permanent graph lock, standalone pending-transaction
 //! recovery, and full `.ctbnbdl` bundle `(id, tokens)` verification.
 
@@ -314,7 +314,7 @@ pub fn resolve_ctbnbdl_framing_dcs_from_nodes(
 
 /// Relative path from the repository root to the unified durable graph journal.
 pub const GRAPH_JOURNAL_REL_PATH: &str =
-    "src/formats/dcdata/data-src/nodes/allocated/ledger-journal.jsonl";
+    "src/formats/dcdata/data-src/nodes/allocated/graph-journal.jsonl";
 
 /// Relative path from the repository root to the local post-initialization marker.
 pub const JOURNAL_INITIALIZED_REL_PATH: &str =
@@ -322,7 +322,7 @@ pub const JOURNAL_INITIALIZED_REL_PATH: &str =
 
 /// Relative path from the repository root to the shared permanent lock canary file.
 pub const LOCK_CANARY_REL_PATH: &str =
-    "src/formats/dcdata/data-src/nodes/ledger.lock";
+    "src/formats/dcdata/data-src/nodes/graph.lock";
 
 /// Exclusive writer lock guard (`flock(LOCK_EX)`) on the permanent graph lock.
 #[derive(Debug)]
@@ -661,7 +661,7 @@ pub struct TransactionManifest {
     pub planned_items: Vec<PlannedGraphItem>,
 }
 
-/// A single JSONL record (`BATCH_PENDING` or `BATCH_COMMITTED`) in `ledger-journal.jsonl`.
+/// A single JSONL record (`BATCH_PENDING` or `BATCH_COMMITTED`) in `graph-journal.jsonl`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct JournalRecord {
     /// Record state: `"BATCH_PENDING"` or `"BATCH_COMMITTED"`.
@@ -747,10 +747,10 @@ impl JournalRecord {
     }
 }
 
-/// Parsed state of `ledger-journal.jsonl`.
+/// Parsed state of `graph-journal.jsonl`.
 #[derive(Debug, Clone)]
 pub struct ParsedJournal {
-    /// Byte length of the validated `\n`-terminated prefix of `ledger-journal.jsonl`.
+    /// Byte length of the validated `\n`-terminated prefix of `graph-journal.jsonl`.
     pub valid_prefix_len: usize,
     /// Unterminated trailing line fragment (not ending in `\n`), if a crash interrupted the last write.
     pub torn_trailing_fragment: Option<Vec<u8>>,
@@ -1323,7 +1323,7 @@ pub fn compile_nodes_slice_to_ctbnbdl_with_write_guard(
     Ok(digests)
 }
 
-/// Parses and validates `ledger-journal.jsonl`:
+/// Parses and validates `graph-journal.jsonl`:
 /// - Any complete (`\n`-terminated) line that fails JSON parsing or `verify_sha256()` is rejected as hard corruption.
 /// - Only an unterminated final line (not ending in `\n`) is reported in `torn_trailing_fragment`.
 pub fn inspect_graph_journal(journal_path: &Path) -> Result<ParsedJournal> {
@@ -1800,7 +1800,7 @@ mod tests {
         let dc_code = crate::dc_codegen::generate_dc_code(&graph_dir).unwrap();
         assert!(dc_code.contains("pub const DC_RANGE"));
 
-        // Delete ledger-journal.jsonl after initialization and verify gated readers reject!
+        // Delete graph-journal.jsonl after initialization and verify gated readers reject!
         fs::remove_file(&journal_path).unwrap();
         let err_reader = load_graph_nodes_from_dir(&graph_dir).unwrap_err();
         assert!(

@@ -865,7 +865,7 @@ fn find_repo_root_for_main_graph_dir(graph_dir: &Path) -> Option<PathBuf> {
 }
 
 /// Relative repository path to the reconstructible high-water graph cache.
-pub const HIGHWATER_GRAPH_REL_PATH: &str = "built/graph-ledger/highwater";
+pub const HIGHWATER_GRAPH_REL_PATH: &str = "built/graph/highwater";
 
 fn highwater_shadow_dirs(repo_root: &Path) -> Vec<(String, PathBuf)> {
     vec![(
