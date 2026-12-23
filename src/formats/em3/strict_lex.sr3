@@ -741,9 +741,10 @@ v/sTokStepRes/scanIdentOrPrefixedStrict dcs/src sCur/c0 b/sp b/ls
     okTok /src /c0 /after sTokKind:ident /nm } /sp /ls.
 
 : Scans punctuation and operator tokens.
+: Scans delimiter and dot/colon/question operator tokens.
 : @dc l8590099834
-v/sTokStepRes/scanOperatorTok dcs/src sCur/c0 u128/u0 u128/u1 u128/u2
-        b/sp b/ls
+v/sTokStepRes/scanDelimOp dcs/src sCur/c0 u128/u0 u128/u1 u128/u2 b/sp
+        b/ls
     immu u64/p0 field /c0 pos:.
     immu u64/p1 wrapAdd /p0 u64:1.
     immu u64/p2 wrapAdd /p0 u64:2.
@@ -782,6 +783,16 @@ v/sTokStepRes/scanOperatorTok dcs/src sCur/c0 u128/u0 u128/u1 u128/u2
         immu sTokKind/dk
             if /sp sTokKind:spacedDot } sTokKind:tightDot.
         return okTok /src /c0 /p1 /dk /sp /ls.
+    scanArithOp /src /c0 /u0 /u1 /u2 /sp /ls.
+
+: Scans arithmetic and compound-assignment operator tokens.
+: @dc l8590107632
+v/sTokStepRes/scanArithOp dcs/src sCur/c0 u128/u0 u128/u1 u128/u2 b/sp
+        b/ls
+    immu u64/p0 field /c0 pos:.
+    immu u64/p1 wrapAdd /p0 u64:1.
+    immu u64/p2 wrapAdd /p0 u64:2.
+    immu u64/p3 wrapAdd /p0 u64:3.
     if eq /u0 u128:47
         if eq /u1 u128:60
             return okTok /src /c0 /p2 sTokKind:slashLt } /sp /ls.
@@ -823,6 +834,16 @@ v/sTokStepRes/scanOperatorTok dcs/src sCur/c0 u128/u0 u128/u1 u128/u2
         if eq /u1 u128:33
             return errTok /c0 /p2 em3DiagKind:unsupportedConstruct.
         return okTok /src /c0 /p1 sTokKind:star } /sp /ls.
+    scanCmpOp /src /c0 /u0 /u1 /u2 /sp /ls.
+
+: Scans modulo, power, comparison, and bitwise operator tokens.
+: @dc l8590107633
+v/sTokStepRes/scanCmpOp dcs/src sCur/c0 u128/u0 u128/u1 u128/u2 b/sp
+        b/ls
+    immu u64/p0 field /c0 pos:.
+    immu u64/p1 wrapAdd /p0 u64:1.
+    immu u64/p2 wrapAdd /p0 u64:2.
+    immu u64/p3 wrapAdd /p0 u64:3.
     if eq /u0 u128:37
         if and eq /u1 u128:61 } eq /u2 u128:63
             return
@@ -869,6 +890,11 @@ v/sTokStepRes/scanOperatorTok dcs/src sCur/c0 u128/u0 u128/u1 u128/u2
     if and eq /u0 u128:126 } eq /u1 u128:39
         return okTok /src /c0 /p2 sTokKind:bitNot } /sp /ls.
     errTok /c0 /p1 em3DiagKind:unexpectedCharacter.
+
+: @dc l8590107634
+v/sTokStepRes/scanOperatorTok dcs/src sCur/c0 u128/u0 u128/u1 u128/u2
+        b/sp b/ls
+    scanDelimOp /src /c0 /u0 /u1 /u2 /sp /ls.
 
 : Lexes a full `@EM3Syntax(Strict 3.0)` `dcs` document (enforcing
 : `<= 79`-column physical lines, optional `@pin(...)`, and mandatory

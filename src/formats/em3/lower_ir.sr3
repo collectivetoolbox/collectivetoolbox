@@ -551,58 +551,37 @@ pub v/srType/lowerEm3Type em3Type/ty
 
 : Synthesizes the 13-variant `__Em3CoreError` enum (`Dc 1991..2003`)
 : plus `__Em3I8`, `__Em3U16`, `__Em3I16` nominal brand declarations.
+: Helper constructing a private StageR 3 `brand` declaration.
 : @dc l8590099668
-pub v/l/srTopDecl/emitEm3PreludeDecls
-    let buf/srTopDecl/out bufNew srTopDecl: u64:4.
-    bufPush /out
-        srTopDecl:brandType
-            structNew srBrandDecl:
-                isPub: false
-                pubDcSyntax: false
-                isSlInternal: false
-                isOpaque: false
-                dcId: option/dc:none
-                innerTy: mkPrimType srTypeKind:primI32
-                name: "__Em3I8"
-                commentsBefore: l/srComment: }
-                span: zeroSrSpan
-            }.
-    bufPush /out
-        srTopDecl:brandType
-            structNew srBrandDecl:
-                isPub: false
-                pubDcSyntax: false
-                isSlInternal: false
-                isOpaque: false
-                dcId: option/dc:none
-                innerTy: mkPrimType srTypeKind:primU32
-                name: "__Em3U16"
-                commentsBefore: l/srComment: }
-                span: zeroSrSpan
-            }.
-    bufPush /out
-        srTopDecl:brandType
-            structNew srBrandDecl:
-                isPub: false
-                pubDcSyntax: false
-                isSlInternal: false
-                isOpaque: false
-                dcId: option/dc:none
-                innerTy: mkPrimType srTypeKind:primI32
-                name: "__Em3I16"
-                commentsBefore: l/srComment: }
-                span: zeroSrSpan
-            }.
-    immu l/s/errNames
-        l/s:
-            "overflow" "divisionByZero" "inexact" "outOfBounds"
-            "invalidEncoding" "invalidDomain" "numberOutsideDcRange"
-            "parseFailure" "unexpectedNone"
-            "numberOutsideShortDcRange" "numberOutsideFormatRange"
-            "numberOutsideUnicodeRange" "capabilityDenied"
+v/srTopDecl/mkEm3Brand s/name srTypeKind/innerKind
+    srTopDecl:brandType
+        structNew srBrandDecl:
+            isPub: false
+            pubDcSyntax: false
+            isSlInternal: false
+            isOpaque: false
+            dcId: option/dc:none
+            innerTy: mkPrimType /innerKind
+            name: /name
+            commentsBefore: l/srComment: }
+            span: zeroSrSpan
         }.
-    let buf/srEnumVarDecl/vs bufNew srEnumVarDecl: len /errNames.
-    foreach s/nm: /errNames
+
+: Canonical 13 core EM3 error variant names (`Dc 1991..2003`).
+: @dc l8590107630
+v/l/s/em3CoreErrNames
+    l/s:
+        "overflow" "divisionByZero" "inexact" "outOfBounds"
+        "invalidEncoding" "invalidDomain" "numberOutsideDcRange"
+        "parseFailure" "unexpectedNone" "numberOutsideShortDcRange"
+        "numberOutsideFormatRange" "numberOutsideUnicodeRange"
+        "capabilityDenied"
+    }.
+
+: @dc l8590107631
+pub v/l/srTopDecl/emitEm3PreludeDecls
+    let buf/srEnumVarDecl/vs bufNew srEnumVarDecl: u64:13.
+    foreach s/nm: em3CoreErrNames
         bufPush /vs
             structNew srEnumVarDecl:
                 name: /nm
@@ -611,7 +590,7 @@ pub v/l/srTopDecl/emitEm3PreludeDecls
                 commentsBefore: l/srComment: }
                 span: zeroSrSpan
             }.
-    bufPush /out
+    immu srTopDecl/errDecl
         srTopDecl:enumDecl
             structNew srEnumDecl:
                 isPub: false
@@ -624,26 +603,17 @@ pub v/l/srTopDecl/emitEm3PreludeDecls
                 commentsBefore: l/srComment: }
                 span: zeroSrSpan
             }.
-    bufFreeze /out.
+    l/srTopDecl:
+        mkEm3Brand "__Em3I8" srTypeKind:primI32
+        mkEm3Brand "__Em3U16" srTypeKind:primU32
+        mkEm3Brand "__Em3I16" srTypeKind:primI32
+        /errDecl
+    }.
 
 : Maps a core EM3 error Short Dc (`Dc 1991..2003`) to its variant
 : name in `__Em3CoreError`.
 : @dc l8590099669
 pub v/option/s/coreErrSidToName u32/sid
-    if eq /sid u32:1991 } return option/s:some "overflow".
-    if eq /sid u32:1992 } return option/s:some "divisionByZero".
-    if eq /sid u32:1993 } return option/s:some "inexact".
-    if eq /sid u32:1994 } return option/s:some "outOfBounds".
-    if eq /sid u32:1995 } return option/s:some "invalidEncoding".
-    if eq /sid u32:1996 } return option/s:some "invalidDomain".
-    if eq /sid u32:1997 } return option/s:some "numberOutsideDcRange".
-    if eq /sid u32:1998 } return option/s:some "parseFailure".
-    if eq /sid u32:1999 } return option/s:some "unexpectedNone".
-    if eq /sid u32:2000
-        return option/s:some "numberOutsideShortDcRange".
-    if eq /sid u32:2001
-        return option/s:some "numberOutsideFormatRange".
-    if eq /sid u32:2002
-        return option/s:some "numberOutsideUnicodeRange".
-    if eq /sid u32:2003 } return option/s:some "capabilityDenied".
+    if and ge /sid u32:1991 } le /sid u32:2003
+        return get em3CoreErrNames } conv u64: wrapSub /sid u32:1991.
     option/s:none.

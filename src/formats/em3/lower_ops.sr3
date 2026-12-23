@@ -193,22 +193,14 @@ pub v/result/srExpr/lowerUnaryOp u32/opSid srExpr/a
 : Lowers an EM3 binary operator (`opSid`) over lowered `lhs`, `rhs`.
 : @dc l8590099681
 pub v/result/srExpr/lowerBinaryOp u32/opSid srExpr/lhs srExpr/rhs
-    if eq /opSid u32:2518
-        return result/srExpr:ok srBinaryE u32:2553 /lhs /rhs.
-    if eq /opSid u32:2519
-        return result/srExpr:ok srBinaryE u32:2554 /lhs /rhs.
-    if eq /opSid u32:2520
-        return result/srExpr:ok srBinaryE u32:2555 /lhs /rhs.
-    if eq /opSid u32:2521
-        return result/srExpr:ok srBinaryE u32:2556 /lhs /rhs.
-    if eq /opSid u32:2522
-        return result/srExpr:ok srBinaryE u32:2557 /lhs /rhs.
-    if eq /opSid u32:2523
-        return result/srExpr:ok srBinaryE u32:2558 /lhs /rhs.
-    if eq /opSid u32:2527
-        return result/srExpr:ok srBinaryE u32:2560 /lhs /rhs.
-    if eq /opSid u32:2528
-        return result/srExpr:ok srBinaryE u32:2561 /lhs /rhs.
+    if and ge /opSid u32:2518 } le /opSid u32:2523
+        return
+            result/srExpr:ok
+                srBinaryE wrapAdd /opSid u32:35 } /lhs /rhs.
+    if or eq /opSid u32:2527 } eq /opSid u32:2528
+        return
+            result/srExpr:ok
+                srBinaryE wrapAdd /opSid u32:33 } /lhs /rhs.
     if eq /opSid u32:2617
         return
             result/srExpr:ok
