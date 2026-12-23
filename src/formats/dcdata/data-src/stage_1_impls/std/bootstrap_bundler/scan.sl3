@@ -517,6 +517,7 @@ pub v/b/tokensHasBufDc l/dcVal/tokens u64/start u64/end
 : Scans Dc references appearing in the type signature of a single
 : top-level routine (`Dc 2203`) or value (`Dc 2199` / `Dc 2200`)
 : declaration.
+: @dc l8590098256
 pub v/l/u128Val/scanTopDeclSigRefs l/dcVal/tokens
     immu u64/n len /tokens.
     let u64/i skipAllComments /tokens u64:0.

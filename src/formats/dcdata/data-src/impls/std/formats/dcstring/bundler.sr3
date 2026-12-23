@@ -1447,6 +1447,7 @@ v/l/l/u64/buildCombinedEmitDepAdj l/bundledMod/depsList
 : the signatures of externally referenced declarations in `finalMods`
 : (`graph_assembly.rs:587-601`), so promoted routines never expose
 : unpromoted private parameter/return types across module boundaries.
+: @dc l8590098257
 v/l/l/u128/propagateExtRefSigTypes l/bundledMod/finalMods
         l/l/u128/extRefSetIn
     let l/l/u128/extSet /extRefSetIn.

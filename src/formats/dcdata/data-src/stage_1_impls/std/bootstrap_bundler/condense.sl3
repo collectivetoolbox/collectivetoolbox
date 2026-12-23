@@ -531,6 +531,7 @@ v/l/l/u64/buildCombinedEmitDepAdj l/bundledMod/depsList
 
 : Transitively closes `extRefSetIn` over nominal types referenced in
 : the signatures of externally referenced declarations in `finalMods`.
+: @dc l8590098255
 v/l/l/u128Val/propagateExtRefSigTypes l/bundledMod/finalMods
         l/l/u128Val/extRefSetIn
     let l/l/u128Val/extSet /extRefSetIn.
