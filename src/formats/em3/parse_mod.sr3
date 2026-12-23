@@ -53,38 +53,60 @@ use std/formats/em3/parse_expr:
 }.
 
 : Result of parsing a complete EM3 module.
+: @dc l8590098828
 pub enum pModRes:
+    : @dc l8590099745
     em3Module/ok.
+    : @dc l8590099746
     em3Diag/err.
 
 : Result of parsing one [`em3ModItem`].
+: @dc l8590098829
 struct pItemStep:
+    : @dc l8590099747
     em3ModItem/val.
+    : @dc l8590099748
     u64/pos.
 
+: @dc l8590098830
 enum pItemRes:
+    : @dc l8590099750
     pItemStep/ok.
+    : @dc l8590099751
     em3Diag/err.
 
 : Result of parsing a `fn` declaration.
+: @dc l8590098831
 struct pFnStep:
+    : @dc l8590099752
     em3FnDecl/val.
+    : @dc l8590099753
     u64/pos.
 
+: @dc l8590098832
 enum pFnRes:
+    : @dc l8590099755
     pFnStep/ok.
+    : @dc l8590099756
     em3Diag/err.
 
 : Parses a slash-separated module path (`std/dcs` or `a/b/c`).
+: @dc l8590098833
 struct pPathStep:
+    : @dc l8590099757
     l/dcs/segs.
+    : @dc l8590099758
     u64/pos.
 
+: @dc l8590098834
 enum pPathRes:
+    : @dc l8590099760
     pPathStep/ok.
+    : @dc l8590099761
     em3Diag/err.
 
 : Parses `seg1/seg2/...` module path.
+: @dc l8590099762
 v/pPathRes/parseModPath l/sTok/toks u64/pos
     let u64/p /pos.
     let buf/dcs/segs bufNew dcs: u64:4.
@@ -109,11 +131,16 @@ v/pPathRes/parseModPath l/sTok/toks u64/pos
 
 : Collects optional `///` outer doc comments and `// @dc` annotation
 : preceding a declaration.
+: @dc l8590098835
 struct declMetaStep:
+    : @dc l8590099763
     option/dcs/doc.
+    : @dc l8590099764
     option/dc/dcId.
+    : @dc l8590099765
     u64/pos.
 
+: @dc l8590099766
 v/declMetaStep/collectDeclMeta l/sTok/toks u64/pos
     let u64/p /pos.
     let option/dcs/doc option/dcs:none.
@@ -131,6 +158,7 @@ v/declMetaStep/collectDeclMeta l/sTok/toks u64/pos
     structNew declMetaStep: doc: /doc dcId: /id pos: /p }.
 
 : Parses `use path: item [as alias], ...;` or `use path [as Alias];`.
+: @dc l8590099767
 v/pItemRes/parseUseDecl l/sTok/toks u64/pos em3Span/sp
     immu pPathStep/mp
         match parseModPath /toks /pos
@@ -227,6 +255,7 @@ v/pItemRes/parseUseDecl l/sTok/toks u64/pos em3Span/sp
 
 : Parses `[pub] [static|mut] fn name[/<T>](params)[: Ret] [mods]
 : [test] { ... }`.
+: @dc l8590099768
 v/pFnRes/parseFnDecl l/sTok/toks u64/pos b/isPub option/dc/dcId
         option/dcs/doc b/isStatic b/isMut em3Span/sp
     let u64/p /pos.
@@ -356,6 +385,7 @@ v/pFnRes/parseFnDecl l/sTok/toks u64/pos b/isPub option/dc/dcId
         }.
 
 : Parses `struct Name[/<T>] { [// @dc ...] Type field [= def], ... }`.
+: @dc l8590099769
 v/pItemRes/parseStructDecl l/sTok/toks u64/pos b/isPub option/dc/dcId
         option/dcs/doc em3Span/sp
     let u64/p /pos.
@@ -453,6 +483,7 @@ v/pItemRes/parseStructDecl l/sTok/toks u64/pos b/isPub option/dc/dcId
 
 : Parses `[indirect] enum Name[/<T>] { [indirect] Var[(T1, T2)], ...
 : }`.
+: @dc l8590099770
 v/pItemRes/parseEnumDecl l/sTok/toks u64/pos b/isPub b/isInd
         option/dc/dcId option/dcs/doc em3Span/sp
     let u64/p /pos.
@@ -566,6 +597,7 @@ v/pItemRes/parseEnumDecl l/sTok/toks u64/pos b/isPub b/isInd
 
 : Parses `brand`/`opaque`, `alias`, `impl`, `const`/`reconst`, or
 : `test [label] { ... }`.
+: @dc l8590099771
 v/pItemRes/parseOtherDecl l/sTok/toks u64/pos b/isPub option/dc/dcId
         option/dcs/doc em3Span/sp
     let u64/p /pos.
@@ -890,6 +922,7 @@ v/pItemRes/parseOtherDecl l/sTok/toks u64/pos b/isPub option/dc/dcId
                 }.
 
 : Parses one top-level module item.
+: @dc l8590099772
 v/pItemRes/parseModItem l/sTok/toks u64/pos
     let u64/p /pos.
     match field tokAt /toks /p } kind:
@@ -964,6 +997,7 @@ v/pItemRes/parseModItem l/sTok/toks u64/pos
 
 : Parses a complete `@EM3Syntax(Strict 3.0)` source `dcs` into an
 : [`em3Module`], failing closed on any non-`Strict 3.0` profile.
+: @dc l8590099773
 pub v/pModRes/parseStrictEm3Dcs dcs/src
     immu l/sTok/toks
         match lexStrictEm3Dcs /src

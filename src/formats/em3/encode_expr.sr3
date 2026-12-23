@@ -86,6 +86,7 @@ use std/formats/em3/encode_type:
 }.
 
 : Appends an optional boxed expression (`Dc 316` when empty).
+: @dc l8590099448
 v/l/dc/emitOptBoxExpr l/em3Expr/box
     let buf/dc/out bufNew dc: u64:16.
     match get /box u64:0
@@ -94,6 +95,7 @@ v/l/dc/emitOptBoxExpr l/em3Expr/box
     bufFreeze /out.
 
 : Appends a required boxed expression (`Dc 2455` fallback if empty).
+: @dc l8590099449
 v/l/dc/emitReqBoxExpr l/em3Expr/box
     let buf/dc/out bufNew dc: u64:16.
     match get /box u64:0
@@ -102,6 +104,7 @@ v/l/dc/emitReqBoxExpr l/em3Expr/box
     bufFreeze /out.
 
 : Appends a `Dc 1963` module path from path segment identifiers.
+: @dc l8590099450
 v/l/dc/emitModPath l/dcs/segs
     let buf/dc/out bufNew dc: u64:16.
     bufPush /out /dcEm3ModulePath.
@@ -124,6 +127,7 @@ v/l/dc/emitModPath l/dcs/segs
 
 : Appends formal parameters (`Dc 2256`, with optional `Dc 274` on
 : the final parameter when `isSlurpy` is true).
+: @dc l8590099451
 v/l/dc/emitParams l/em3Param/params b/isSlurpy
     let buf/dc/out bufNew dc: u64:16.
     immu u64/n len /params.
@@ -143,6 +147,7 @@ v/l/dc/emitParams l/em3Param/params b/isSlurpy
     bufFreeze /out.
 
 : Appends call arguments (`em_expr` or `Dc 2297` named arg).
+: @dc l8590099452
 v/l/dc/emitCallArgs l/em3CallArg/args
     let buf/dc/out bufNew dc: u64:16.
     foreach em3CallArg/a: /args
@@ -155,6 +160,7 @@ v/l/dc/emitCallArgs l/em3CallArg/args
     bufFreeze /out.
 
 : Appends an optional `[list]` of explicit generic type arguments.
+: @dc l8590099453
 v/l/dc/emitOptTypeArgs l/em3Type/targs
     let buf/dc/out bufNew dc: u64:16.
     if eq len /targs } u64:0
@@ -164,6 +170,7 @@ v/l/dc/emitOptTypeArgs l/em3Type/targs
     bufFreeze /out.
 
 : Appends an [`em3FnDecl`] (`Dc 2252..2253`).
+: @dc l8590099454
 pub v/l/dc/emitFnDecl em3FnDecl/fd
     let buf/dc/out bufNew dc: u64:16.
     bufPush /out /dcBeginEm3RoutineDecl.
@@ -191,6 +198,7 @@ pub v/l/dc/emitFnDecl em3FnDecl/fd
     bufFreeze /out.
 
 : Appends an [`em3StructDecl`] (`Dc 2266..2267`).
+: @dc l8590099455
 pub v/l/dc/emitStructDecl em3StructDecl/sd
     let buf/dc/out bufNew dc: u64:16.
     bufPush /out /dcBeginEm3StructDecl.
@@ -209,6 +217,7 @@ pub v/l/dc/emitStructDecl em3StructDecl/sd
     bufFreeze /out.
 
 : Appends an [`em3EnumDecl`] (`Dc 2269..2270`).
+: @dc l8590099456
 pub v/l/dc/emitEnumDecl em3EnumDecl/ed
     let buf/dc/out bufNew dc: u64:16.
     bufPush /out /dcBeginEm3EnumDecl.
@@ -230,6 +239,7 @@ pub v/l/dc/emitEnumDecl em3EnumDecl/ed
     bufFreeze /out.
 
 : Appends an [`em3NominalDecl`] (`Dc 2273..2274`).
+: @dc l8590099457
 pub v/l/dc/emitNominalDecl em3NominalDecl/nd
     let buf/dc/out bufNew dc: u64:16.
     bufPush /out /dcBeginEm3NominalDecl.
@@ -246,6 +256,7 @@ pub v/l/dc/emitNominalDecl em3NominalDecl/nd
     bufFreeze /out.
 
 : Appends an [`em3AliasDecl`] (`Dc 2275..2276`).
+: @dc l8590099458
 pub v/l/dc/emitAliasDecl em3AliasDecl/ad
     let buf/dc/out bufNew dc: u64:16.
     bufPush /out /dcBeginTypeAliasDecl.
@@ -259,6 +270,7 @@ pub v/l/dc/emitAliasDecl em3AliasDecl/ad
     bufFreeze /out.
 
 : Appends an [`em3ImplDecl`] (`Dc 2277..2278`).
+: @dc l8590099459
 pub v/l/dc/emitImplDecl em3ImplDecl/id
     let buf/dc/out bufNew dc: u64:16.
     bufPush /out /dcBeginImplBlock.
@@ -274,6 +286,7 @@ pub v/l/dc/emitImplDecl em3ImplDecl/id
     bufFreeze /out.
 
 : Appends an [`em3ConstDecl`] (`Dc 2279`).
+: @dc l8590099460
 pub v/l/dc/emitConstDecl em3ConstDecl/cd
     let buf/dc/out bufNew dc: u64:16.
     bufPush /out /dcDeclareEm3Const.
@@ -288,6 +301,7 @@ pub v/l/dc/emitConstDecl em3ConstDecl/cd
     bufFreeze /out.
 
 : Appends an [`em3Expr`] (`[em_expr]`).
+: @dc l8590099461
 pub v/l/dc/emitEm3Expr em3Expr/expr
     let buf/dc/out bufNew dc: u64:16.
     match field /expr kind:
@@ -482,6 +496,7 @@ pub v/l/dc/emitEm3Expr em3Expr/expr
     bufFreeze /out.
 
 : Appends a `Dc 2293..2294` call expression.
+: @dc l8590099462
 v/l/dc/emitCallExpr em3CallData/cd
     let buf/dc/out bufNew dc: u64:16.
     bufPush /out /dcBeginEm3Call.
@@ -497,6 +512,7 @@ v/l/dc/emitCallExpr em3CallData/cd
     bufFreeze /out.
 
 : Appends a `Dc 2299..2300` interpolated sequence.
+: @dc l8590099463
 v/l/dc/emitInterpExpr em3InterpData/id
     let buf/dc/out bufNew dc: u64:16.
     bufPush /out /dcBeginInterpSeq.
@@ -515,6 +531,7 @@ v/l/dc/emitInterpExpr em3InterpData/id
     bufFreeze /out.
 
 : Appends a `Dc 2305..2306` ordered map literal.
+: @dc l8590099464
 v/l/dc/emitMapExpr em3MapData/md
     let buf/dc/out bufNew dc: u64:16.
     bufPush /out /dcBeginEm3MapLit.
@@ -534,6 +551,7 @@ v/l/dc/emitMapExpr em3MapData/md
     bufFreeze /out.
 
 : Appends a `Dc 2215..2216` tuple literal (0 type headers).
+: @dc l8590099465
 v/l/dc/emitTupleExpr l/em3Expr/es
     let buf/dc/out bufNew dc: u64:16.
     bufPush /out /dcBeginTuple.
@@ -550,6 +568,7 @@ v/l/dc/emitTupleExpr l/em3Expr/es
     bufFreeze /out.
 
 : Appends a `Dc 2289` or `Dc 2290` place assignment.
+: @dc l8590099466
 v/l/dc/emitAssignExpr em3AssignData/ad
     let buf/dc/out bufNew dc: u64:16.
     match field /ad opDc:
@@ -566,6 +585,7 @@ v/l/dc/emitAssignExpr em3AssignData/ad
     bufFreeze /out.
 
 : Appends a `Dc 2281` (`immu`) or `Dc 2282` (`let`) local binding.
+: @dc l8590099467
 v/l/dc/emitBindExpr em3BindData/bd
     let buf/dc/out bufNew dc: u64:16.
     bufPush /out
@@ -585,6 +605,7 @@ v/l/dc/emitBindExpr em3BindData/bd
     bufFreeze /out.
 
 : Appends a `Dc 2460..2461` EM3 `match` expression.
+: @dc l8590099468
 v/l/dc/emitMatchExpr em3MatchData/md
     let buf/dc/out bufNew dc: u64:16.
     bufPush /out /dcBeginEm3Match.
@@ -605,6 +626,7 @@ v/l/dc/emitMatchExpr em3MatchData/md
 
 : Appends a `Dc 2464` (`loop`), `Dc 2465` (`while`), or `Dc 2466`
 : (`foreach`) loop expression.
+: @dc l8590099469
 v/l/dc/emitLoopExpr em3LoopData/ld
     let buf/dc/out bufNew dc: u64:16.
     immu u8/k field /ld loopKind:.
@@ -635,6 +657,7 @@ v/l/dc/emitLoopExpr em3LoopData/ld
     bufFreeze /out.
 
 : Appends an [`em3ModItem`] (`em3_module_item`).
+: @dc l8590099470
 pub v/l/dc/emitModItem em3ModItem/item
     let buf/dc/out bufNew dc: u64:16.
     match /item
@@ -666,6 +689,7 @@ pub v/l/dc/emitModItem em3ModItem/item
     bufFreeze /out.
 
 : Appends a `Dc 2195` or `Dc 2247` `use` import declaration.
+: @dc l8590099471
 v/l/dc/emitUseDecl em3UseDecl/ud
     let buf/dc/out bufNew dc: u64:16.
     if field /ud isWholeFile:
@@ -686,6 +710,7 @@ v/l/dc/emitUseDecl em3UseDecl/ud
 
 : Encodes a complete [`em3Module`] (`Dc 2243..2244` + optional
 : leading `@pin` `Dc 1965..1966`) into canonical Token Dcs (`l/dc`).
+: @dc l8590099472
 pub v/l/dc/encodeEm3Module em3Module/modAst
     let buf/dc/out bufNew dc: u64:128.
     match field /modAst pin:

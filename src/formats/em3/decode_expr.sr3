@@ -59,72 +59,113 @@ use std/formats/em3/decode_type:
 }.
 
 : Decoded `(em3Expr, nextPos)` step.
+: @dc l8590098775
 pub struct em3ExprStep:
+    : @dc l8590099315
     em3Expr/val.
+    : @dc l8590099316
     u64/nextPos.
 
 : Decoded `(l/em3Expr, nextPos)` optional-box step.
+: @dc l8590098776
 pub struct em3OptExprStep:
+    : @dc l8590099317
     l/em3Expr/box.
+    : @dc l8590099318
     u64/nextPos.
 
 : Decoded `(l/em3Param, isSlurpy, nextPos)` step.
+: @dc l8590098777
 struct em3ParamsStep:
+    : @dc l8590099319
     l/em3Param/params.
+    : @dc l8590099320
     b/isSlurpy.
+    : @dc l8590099321
     u64/nextPos.
 
 : Decoded `(l/em3CallArg, nextPos)` step.
+: @dc l8590098778
 struct em3ArgsStep:
+    : @dc l8590099322
     l/em3CallArg/args.
+    : @dc l8590099323
     u64/nextPos.
 
 : Decoded `(em3FnDecl, nextPos)` step.
+: @dc l8590098779
 pub struct em3FnStep:
+    : @dc l8590099324
     em3FnDecl/val.
+    : @dc l8590099325
     u64/nextPos.
 
 : Decoded `(em3StructDecl, nextPos)` step.
+: @dc l8590098780
 pub struct em3StructStep:
+    : @dc l8590099326
     em3StructDecl/val.
+    : @dc l8590099327
     u64/nextPos.
 
 : Decoded `(em3EnumDecl, nextPos)` step.
+: @dc l8590098781
 pub struct em3EnumStep:
+    : @dc l8590099328
     em3EnumDecl/val.
+    : @dc l8590099329
     u64/nextPos.
 
 : Decoded `(em3NominalDecl, nextPos)` step.
+: @dc l8590098782
 pub struct em3NominalStep:
+    : @dc l8590099330
     em3NominalDecl/val.
+    : @dc l8590099331
     u64/nextPos.
 
 : Decoded `(em3AliasDecl, nextPos)` step.
+: @dc l8590098783
 pub struct em3AliasStep:
+    : @dc l8590099332
     em3AliasDecl/val.
+    : @dc l8590099333
     u64/nextPos.
 
 : Decoded `(em3ImplDecl, nextPos)` step.
+: @dc l8590098784
 pub struct em3ImplStep:
+    : @dc l8590099334
     em3ImplDecl/val.
+    : @dc l8590099335
     u64/nextPos.
 
 : Decoded `(em3ConstDecl, nextPos)` step.
+: @dc l8590098785
 pub struct em3ConstStep:
+    : @dc l8590099336
     em3ConstDecl/val.
+    : @dc l8590099337
     u64/nextPos.
 
 : Decoded `(em3ModItem, nextPos)` step.
+: @dc l8590098786
 pub struct em3ModItemStep:
+    : @dc l8590099339
     em3ModItem/val.
+    : @dc l8590099340
     u64/nextPos.
 
 : Decoded `(em3Module, nextPos)` step.
+: @dc l8590098787
 pub struct em3ModStep:
+    : @dc l8590099342
     em3Module/val.
+    : @dc l8590099343
     u64/nextPos.
 
 : Decodes an optional expression (`Dc 316` -> empty list).
+: @dc l8590099344
 v/result/em3OptExprStep/readOptExpr l/dc/toks u64/pos
     if eq shortSidAt /toks /pos } u32:316
         return
@@ -141,6 +182,7 @@ v/result/em3OptExprStep/readOptExpr l/dc/toks u64/pos
         }.
 
 : Decodes formal parameters (`[2256:]* [274:]?`).
+: @dc l8590099345
 v/result/em3ParamsStep/readParams l/dc/toks u64/pos
     let u64/p /pos.
     let buf/em3Param/out bufNew em3Param: u64:4.
@@ -193,6 +235,7 @@ v/result/em3ParamsStep/readParams l/dc/toks u64/pos
         }.
 
 : Decodes call arguments until `endSid` (`2294` or `2296`).
+: @dc l8590099346
 v/result/em3ArgsStep/readCallArgs l/dc/toks u64/pos u32/endSid
     let u64/p /pos.
     let buf/em3CallArg/out bufNew em3CallArg: u64:4.
@@ -221,6 +264,7 @@ v/result/em3ArgsStep/readCallArgs l/dc/toks u64/pos u32/endSid
         }.
 
 : Decodes a `Dc 2252..2253` routine declaration.
+: @dc l8590099347
 pub v/result/em3FnStep/readFnDecl l/dc/toks u64/pos
     let u64/p expectShortSid? /toks /pos u32:2252.
     immu boolStep/pb readBoolTok? /toks /p.
@@ -276,6 +320,7 @@ pub v/result/em3FnStep/readFnDecl l/dc/toks u64/pos
         }.
 
 : Decodes a `Dc 2266..2267` struct declaration.
+: @dc l8590099348
 pub v/result/em3StructStep/readStructDecl l/dc/toks u64/pos
     let u64/p expectShortSid? /toks /pos u32:2266.
     immu boolStep/pb readBoolTok? /toks /p.
@@ -316,6 +361,7 @@ pub v/result/em3StructStep/readStructDecl l/dc/toks u64/pos
         }.
 
 : Decodes a `Dc 2269..2270` enum declaration.
+: @dc l8590099349
 pub v/result/em3EnumStep/readEnumDecl l/dc/toks u64/pos
     let u64/p expectShortSid? /toks /pos u32:2269.
     immu boolStep/pb readBoolTok? /toks /p.
@@ -363,6 +409,7 @@ pub v/result/em3EnumStep/readEnumDecl l/dc/toks u64/pos
         }.
 
 : Decodes `Dc 2273..2274` nominal wrapper (`brand`/`opaque`).
+: @dc l8590099350
 pub v/result/em3NominalStep/readNominalDecl l/dc/toks u64/pos
     let u64/p expectShortSid? /toks /pos u32:2273.
     immu boolStep/pb readBoolTok? /toks /p.
@@ -394,6 +441,7 @@ pub v/result/em3NominalStep/readNominalDecl l/dc/toks u64/pos
         }.
 
 : Decodes `Dc 2275..2276` type alias declaration.
+: @dc l8590099351
 pub v/result/em3AliasStep/readAliasDecl l/dc/toks u64/pos
     let u64/p expectShortSid? /toks /pos u32:2275.
     immu boolStep/pb readBoolTok? /toks /p.
@@ -419,6 +467,7 @@ pub v/result/em3AliasStep/readAliasDecl l/dc/toks u64/pos
         }.
 
 : Decodes `Dc 2277..2278` `impl` block.
+: @dc l8590099352
 pub v/result/em3ImplStep/readImplDecl l/dc/toks u64/pos
     let u64/p expectShortSid? /toks /pos u32:2277.
     immu em3GenListStep/gs readGenericParams? /toks /p.
@@ -445,6 +494,7 @@ pub v/result/em3ImplStep/readImplDecl l/dc/toks u64/pos
         }.
 
 : Decodes `Dc 2279` compile-time `const` / `reconst` declaration.
+: @dc l8590099353
 pub v/result/em3ConstStep/readConstDecl l/dc/toks u64/pos
     let u64/p expectShortSid? /toks /pos u32:2279.
     immu boolStep/pb readBoolTok? /toks /p.
@@ -470,6 +520,7 @@ pub v/result/em3ConstStep/readConstDecl l/dc/toks u64/pos
         }.
 
 : Decodes an `[em_expr]` into [`em3ExprStep`].
+: @dc l8590099354
 pub v/result/em3ExprStep/readEm3Expr l/dc/toks u64/pos
     immu dc/head okOr? get /toks /pos } error:parseFailure.
     immu u32/sid shortSidAt /toks /pos.
@@ -582,6 +633,7 @@ pub v/result/em3ExprStep/readEm3Expr l/dc/toks u64/pos
     readEm3ExprCompound /toks /pos /head /sid.
 
 : Decodes `Dc 260..261` string, `dcs`, `dc`, or `Node` literal expr.
+: @dc l8590099355
 v/result/em3ExprStep/readLitExpr l/dc/toks u64/pos
     immu u32/tySid shortSidAt /toks wrapAdd /pos u64:2.
     immu dcsStep/st readStringLitDcs? /toks /pos.
@@ -607,6 +659,7 @@ v/result/em3ExprStep/readLitExpr l/dc/toks u64/pos
 
 : Decodes compound expressions, control flow, operators, and local
 : declarations.
+: @dc l8590099356
 v/result/em3ExprStep/readEm3ExprCompound l/dc/toks u64/pos dc/head
         u32/sid
     immu u64/p1 wrapAdd /pos u64:1.
@@ -727,6 +780,7 @@ v/result/em3ExprStep/readEm3ExprCompound l/dc/toks u64/pos dc/head
 
 : Decodes remaining control-flow, binding, assignment, declaration,
 : and operator expressions.
+: @dc l8590099357
 v/result/em3ExprStep/readEm3ExprMore l/dc/toks u64/pos dc/head u32/sid
     immu u64/p1 wrapAdd /pos u64:1.
     if eq /sid u32:2460 } return readMatchExpr /toks /p1.
@@ -868,6 +922,7 @@ v/result/em3ExprStep/readEm3ExprMore l/dc/toks u64/pos dc/head u32/sid
 
 : Decodes local declarations, field ops, typed ops, and unary/binary/
 : ternary builtin operators.
+: @dc l8590099358
 v/result/em3ExprStep/readEm3ExprDeclsAndOps l/dc/toks u64/pos dc/head
         u32/sid
     immu u64/p1 wrapAdd /pos u64:1.
@@ -1104,6 +1159,7 @@ v/result/em3ExprStep/readEm3ExprDeclsAndOps l/dc/toks u64/pos dc/head
     result/em3ExprStep:err error:parseFailure.
 
 : Returns `true` iff `sid` is a unary EM3 operator Short Dc.
+: @dc l8590099359
 v/b/isUnaryEm3OpSid u32/sid
     if or eq /sid u32:2287 } eq /sid u32:2288 } } return true.
     if or eq /sid u32:2459 } eq /sid u32:2524 } } return true.
@@ -1118,6 +1174,7 @@ v/b/isUnaryEm3OpSid u32/sid
     and ge /sid u32:2633 } le /sid u32:2636.
 
 : Returns `true` iff `sid` is a binary EM3 operator Short Dc.
+: @dc l8590099360
 v/b/isBinaryEm3OpSid u32/sid
     if and ge /sid u32:2518 } le /sid u32:2523 } } return true.
     if and ge /sid u32:2527 } le /sid u32:2528 } } return true.
@@ -1133,6 +1190,7 @@ v/b/isBinaryEm3OpSid u32/sid
     and ge /sid u32:2630 } le /sid u32:2632.
 
 : Decodes `Dc 2293..2294` call starting after `2293`.
+: @dc l8590099361
 v/result/em3ExprStep/readCallExpr l/dc/toks u64/pos
     let u64/p /pos.
     let l/em3Expr/cex l/em3Expr: }.
@@ -1181,6 +1239,7 @@ v/result/em3ExprStep/readCallExpr l/dc/toks u64/pos
         }.
 
 : Decodes `Dc 2295..2296` method/UFCS call starting after `2295`.
+: @dc l8590099362
 v/result/em3ExprStep/readMethodCallExpr l/dc/toks u64/pos
     immu em3ExprStep/rv readEm3Expr? /toks /pos.
     immu em3SymStep/mt readEm3Sym? /toks field /rv nextPos:.
@@ -1210,6 +1269,7 @@ v/result/em3ExprStep/readMethodCallExpr l/dc/toks u64/pos
         }.
 
 : Decodes `Dc 2299..2300` interpolated sequence starting after `2299`.
+: @dc l8590099363
 v/result/em3ExprStep/readInterpExpr l/dc/toks u64/pos
     immu dcStep/kd readAtomDc? /toks /pos.
     let u64/p field /kd nextPos:.
@@ -1242,6 +1302,7 @@ v/result/em3ExprStep/readInterpExpr l/dc/toks u64/pos
         }.
 
 : Decodes `Dc 2305..2306` map literal starting after `2305`.
+: @dc l8590099364
 v/result/em3ExprStep/readMapExpr l/dc/toks u64/pos
     immu em3OptTypeStep/kt readOptEm3Type? /toks /pos.
     immu em3OptTypeStep/vt readOptEm3Type? /toks field /kt nextPos:.
@@ -1273,6 +1334,7 @@ v/result/em3ExprStep/readMapExpr l/dc/toks u64/pos
         }.
 
 : Decodes `Dc 2215..2216` tuple literal starting after `2215`.
+: @dc l8590099365
 v/result/em3ExprStep/readTupleExpr l/dc/toks u64/pos
     immu u64Step/ln readDcNumberU64? /toks /pos.
     let u64/p field /ln nextPos:.
@@ -1294,6 +1356,7 @@ v/result/em3ExprStep/readTupleExpr l/dc/toks u64/pos
         }.
 
 : Decodes `Dc 2460..2461` match starting after `2460`.
+: @dc l8590099366
 v/result/em3ExprStep/readMatchExpr l/dc/toks u64/pos
     immu em3ExprStep/sc readEm3Expr? /toks /pos.
     let u64/p field /sc nextPos:.
@@ -1360,6 +1423,7 @@ v/result/em3ExprStep/readMatchExpr l/dc/toks u64/pos
         }.
 
 : Decodes `Dc 2464`/`2465`/`2466` loop starting after head Dc.
+: @dc l8590099367
 v/result/em3ExprStep/readLoopExpr l/dc/toks u64/pos u32/sid
     immu optDcsStep/lb readOptIdentDcs? /toks /pos.
     let u64/p field /lb nextPos:.
@@ -1447,6 +1511,7 @@ v/result/em3ExprStep/readLoopExpr l/dc/toks u64/pos u32/sid
         }.
 
 : Decodes `Dc 2471..2472` `try`/`catch` starting after `2471`.
+: @dc l8590099368
 v/result/em3ExprStep/readTryExpr l/dc/toks u64/pos
     immu em3ExprStep/bd readEm3Expr? /toks /pos.
     let u64/p field /bd nextPos:.
@@ -1486,6 +1551,7 @@ v/result/em3ExprStep/readTryExpr l/dc/toks u64/pos
         }.
 
 : Decodes `Dc 2254..2255` closure / anonymous routine after `2254`.
+: @dc l8590099369
 v/result/em3ExprStep/readClosureExpr l/dc/toks u64/pos
     immu em3GenListStep/gs readGenericParams? /toks /pos.
     immu em3ParamsStep/ps readParams? /toks field /gs nextPos:.
@@ -1511,6 +1577,7 @@ v/result/em3ExprStep/readClosureExpr l/dc/toks u64/pos
         }.
 
 : Decodes `Dc 2281` (`immu`) or `Dc 2282` (`let`) local binding.
+: @dc l8590099370
 v/result/em3ExprStep/readBindExpr l/dc/toks u64/pos b/isMut
     immu boolStep/sh readBoolTok? /toks /pos.
     immu em3SigilStep/md readSigilMode? /toks field /sh nextPos:.
@@ -1551,6 +1618,7 @@ v/result/em3ExprStep/readBindExpr l/dc/toks u64/pos b/isMut
         }.
 
 : Decodes `Dc 2283..2284` destructuring binding after `2283`.
+: @dc l8590099371
 v/result/em3ExprStep/readDestructExpr l/dc/toks u64/pos
     immu boolStep/mt readBoolTok? /toks /pos.
     immu boolStep/sh readBoolTok? /toks field /mt nextPos:.
@@ -1580,6 +1648,7 @@ v/result/em3ExprStep/readDestructExpr l/dc/toks u64/pos
         }.
 
 : Decodes `Dc 2289` or `Dc 2290` place assignment.
+: @dc l8590099372
 v/result/em3ExprStep/readAssignExpr l/dc/toks u64/pos b/isCompound
     if not /isCompound
         immu em3ExprStep/pl readEm3Expr? /toks /pos.
@@ -1621,6 +1690,7 @@ v/result/em3ExprStep/readAssignExpr l/dc/toks u64/pos b/isCompound
         }.
 
 : Decodes one [`em3ModItem`].
+: @dc l8590099373
 pub v/result/em3ModItemStep/readModItem l/dc/toks u64/pos
     immu u32/sid shortSidAt /toks /pos.
     immu u64/p1 wrapAdd /pos u64:1.
@@ -1786,6 +1856,7 @@ pub v/result/em3ModItemStep/readModItem l/dc/toks u64/pos
 
 : Decodes a complete [`em3Module`] (`Dc 2243..2244` + optional
 : leading `Dc 1965..1966` `@pin` description).
+: @dc l8590099374
 pub v/result/em3ModStep/decodeEm3ModuleAt l/dc/toks u64/pos
     let u64/p /pos.
     immu option/em3PinDesc/pin
@@ -1854,6 +1925,7 @@ pub v/result/em3ModStep/decodeEm3ModuleAt l/dc/toks u64/pos
 
 : Decodes a full Token-Dc stream into one [`em3Module`] (requiring
 : exact consumption of all tokens).
+: @dc l8590099375
 pub v/result/em3Module/decodeEm3Module l/dc/toks
     immu em3ModStep/st decodeEm3ModuleAt? /toks u64:0.
     if ne field /st nextPos: } len /toks

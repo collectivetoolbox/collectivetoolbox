@@ -56,6 +56,7 @@ use std/formats/em3/strict_lex_lit:
 
 : Checks that every physical line of `src` is `<= 79` Dc columns (with
 : no raw tabs outside literals; `Strict 3.0` column gate).
+: @dc l8590099817
 v/option/em3Diag/checkLineColumns dcs/src
     immu u64/n len /src.
     let u64/i u64:0.
@@ -78,11 +79,15 @@ v/option/em3Diag/checkLineColumns dcs/src
     option/em3Diag:none.
 
 : Skips optional line-1 `#!...` shebang; returns `(hadShebang, cur)`.
+: @dc l8590098846
 struct shebangStep:
+    : @dc l8590099818
     b/hadShebang.
+    : @dc l8590099820
     sCur/cur.
 
 : Skips optional line-1 `#!...` shebang.
+: @dc l8590099821
 v/shebangStep/skipShebang dcs/src
     if
         and
@@ -103,12 +108,17 @@ v/shebangStep/skipShebang dcs/src
 
 : Skips whitespace and comments, advancing cursor; records whether
 : whitespace or a newline preceded the next token.
+: @dc l8590098847
 struct wsSkipStep:
+    : @dc l8590099822
     sCur/cur.
+    : @dc l8590099823
     b/hadSpace.
+    : @dc l8590099824
     b/atLineStart.
 
 : Skips horizontal spaces and newlines starting at `c0`.
+: @dc l8590099825
 v/wsSkipStep/skipSpaces dcs/src sCur/c0 b/initAtStart
     let u64/i field /c0 pos:.
     let b/sp false.
@@ -133,6 +143,7 @@ v/wsSkipStep/skipSpaces dcs/src sCur/c0 b/initAtStart
     }.
 
 : Skips ASCII whitespace starting at `pos` and returns next offset.
+: @dc l8590099826
 v/u64/skipWsPos dcs/src u64/pos
     let u64/i /pos.
     while lt /i len /src
@@ -143,6 +154,7 @@ v/u64/skipWsPos dcs/src u64/pos
     /i.
 
 : Skips horizontal spaces starting at `pos` and returns next offset.
+: @dc l8590099827
 v/u64/skipHorizPos dcs/src u64/pos
     let u64/i /pos.
     while lt /i len /src
@@ -156,6 +168,7 @@ v/u64/skipHorizPos dcs/src u64/pos
     /i.
 
 : Scans `@pin(641: l123, ...)` starting at `c0` (`@`).
+: @dc l8590099828
 v/sTokStepRes/scanPinHeader dcs/src sCur/c0
     immu u64/p0 field /c0 pos:.
     immu sIdentRes/tg scanIdentDcs /src /c0 wrapAdd /p0 u64:1.
@@ -241,6 +254,7 @@ v/sTokStepRes/scanPinHeader dcs/src sCur/c0
             okTok /src /c0 /i sTokKind:pinHdr /pd } false true.
 
 : Scans `@EM3Syntax(Strict 3.0 [Lang_En])` starting at `c0` (`@`).
+: @dc l8590099829
 v/sTokStepRes/scanSyntaxHdr dcs/src sCur/c0 b/hadShebang
     immu u64/p0 field /c0 pos:.
     immu sIdentRes/tg scanIdentDcs /src /c0 wrapAdd /p0 u64:1.
@@ -370,6 +384,7 @@ v/sTokStepRes/scanSyntaxHdr dcs/src sCur/c0 b/hadShebang
 
 : Returns `true` iff `k` ends a value expression (so a following
 : `-123` is binary minus rather than a fused negative literal).
+: @dc l8590099830
 v/b/endsValueTok sTokKind/k
     match /k
         case dollarIdent dcs/_s: true.
@@ -389,6 +404,7 @@ v/b/endsValueTok sTokKind/k
         else false.
 
 : Scans `// ...` comment, recognizing `//!`, `///`, and `// @dc <id>`.
+: @dc l8590099831
 v/sTokStepRes/scanSlashComment dcs/src sCur/c0 b/sp b/ls
     let u64/i wrapAdd field /c0 pos: } u64:2.
     immu u64/n len /src.
@@ -447,6 +463,7 @@ v/sTokStepRes/scanSlashComment dcs/src sCur/c0 b/sp b/ls
     okTok /src /c0 /end sTokKind:eof } /sp /ls.
 
 : Scans one non-whitespace token at `c0`.
+: @dc l8590099832
 v/sTokStepRes/scanOneTok dcs/src sCur/c0 b/sp b/ls b/prevWasVal
     immu u64/p0 field /c0 pos:.
     immu u128/u0 peekU /src /p0.
@@ -641,6 +658,7 @@ v/sTokStepRes/scanOneTok dcs/src sCur/c0 b/sp b/ls b/prevWasVal
 : Scans identifier, `spelled ident ... endident`, `disi ... diyend`,
 : or prefixed literal (`b"..."`, `dcs"..."`, `dcs'...'`, `dc'...'`,
 : `dc:<shorthand>`).
+: @dc l8590099833
 v/sTokStepRes/scanIdentOrPrefixedStrict dcs/src sCur/c0 b/sp b/ls
     immu sIdentRes/ir scanIdentDcs /src /c0 field /c0 pos:.
     immu sIdentStep/id
@@ -723,6 +741,7 @@ v/sTokStepRes/scanIdentOrPrefixedStrict dcs/src sCur/c0 b/sp b/ls
     okTok /src /c0 /after sTokKind:ident /nm } /sp /ls.
 
 : Scans punctuation and operator tokens.
+: @dc l8590099834
 v/sTokStepRes/scanOperatorTok dcs/src sCur/c0 u128/u0 u128/u1 u128/u2
         b/sp b/ls
     immu u64/p0 field /c0 pos:.
@@ -854,6 +873,7 @@ v/sTokStepRes/scanOperatorTok dcs/src sCur/c0 u128/u0 u128/u1 u128/u2
 : Lexes a full `@EM3Syntax(Strict 3.0)` `dcs` document (enforcing
 : `<= 79`-column physical lines, optional `@pin(...)`, and mandatory
 : `@EM3Syntax(Strict 3.0)` header).
+: @dc l8590099835
 pub v/sLexRes/lexStrictEm3Dcs dcs/src
     match checkLineColumns /src
         case some em3Diag/d: return sLexRes:err /d.
@@ -916,6 +936,7 @@ pub v/sLexRes/lexStrictEm3Dcs dcs/src
 : Lexes a `Strict 3.0` expression fragment (used for interpolated
 : `{$expr}` / `$(expr)` / `{!! expr !!}` slots, without requiring
 : `@EM3Syntax(...)`).
+: @dc l8590099836
 pub v/sLexRes/lexStrictExprFrag dcs/src
     let sCur/cur initCur.
     let buf/sTok/out bufNew sTok: u64:16.

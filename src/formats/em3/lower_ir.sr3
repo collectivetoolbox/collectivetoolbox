@@ -49,14 +49,17 @@ use std/formats/em3/ast_expr:
 }.
 
 : Zero StageR 3 source span for synthesized AST nodes.
+: @dc l8590099621
 pub v/srSpan/zeroSrSpan
     structNew srSpan: line: u64:0 col: u64:0 }.
 
 : Converts an EM3 `dcs` identifier to a StageR `s` string.
+: @dc l8590099622
 pub v/s/dcsToS dcs/d
     sFromDcs /d.
 
 : Extracts a StageR `s` name from an [`em3Sym`].
+: @dc l8590099623
 pub v/s/symToS em3Sym/sym
     match /sym
         case ident dcs/nm: sFromDcs /nm.
@@ -64,10 +67,12 @@ pub v/s/symToS em3Sym/sym
         case absent: "".
 
 : Constructs a tuple `srType`.
+: @dc l8590099624
 pub v/srType/srTupTy l/srType/elems
     structNew srType: kind: srTypeKind:tuple } args: /elems }.
 
 : Constructs a named `struct`/`enum` reference `srType`.
+: @dc l8590099625
 pub v/srType/srStructTy s/nm
     structNew srType:
         kind: srTypeKind:structRef srTypeRef:ident /nm
@@ -75,6 +80,7 @@ pub v/srType/srStructTy s/nm
     }.
 
 : Constructs a nominal `brand`/`type` reference `srType`.
+: @dc l8590099626
 pub v/srType/srNominalTy s/nm
     structNew srType:
         kind: srTypeKind:nominalRef srTypeRef:ident /nm
@@ -82,42 +88,52 @@ pub v/srType/srNominalTy s/nm
     }.
 
 : Constructs a boolean literal `srExpr`.
+: @dc l8590099627
 pub v/srExpr/srBoolE b/v
     with mkBaseExpr /ekBool zeroSrSpan } } boolVal: /v.
 
 : Constructs a `u32` literal `srExpr`.
+: @dc l8590099628
 pub v/srExpr/srU32E u32/v
     with mkBaseExpr /ekInt zeroSrSpan } } intVal: srIntLit:u32Val /v.
 
 : Constructs an `i32` literal `srExpr`.
+: @dc l8590099629
 pub v/srExpr/srI32E i32/v
     with mkBaseExpr /ekInt zeroSrSpan } } intVal: srIntLit:i32Val /v.
 
 : Constructs a `u64` literal `srExpr`.
+: @dc l8590099630
 pub v/srExpr/srU64E u64/v
     with mkBaseExpr /ekInt zeroSrSpan } } intVal: srIntLit:u64Val /v.
 
 : Constructs an `i64` literal `srExpr`.
+: @dc l8590099631
 pub v/srExpr/srI64E i64/v
     with mkBaseExpr /ekInt zeroSrSpan } } intVal: srIntLit:i64Val /v.
 
 : Constructs an arbitrary-precision `int` literal `srExpr`.
+: @dc l8590099632
 pub v/srExpr/srIntE int/v
     with mkBaseExpr /ekInt zeroSrSpan } } intVal: srIntLit:intVal /v.
 
 : Constructs a Dcts `s` string literal `srExpr`.
+: @dc l8590099633
 pub v/srExpr/srStrE s/v
     with mkBaseExpr /ekDctsString zeroSrSpan } } strVal: /v.
 
 : Constructs a `b"..."` bytes literal `srExpr`.
+: @dc l8590099634
 pub v/srExpr/srBytesE l/u8/v
     with mkBaseExpr /ekBytes zeroSrSpan } } bytesVal: /v.
 
 : Constructs a `dc:<shorthand>` literal `srExpr`.
+: @dc l8590099635
 pub v/srExpr/srDcE dc/v
     with mkBaseExpr /ekDcLit zeroSrSpan } } optDc: option/dc:some /v.
 
 : Constructs a variable reference `/name` `srExpr`.
+: @dc l8590099636
 pub v/srExpr/srValRef s/nm
     with
         mkBaseExpr /ekValueRef zeroSrSpan
@@ -125,6 +141,7 @@ pub v/srExpr/srValRef s/nm
         srSymTarget:ident /nm.
 
 : Constructs a typed variable reference `T/name` `srExpr`.
+: @dc l8590099637
 pub v/srExpr/srTypedValRef srType/ty s/nm
     with
         with
@@ -135,6 +152,7 @@ pub v/srExpr/srTypedValRef srType/ty s/nm
         srSymTarget:ident /nm.
 
 : Constructs a routine call `srExpr`.
+: @dc l8590099638
 pub v/srExpr/srCallE s/callee l/srExpr/args
     with
         with
@@ -145,6 +163,7 @@ pub v/srExpr/srCallE s/callee l/srExpr/args
         /args.
 
 : Constructs a unary operator `srExpr`.
+: @dc l8590099639
 pub v/srExpr/srUnaryE u32/opSid srExpr/a
     with
         with mkBaseExpr /ekUnary zeroSrSpan } } auxU32: /opSid
@@ -152,6 +171,7 @@ pub v/srExpr/srUnaryE u32/opSid srExpr/a
         l/srExpr: /a }.
 
 : Constructs a binary operator `srExpr`.
+: @dc l8590099640
 pub v/srExpr/srBinaryE u32/opSid srExpr/a srExpr/b
     with
         with mkBaseExpr /ekBinary zeroSrSpan } } auxU32: /opSid
@@ -159,6 +179,7 @@ pub v/srExpr/srBinaryE u32/opSid srExpr/a srExpr/b
         l/srExpr: /a /b }.
 
 : Constructs a ternary operator `srExpr`.
+: @dc l8590099641
 pub v/srExpr/srTernaryE u32/opSid srExpr/a srExpr/b srExpr/c
     with
         with mkBaseExpr /ekTernary zeroSrSpan } } auxU32: /opSid
@@ -166,6 +187,7 @@ pub v/srExpr/srTernaryE u32/opSid srExpr/a srExpr/b srExpr/c
         l/srExpr: /a /b /c }.
 
 : Constructs a StageR total `conv T: val` `srExpr`.
+: @dc l8590099642
 pub v/srExpr/srConvE srType/ty srExpr/val
     with
         with
@@ -179,6 +201,7 @@ pub v/srExpr/srConvE srType/ty srExpr/val
         l/srExpr: /val }.
 
 : Constructs a `wrap T: val` nominal `srExpr`.
+: @dc l8590099643
 pub v/srExpr/srWrapE srType/ty srExpr/val
     with
         with
@@ -189,6 +212,7 @@ pub v/srExpr/srWrapE srType/ty srExpr/val
         l/srExpr: /val }.
 
 : Constructs an `unwrap val` nominal `srExpr`.
+: @dc l8590099644
 pub v/srExpr/srUnwrapE srExpr/val
     with
         mkBaseExpr /ekUnwrapNominal zeroSrSpan
@@ -196,6 +220,7 @@ pub v/srExpr/srUnwrapE srExpr/val
         l/srExpr: /val }.
 
 : Constructs an `if cond then else` `srExpr`.
+: @dc l8590099645
 pub v/srExpr/srIfE srExpr/cond srExpr/thenE srExpr/elseE
     with
         mkBaseExpr /ekIf zeroSrSpan
@@ -203,6 +228,7 @@ pub v/srExpr/srIfE srExpr/cond srExpr/thenE srExpr/elseE
         l/srExpr: /cond /thenE /elseE }.
 
 : Constructs a `Dc 2213..2214` code block `srExpr`.
+: @dc l8590099646
 pub v/srExpr/srBlockE l/srExpr/exprs
     let buf/srBlockItem/items bufNew srBlockItem: len /exprs.
     foreach srExpr/e: /exprs
@@ -210,6 +236,7 @@ pub v/srExpr/srBlockE l/srExpr/exprs
     with mkBaseExpr /ekBlock zeroSrSpan } } stmts: bufFreeze /items.
 
 : Constructs a local `immu T/name val` `srExpr`.
+: @dc l8590099647
 pub v/srExpr/srImmuE srType/ty s/nm srExpr/init
     with
         with
@@ -223,6 +250,7 @@ pub v/srExpr/srImmuE srType/ty s/nm srExpr/init
         l/srExpr: /init }.
 
 : Constructs a local `let T/name val` `srExpr`.
+: @dc l8590099648
 pub v/srExpr/srLetE srType/ty s/nm srExpr/init
     with
         with
@@ -236,6 +264,7 @@ pub v/srExpr/srLetE srType/ty s/nm srExpr/init
         l/srExpr: /init }.
 
 : Constructs a local `set /name val` `srExpr`.
+: @dc l8590099649
 pub v/srExpr/srSetE s/nm srExpr/val
     with
         with
@@ -246,10 +275,12 @@ pub v/srExpr/srSetE s/nm srExpr/val
         l/srExpr: /val }.
 
 : Constructs a `return val` `srExpr`.
+: @dc l8590099650
 pub v/srExpr/srRetE l/srExpr/optVal
     with mkBaseExpr /ekReturn zeroSrSpan } } args: /optVal.
 
 : Constructs a `while cond body` `srExpr`.
+: @dc l8590099651
 pub v/srExpr/srWhileE srExpr/cond srExpr/body
     with
         mkBaseExpr /ekWhile zeroSrSpan
@@ -257,6 +288,7 @@ pub v/srExpr/srWhileE srExpr/cond srExpr/body
         l/srExpr: /cond /body }.
 
 : Constructs a `foreach T/elem: seq body` `srExpr`.
+: @dc l8590099652
 pub v/srExpr/srForEachE srType/ty s/nm srExpr/seq srExpr/body
     with
         with
@@ -270,6 +302,7 @@ pub v/srExpr/srForEachE srType/ty s/nm srExpr/seq srExpr/body
         l/srExpr: /seq /body }.
 
 : Constructs a shallow `match` `srExpr`.
+: @dc l8590099653
 pub v/srExpr/srMatchE srExpr/scrut l/srMatchArm/arms l/srExpr/optElse
     let buf/srExpr/as bufNew srExpr: u64:2.
     bufPush /as /scrut.
@@ -284,6 +317,7 @@ pub v/srExpr/srMatchE srExpr/scrut l/srMatchArm/arms l/srExpr/optElse
         /arms.
 
 : Constructs an enum variant value `Enum:variant [payload]`.
+: @dc l8590099654
 pub v/srExpr/srEnumVarE srType/enumTy s/varName l/srExpr/payload
     with
         with
@@ -297,6 +331,7 @@ pub v/srExpr/srEnumVarE srType/enumTy s/varName l/srExpr/payload
         /payload.
 
 : Constructs a named struct value `structNew S: fields... }`.
+: @dc l8590099655
 pub v/srExpr/srNamedStructE srType/sty l/srFieldInit/inits
     with
         with
@@ -307,6 +342,7 @@ pub v/srExpr/srNamedStructE srType/sty l/srFieldInit/inits
         /inits.
 
 : Constructs a named field access `field base f:`.
+: @dc l8590099656
 pub v/srExpr/srNamedFieldE srExpr/base s/fname
     with
         with
@@ -317,6 +353,7 @@ pub v/srExpr/srNamedFieldE srExpr/base s/fname
         l/srExpr: /base }.
 
 : Constructs a positional field access `field base u32:idx`.
+: @dc l8590099657
 pub v/srExpr/srPosFieldE srExpr/base u32/idx
     with
         with mkBaseExpr /ekField zeroSrSpan } } auxU32: /idx
@@ -324,6 +361,7 @@ pub v/srExpr/srPosFieldE srExpr/base u32/idx
         l/srExpr: /base }.
 
 : Constructs a named field update `with base f: val`.
+: @dc l8590099658
 pub v/srExpr/srNamedWithE srExpr/base s/fname srExpr/val
     with
         with
@@ -334,10 +372,12 @@ pub v/srExpr/srNamedWithE srExpr/base s/fname srExpr/val
         l/srExpr: /base /val }.
 
 : Constructs a `tupNew: elems... }` `srExpr`.
+: @dc l8590099659
 pub v/srExpr/srTupNewE l/srExpr/elems
     with mkBaseExpr /ekTupleNew zeroSrSpan } } args: /elems.
 
 : Constructs a list literal `l/T: elems... }` `srExpr`.
+: @dc l8590099660
 pub v/srExpr/srListE srType/elemTy l/srExpr/elems
     with
         with
@@ -348,24 +388,29 @@ pub v/srExpr/srListE srType/elemTy l/srExpr/elems
         /elems.
 
 : Constructs `nop` `srExpr`.
+: @dc l8590099661
 pub v/srExpr/srNopE
     mkBaseExpr /ekNop zeroSrSpan.
 
 : Constructs `break` `srExpr`.
+: @dc l8590099662
 pub v/srExpr/srBreakE
     mkBaseExpr /ekBreak zeroSrSpan.
 
 : Constructs `continue` `srExpr`.
+: @dc l8590099663
 pub v/srExpr/srContinueE
     mkBaseExpr /ekContinue zeroSrSpan.
 
 : Mangles the first element of a boxed type list, or `fallback`.
+: @dc l8590099664
 v/s/mangleTypeBox l/em3Type/bx s/fallback
     match get /bx u64:0
         case some em3Type/t: mangleEm3Type /t.
         case none: /fallback.
 
 : Lowers the first element of a boxed type list, or `void`.
+: @dc l8590099665
 pub v/srType/lowerTypeBox l/em3Type/bx
     match get /bx u64:0
         case some em3Type/t: lowerEm3Type /t.
@@ -373,6 +418,7 @@ pub v/srType/lowerTypeBox l/em3Type/bx
 
 : Deterministic type mangler for monomorphized EM3 types
 : (`result/<T, E>`, `A | B`, `Range/<T>`, `fn(...)`, generics).
+: @dc l8590099666
 pub v/s/mangleEm3Type em3Type/ty
     match field /ty kind:
         case primDc dc/f:
@@ -441,6 +487,7 @@ pub v/s/mangleEm3Type em3Type/ty
             cat /acc cat "_r_" mangleTypeBox field /ft retBox: } "v".
 
 : Lowers a concrete [`em3Type`] into its StageR 3 [`srType`].
+: @dc l8590099667
 pub v/srType/lowerEm3Type em3Type/ty
     match field /ty kind:
         case primDc dc/f:
@@ -504,6 +551,7 @@ pub v/srType/lowerEm3Type em3Type/ty
 
 : Synthesizes the 13-variant `__Em3CoreError` enum (`Dc 1991..2003`)
 : plus `__Em3I8`, `__Em3U16`, `__Em3I16` nominal brand declarations.
+: @dc l8590099668
 pub v/l/srTopDecl/emitEm3PreludeDecls
     let buf/srTopDecl/out bufNew srTopDecl: u64:4.
     bufPush /out
@@ -580,6 +628,7 @@ pub v/l/srTopDecl/emitEm3PreludeDecls
 
 : Maps a core EM3 error Short Dc (`Dc 1991..2003`) to its variant
 : name in `__Em3CoreError`.
+: @dc l8590099669
 pub v/option/s/coreErrSidToName u32/sid
     if eq /sid u32:1991 } return option/s:some "overflow".
     if eq /sid u32:1992 } return option/s:some "divisionByZero".

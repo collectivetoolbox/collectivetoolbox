@@ -48,34 +48,53 @@ use std/formats/em3/encode_expr:
 }.
 
 : One `(name, dcId)` binding in a cross-node rewrite table.
+: @dc l8590098808
 pub struct em3DcBind:
+    : @dc l8590099514
     dcs/name.
+    : @dc l8590099515
     dc/dcId.
 
 : Scoped `(parentDc, memberName, memberDc)` binding for struct
 : fields, enum variants, and inherent `impl` methods (both `pub` and
 : module-private).
+: @dc l8590098809
 pub struct em3MemberBind:
+    : @dc l8590099516
     dc/parentDc.
+    : @dc l8590099517
     dcs/name.
+    : @dc l8590099518
     dc/memberDc.
 
 : Cross-node rewrite environment for one EM3 module.
+: @dc l8590098810
 pub struct em3RewriteEnv:
+    : @dc l8590099520
     l/em3DcBind/topSyms.
+    : @dc l8590099522
     l/em3MemberBind/members.
 
 : Reconciled System-graph entity emitted by splitting an EM3 module.
+: @dc l8590098811
 pub struct em3GraphEntity:
+    : @dc l8590099523
     dc/dcId.
+    : @dc l8590099524
     b/isPub.
+    : @dc l8590099525
     option/dc/parentDc.
+    : @dc l8590099526
     dcs/progIdent.
+    : @dc l8590099527
     option/dcs/docText.
+    : @dc l8590099528
     l/dc/decompTokens.
+    : @dc l8590099529
     l/dc/testTokens.
 
 : Looks up a top-level symbol name in `env`.
+: @dc l8590099530
 v/option/dc/lookupTop em3RewriteEnv/env dcs/nm
     foreach em3DcBind/b: field /env topSyms:
         if eq field /b name: } /nm
@@ -84,6 +103,7 @@ v/option/dc/lookupTop em3RewriteEnv/env dcs/nm
 
 : Looks up a member (`field`, `variant`, or `method`) by name in
 : `env`.
+: @dc l8590099531
 v/option/dc/lookupMember em3RewriteEnv/env dcs/nm
     foreach em3MemberBind/mb: field /env members:
         if eq field /mb name: } /nm
@@ -91,6 +111,7 @@ v/option/dc/lookupMember em3RewriteEnv/env dcs/nm
     option/dc:none.
 
 : Rewrites a top-level symbol reference to `em3Sym:dcId` when bound.
+: @dc l8590099532
 v/em3Sym/rwTopSym em3RewriteEnv/env em3Sym/sym
     match /sym
         case ident dcs/nm:
@@ -100,6 +121,7 @@ v/em3Sym/rwTopSym em3RewriteEnv/env em3Sym/sym
         else /sym.
 
 : Rewrites a member symbol reference to `em3Sym:dcId` when bound.
+: @dc l8590099533
 v/em3Sym/rwMemberSym em3RewriteEnv/env em3Sym/sym
     match /sym
         case ident dcs/nm:
@@ -109,6 +131,7 @@ v/em3Sym/rwMemberSym em3RewriteEnv/env em3Sym/sym
         else /sym.
 
 : Rewrites all cross-node type references inside `ty` to `dcId`.
+: @dc l8590099534
 pub v/em3Type/rwType em3RewriteEnv/env em3Type/ty
     immu em3TypeKind/k
         match field /ty kind:
@@ -171,6 +194,7 @@ pub v/em3Type/rwType em3RewriteEnv/env em3Type/ty
     mkEm3Type /k field /ty span:.
 
 : Rewrites a list of types.
+: @dc l8590099535
 v/l/em3Type/rwTypes em3RewriteEnv/env l/em3Type/ts
     let buf/em3Type/out bufNew em3Type: len /ts.
     foreach em3Type/t: /ts
@@ -178,10 +202,12 @@ v/l/em3Type/rwTypes em3RewriteEnv/env l/em3Type/ts
     bufFreeze /out.
 
 : Rewrites a 1-element boxed type list.
+: @dc l8590099536
 v/l/em3Type/rwTypeBox em3RewriteEnv/env l/em3Type/bx
     rwTypes /env /bx.
 
 : Rewrites routine modifier `throws` types.
+: @dc l8590099537
 v/l/em3RoutineMod/rwMods em3RewriteEnv/env l/em3RoutineMod/ms
     let buf/em3RoutineMod/out bufNew em3RoutineMod: len /ms.
     foreach em3RoutineMod/m: /ms
@@ -192,6 +218,7 @@ v/l/em3RoutineMod/rwMods em3RewriteEnv/env l/em3RoutineMod/ms
     bufFreeze /out.
 
 : Rewrites a scoped reference `Base::Member` to `[atom_dc]` IDs.
+: @dc l8590099538
 v/em3ScopedRef/rwScoped em3RewriteEnv/env em3ScopedRef/sr
     structNew em3ScopedRef:
         baseType:
@@ -205,6 +232,7 @@ v/em3ScopedRef/rwScoped em3RewriteEnv/env em3ScopedRef/sr
     }.
 
 : Rewrites cross-node references inside an [`em3Expr`].
+: @dc l8590099539
 pub v/em3Expr/rwExpr em3RewriteEnv/env em3Expr/e
     immu em3ExprKind/k
         match field /e kind:
@@ -526,6 +554,7 @@ pub v/em3Expr/rwExpr em3RewriteEnv/env em3Expr/e
     mkEm3Expr /k field /e span:.
 
 : Rewrites a list of expressions.
+: @dc l8590099540
 v/l/em3Expr/rwExprBox em3RewriteEnv/env l/em3Expr/es
     let buf/em3Expr/out bufNew em3Expr: len /es.
     foreach em3Expr/e: /es
@@ -533,6 +562,7 @@ v/l/em3Expr/rwExprBox em3RewriteEnv/env l/em3Expr/es
     bufFreeze /out.
 
 : Extracts a raw `dcs` name from an [`em3Sym`] (empty when absent).
+: @dc l8590099541
 v/dcs/symNameDcs em3Sym/sym
     match /sym
         case ident dcs/nm: /nm.
@@ -541,6 +571,7 @@ v/dcs/symNameDcs em3Sym/sym
 : Builds the cross-node rewrite environment from all assigned `// @dc`
 : declarations, struct fields, enum variants, and `impl` methods in
 : `modAst` (covering both `pub` and module-private top-level items).
+: @dc l8590099542
 pub v/em3RewriteEnv/buildRewriteEnv em3Module/modAst
     let buf/em3DcBind/tops bufNew em3DcBind: u64:16.
     let buf/em3MemberBind/mems bufNew em3MemberBind: u64:32.
@@ -633,6 +664,7 @@ pub v/em3RewriteEnv/buildRewriteEnv em3Module/modAst
 : Splits an assigned [`em3Module`] into name-stripped `em3GraphEntity`
 : records storing unlowered EM3 Token-Dc canonical decompositions
 : (`Dc 611`) with zero cross-node `[identifier]` string leaks.
+: @dc l8590099543
 pub v/l/em3GraphEntity/splitEm3ModuleToEntities em3Module/modAst
     immu em3RewriteEnv/env buildRewriteEnv /modAst.
     let buf/em3GraphEntity/out bufNew em3GraphEntity: u64:16.
@@ -814,6 +846,7 @@ pub v/l/em3GraphEntity/splitEm3ModuleToEntities em3Module/modAst
 : Gate G2 auditor: returns `true` iff `toks` (a `Dc 611` canonical
 : decomposition) contains ZERO `Dc 270..271` string identifiers in
 : cross-node reference or declaration/member name positions.
+: @dc l8590099544
 pub v/b/auditNoCrossNodeStringLeaks l/dc/toks
     immu u64/n len /toks.
     let u64/i u64:0.

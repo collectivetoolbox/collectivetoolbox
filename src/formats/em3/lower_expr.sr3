@@ -73,16 +73,19 @@ use std/formats/em3/lower_borrows_cow:
 }.
 
 : Extracts the single expression from a 1-element box list.
+: @dc l8590099611
 v/result/em3Expr/expr0 l/em3Expr/bx
     okOr get /bx u64:0 } error:parseFailure.
 
 : Lowers the single expression in a 1-element box list.
+: @dc l8590099612
 v/result/srExpr/lowerBox0 em3LowerEnv/env l/em3LocalCapInfo/locals
         l/em3Expr/bx option/em3Type/expTy
     immu em3Expr/e0 expr0? /bx.
     lowerExpr /env /locals /e0 /expTy.
 
 : Lowers a list of expressions into a list of StageR 3 [`srExpr`]s.
+: @dc l8590099613
 v/result/l/srExpr/lowerExprList em3LowerEnv/env
         l/em3LocalCapInfo/locals l/em3Expr/es
     let buf/srExpr/out bufNew srExpr: len /es.
@@ -92,6 +95,7 @@ v/result/l/srExpr/lowerExprList em3LowerEnv/env
 
 : Lowers an EM3 interpolated string / template / raw Dc block
 : (`Dc 2299..2302`) into nested `Dc 2546` (`concat`) calls.
+: @dc l8590099614
 v/result/srExpr/lowerInterp em3LowerEnv/env l/em3LocalCapInfo/locals
         em3InterpData/ip
     let buf/srExpr/parts bufNew srExpr: len field /ip chunks:.
@@ -121,6 +125,7 @@ v/result/srExpr/lowerInterp em3LowerEnv/env l/em3LocalCapInfo/locals
             result/srExpr:ok /acc.
 
 : Extracts a shallow constructor binding parameter from a pattern.
+: @dc l8590099615
 v/option/srParam/lowerCtorPatBind em3CtorPatData/cd
     match get field /cd fields: } u64:0
         case none: option/srParam:none.
@@ -138,6 +143,7 @@ v/option/srParam/lowerCtorPatBind em3CtorPatData/cd
 
 : Lowers an EM3 `match` (`Dc 2460..2463`) into a StageR 3 shallow
 : `match` (`Dc 2456`) or nested `if`/`else` decision tree.
+: @dc l8590099616
 v/result/srExpr/lowerMatch em3LowerEnv/env l/em3LocalCapInfo/locals
         em3MatchData/md
     immu srExpr/scrut
@@ -257,6 +263,7 @@ v/result/srExpr/lowerMatch em3LowerEnv/env l/em3LocalCapInfo/locals
 : Lowers a statement block (`Dc 2213..2214`), hoisting `defer` /
 : `errdefer` (`Dc 2474`) cleanups in LIFO order before block exit
 : (preserving post-cleanup tail calls when no defers are registered).
+: @dc l8590099617
 v/result/srExpr/lowerBlock em3LowerEnv/env l/em3LocalCapInfo/locals
         l/em3Expr/stmts option/em3Type/expTy
     let buf/srExpr/out bufNew srExpr: len /stmts.
@@ -307,6 +314,7 @@ v/result/srExpr/lowerBlock em3LowerEnv/env l/em3LocalCapInfo/locals
     result/srExpr:ok srBlockE bufFreeze /out.
 
 : Lowers any EM3 [`em3Expr`] into a fault-free StageR 3 [`srExpr`].
+: @dc l8590099618
 pub v/result/srExpr/lowerExpr em3LowerEnv/env l/em3LocalCapInfo/locals
         em3Expr/e option/em3Type/expTy
     match field /e kind:
@@ -703,6 +711,7 @@ pub v/result/srExpr/lowerExpr em3LowerEnv/env l/em3LocalCapInfo/locals
 
 : Lowers a non-generic EM3 routine declaration into a StageR 3
 : [`srTopDecl:routine`].
+: @dc l8590099619
 v/result/srTopDecl/lowerFnDecl em3LowerEnv/env em3FnDecl/fd
     let buf/srParam/ps bufNew srParam: len field /fd params:.
     let buf/em3LocalCapInfo/locs
@@ -756,6 +765,7 @@ v/result/srTopDecl/lowerFnDecl em3LowerEnv/env em3FnDecl/fd
             }.
 
 : Lowers a complete EM3 [`em3Module`] into a StageR 3 [`srModule`].
+: @dc l8590099620
 pub v/result/srModule/lowerEm3ModuleToStageR em3LowerEnv/env
         em3Module/modAst
     immu option/l/s/nsOut

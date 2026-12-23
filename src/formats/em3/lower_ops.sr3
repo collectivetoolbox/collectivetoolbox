@@ -47,6 +47,7 @@ use std/formats/em3/lower_ir:
 
 : Lowers an [`em3IntLit`] (including contextual `Dc 2298` ints and
 : `i8`/`u16`/`i16` narrow brands) into a concrete StageR 3 [`srExpr`].
+: @dc l8590099677
 pub v/result/srExpr/lowerIntLit em3IntLit/il option/em3Type/expTy
     immu int/v
         if field /il isNeg: } neg field /il mag: } } field /il mag:.
@@ -126,6 +127,7 @@ pub v/result/srExpr/lowerIntLit em3IntLit/il option/em3Type/expTy
     result/srExpr:ok srIntE /v.
 
 : Lowers an [`em3RatLit`] into `makeRat(num, den)` (`Dc 2546`).
+: @dc l8590099678
 pub v/srExpr/lowerRatLit em3RatLit/rl
     immu srExpr/n srIntE field /rl num:.
     immu srExpr/d srIntE field /rl den:.
@@ -133,6 +135,7 @@ pub v/srExpr/lowerRatLit em3RatLit/rl
 
 : Lowers a core error Short Dc (`Dc 1991..2003`) to
 : `__Em3CoreError:<variant>`.
+: @dc l8590099679
 pub v/result/srExpr/lowerCoreErrDc dc/errDc
     immu u32/sid dcShortId /errDc.
     match coreErrSidToName /sid
@@ -145,6 +148,7 @@ pub v/result/srExpr/lowerCoreErrDc dc/errDc
         case none: result/srExpr:err error:parseFailure.
 
 : Lowers an EM3 unary operator (`opSid`) over lowered operand `a`.
+: @dc l8590099680
 pub v/result/srExpr/lowerUnaryOp u32/opSid srExpr/a
     if eq /opSid u32:2459
         return
@@ -187,6 +191,7 @@ pub v/result/srExpr/lowerUnaryOp u32/opSid srExpr/a
     result/srExpr:ok srUnaryE /opSid /a.
 
 : Lowers an EM3 binary operator (`opSid`) over lowered `lhs`, `rhs`.
+: @dc l8590099681
 pub v/result/srExpr/lowerBinaryOp u32/opSid srExpr/lhs srExpr/rhs
     if eq /opSid u32:2518
         return result/srExpr:ok srBinaryE u32:2553 /lhs /rhs.
@@ -242,6 +247,7 @@ pub v/result/srExpr/lowerBinaryOp u32/opSid srExpr/lhs srExpr/rhs
 
 : Lowers an EM3 ternary operator (`opSid`, e.g. `Dc 2564` / `Dc 2621`
 : slicing) over lowered `a`, `b`, `c`.
+: @dc l8590099682
 pub v/srExpr/lowerTernaryOp u32/opSid srExpr/a srExpr/b srExpr/c
     if eq /opSid u32:2621
         return
@@ -260,6 +266,7 @@ pub v/srExpr/lowerTernaryOp u32/opSid srExpr/a srExpr/b srExpr/c
 
 : Lowers a non-generic EM3 `struct` declaration into a StageR 3 named
 : `struct` (`srTopDecl:namedStruct`).
+: @dc l8590099683
 pub v/srTopDecl/lowerStructDecl em3StructDecl/sd s/overrideName
     immu s/nm
         if gt len dcsFromS /overrideName } } u64:0
@@ -292,6 +299,7 @@ pub v/srTopDecl/lowerStructDecl em3StructDecl/sd s/overrideName
 : Lowers a non-generic EM3 `enum` declaration into a StageR 3 `enum`
 : (`srTopDecl:enumDecl`), boxing `indirect` payloads as `l/Payload`
 : and multi-field payloads as a StageR tuple `(T0, T1, ...)`.
+: @dc l8590099684
 pub v/srTopDecl/lowerEnumDecl em3EnumDecl/ed s/overrideName
     immu s/nm
         if gt len dcsFromS /overrideName } } u64:0
@@ -350,6 +358,7 @@ pub v/srTopDecl/lowerEnumDecl em3EnumDecl/ed s/overrideName
 
 : Lowers a non-generic EM3 `brand` / `opaque` declaration into a
 : StageR 3 `brand` / `type` (`srTopDecl:brandType`).
+: @dc l8590099685
 pub v/srTopDecl/lowerNominalDecl em3NominalDecl/nd s/overrideName
     immu s/nm
         if gt len dcsFromS /overrideName } } u64:0

@@ -29,12 +29,16 @@ use std/formats/em3/chars: isSpaceDc isIdentContDc }.
 use std/formats/em3/strict_token: dcsEqAsciiIgnoreCase }.
 
 : Result of scanning a spelled-ident or `disi` construct.
+: @dc l8590098812
 pub struct spelledStep:
+    : @dc l8590099545
     dcs/text.
+    : @dc l8590099546
     u64/nextPos.
 
 : Maps a NATO phonetic word to its lowercase ASCII letter (`97..122`),
 : or `none` if unrecognized.
+: @dc l8590099547
 pub v/option/u8/natoLetter dcs/word
     if dcsEqAsciiIgnoreCase /word b"alpha"
         return option/u8:some u8:97.
@@ -95,6 +99,7 @@ pub v/option/u8/natoLetter dcs/word
     option/u8:none.
 
 : Maps a spoken digit word (`zero`..`nine`) to ASCII `'0'..'9'`.
+: @dc l8590099548
 pub v/option/u8/spokenDigit dcs/word
     if dcsEqAsciiIgnoreCase /word b"zero"
         return option/u8:some u8:48.
@@ -119,6 +124,7 @@ pub v/option/u8/spokenDigit dcs/word
     option/u8:none.
 
 : Skips ASCII whitespace starting at `pos`.
+: @dc l8590099549
 v/u64/skipWs dcs/src u64/pos
     let u64/i /pos.
     immu u64/n len /src.
@@ -130,6 +136,7 @@ v/u64/skipWs dcs/src u64/pos
     /i.
 
 : Reads one whitespace-delimited word from `src` starting at `pos`.
+: @dc l8590099550
 v/spelledStep/readWord dcs/src u64/pos
     immu u64/st skipWs /src /pos.
     let u64/i /st.
@@ -147,6 +154,7 @@ v/spelledStep/readWord dcs/src u64/pos
     structNew spelledStep: text: /w nextPos: /i }.
 
 : Decodes `disi ... diyend` starting at `pos` (after `disi`).
+: @dc l8590099551
 pub v/result/spelledStep/scanDisiBody dcs/src u64/pos
     let u64/p skipWs /src /pos.
     let buf/dc/out bufNew dc: u64:8.
@@ -173,6 +181,7 @@ pub v/result/spelledStep/scanDisiBody dcs/src u64/pos
         }.
 
 : Decodes `spelled ident ... endident` starting after `ident`.
+: @dc l8590099552
 pub v/result/spelledStep/scanSpelledIdentBody dcs/src u64/pos
     let u64/p skipWs /src /pos.
     let buf/dc/out bufNew dc: u64:16.

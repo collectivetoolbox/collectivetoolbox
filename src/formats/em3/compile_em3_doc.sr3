@@ -37,6 +37,7 @@ use std/formats/em3/format_strict: formatEm3ModuleStrict }.
 : Pass 1: converts `@EM3Syntax(Strict 3.0)` `dcs` source into
 : canonical EM3 Token Dcs (`Dc 2243..2244` + optional `@pin`
 : `Dc 1965..1966`), never auto-stamping `Dc 641`.
+: @dc l8590099312
 pub v/em3DcsRes/compileEm3StrictToDc dcs/src
     match parseStrictEm3Dcs /src
         case err em3Diag/d: em3DcsRes:err /d.
@@ -47,6 +48,7 @@ pub v/em3DcsRes/compileEm3StrictToDc dcs/src
 : `decode(encode(ast))` round-trips cleanly back to the exact same
 : canonical EM3 Token-Dc stream (`encode(decode(toks)) == toks`),
 : failing closed on any encoder/decoder mismatch.
+: @dc l8590099313
 pub v/em3DcsRes/compileEm3StrictToDcChecked dcs/src
     immu l/dc/toks
         match parseStrictEm3Dcs /src
@@ -71,6 +73,7 @@ pub v/em3DcsRes/compileEm3StrictToDcChecked dcs/src
 
 : Formats a Token-Dc EM3 module (`Dc 2243..2244`) into canonical
 : `@EM3Syntax(Strict 3.0)` source (`Dc -> .em3`).
+: @dc l8590099314
 pub v/result/dcs/formatEm3DcToStrict dcs/toks
     immu em3Module/m decodeEm3Module? conv l/dc: /toks.
     result/dcs:ok formatEm3ModuleStrict /m.

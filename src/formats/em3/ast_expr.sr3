@@ -30,423 +30,739 @@ use std/formats/em3/ast:
 }.
 
 : Formal routine or closure parameter (`Dc 2256`).
+: @dc l8590098725
 pub struct em3Param:
+    : @dc l8590098981
     em3Sigil/mode.
+    : @dc l8590098982
     em3Type/ty.
+    : @dc l8590098983
     dcs/name.
+    : @dc l8590098985
     l/em3Expr/defaultBox.
+    : @dc l8590098986
     em3Span/span.
 
 : Named call argument (`name: expr`, `Dc 2297`) or positional arg.
+: @dc l8590098726
 pub struct em3CallArg:
+    : @dc l8590098987
     option/em3Sym/name.
+    : @dc l8590098989
     em3Expr/val.
 
 : Direct call (`Dc 2293..2294`).
+: @dc l8590098727
 pub struct em3CallData:
+    : @dc l8590098990
     l/em3Expr/calleeExprBox.
+    : @dc l8590098991
     em3Sym/calleeSym.
+    : @dc l8590098992
     b/calleeIsRec.
+    : @dc l8590098993
     l/em3Type/typeArgs.
+    : @dc l8590098995
     l/em3CallArg/args.
 
 : Method / UFCS call (`Dc 2295..2296`).
+: @dc l8590098728
 pub struct em3MethodCallData:
+    : @dc l8590098996
     l/em3Expr/recvBox.
+    : @dc l8590098997
     em3Sym/method.
+    : @dc l8590098998
     l/em3Type/typeArgs.
+    : @dc l8590098999
     l/em3CallArg/args.
 
 : Interpolated sequence chunk (`Dc 2299..2302`).
+: @dc l8590098729
 pub enum em3InterpChunk:
+    : @dc l8590099000
     dcs/lit.
+    : @dc l8590099001
     em3Expr/framed.
+    : @dc l8590099002
     em3Expr/raw.
 
 : Interpolated string, template, or raw Dc block (`Dc 2299..2300`).
+: @dc l8590098730
 pub struct em3InterpData:
+    : @dc l8590099003
     dc/kindDc.
+    : @dc l8590099005
     l/em3InterpChunk/chunks.
 
 : List literal (`Dc 2303..2304`).
+: @dc l8590098731
 pub struct em3ListData:
+    : @dc l8590099006
     option/em3Type/elemType.
+    : @dc l8590099007
     l/em3Expr/elems.
 
 : Map entry (`key: val`).
+: @dc l8590098732
 pub struct em3MapEntry:
+    : @dc l8590099008
     em3Expr/key.
+    : @dc l8590099009
     em3Expr/val.
 
 : Ordered map literal (`Dc 2305..2306`).
+: @dc l8590098733
 pub struct em3MapData:
+    : @dc l8590099010
     option/em3Type/keyType.
+    : @dc l8590099011
     option/em3Type/valType.
+    : @dc l8590099013
     l/em3MapEntry/entries.
 
 : `ok(val)` or `err(val)` (`Dc 2308` / `Dc 2309`).
+: @dc l8590098734
 pub struct em3ResultCtorData:
+    : @dc l8590099014
     b/isErr.
+    : @dc l8590099015
     option/em3Type/okType.
+    : @dc l8590099016
     option/em3Type/errType.
+    : @dc l8590099017
     l/em3Expr/valBox.
 
 : `some(val)` (`Dc 2235`).
+: @dc l8590098735
 pub struct em3OptSomeData:
+    : @dc l8590099018
     option/em3Type/elemType.
+    : @dc l8590099019
     l/em3Expr/valBox.
 
 : Unary prefix/postfix operator (`Dc 2524`, `Dc 2532`, `Dc 2459`,
 : `Dc 2559`, `Dc 2287`, `Dc 2288`, `Dc 2623..2636`, etc.).
+: @dc l8590098736
 pub struct em3UnaryData:
+    : @dc l8590099020
     dc/opDc.
+    : @dc l8590099021
     l/em3Expr/operandBox.
 
 : Binary operator (`Dc 2518..2523`, `Dc 2527..2528`, `Dc 2533..2540`,
 : `Dc 2546`, `Dc 2553..2561`, `Dc 2563`, `Dc 2570..2571`, `Dc 2573`,
 : `Dc 2617..2620`, `Dc 2627`, `Dc 2630..2632`, `Dc 2609`, etc.).
+: @dc l8590098737
 pub struct em3BinaryData:
+    : @dc l8590099022
     dc/opDc.
+    : @dc l8590099023
     l/em3Expr/lhsBox.
+    : @dc l8590099024
     l/em3Expr/rhsBox.
 
 : Ternary operator (slicing `Dc 2564`, `Dc 2621`).
+: @dc l8590098738
 pub struct em3TernaryData:
+    : @dc l8590099025
     dc/opDc.
+    : @dc l8590099026
     l/em3Expr/aBox.
+    : @dc l8590099027
     l/em3Expr/bBox.
+    : @dc l8590099028
     l/em3Expr/cBox.
 
 : Range literal `a..b` or `a..=b` (`Dc 643..644`).
+: @dc l8590098739
 pub struct em3RangeData:
+    : @dc l8590099029
     b/inclusive.
+    : @dc l8590099030
     l/em3Expr/startBox.
+    : @dc l8590099031
     l/em3Expr/endBox.
 
 : Explicit type conversion or nominal wrap/bitcast (`Dc 2542`,
 : `Dc 2551`, `Dc 2562`).
+: @dc l8590098740
 pub struct em3TypedOpData:
+    : @dc l8590099032
     dc/opDc.
+    : @dc l8590099033
     l/em3Expr/exprBox.
+    : @dc l8590099034
     em3Type/targetType.
 
 : Named field access (`Dc 2549`) or functional update (`Dc 2550`).
+: @dc l8590098741
 pub struct em3NamedFieldData:
+    : @dc l8590099035
     l/em3Expr/baseBox.
+    : @dc l8590099036
     em3Sym/fieldSym.
+    : @dc l8590099037
     l/em3Expr/valBox.
 
 : Positional field access (`Dc 2547`) or update (`Dc 2548`).
+: @dc l8590098742
 pub struct em3PosFieldData:
+    : @dc l8590099038
     l/em3Expr/baseBox.
+    : @dc l8590099039
     u64/index.
+    : @dc l8590099040
     l/em3Expr/valBox.
 
 : Inline subdocument framing `e(val, [opts])` (`Dc 2622`).
+: @dc l8590098743
 pub struct em3FrameData:
+    : @dc l8590099041
     l/em3Expr/valBox.
+    : @dc l8590099042
     l/em3Expr/optsBox.
 
 : Place assignment (`Dc 2289`) or compound assignment (`Dc 2290`).
+: @dc l8590098744
 pub struct em3AssignData:
+    : @dc l8590099043
     option/dc/opDc.
+    : @dc l8590099044
     b/propagate.
+    : @dc l8590099045
     l/em3Expr/placeBox.
+    : @dc l8590099046
     l/em3Expr/rhsBox.
 
 : `immu` (`Dc 2281`) or `let` (`Dc 2282`) local binding.
+: @dc l8590098745
 pub struct em3BindData:
+    : @dc l8590099047
     b/isMut.
+    : @dc l8590099048
     b/isShadow.
+    : @dc l8590099049
     em3Sigil/mode.
+    : @dc l8590099050
     option/em3Type/ty.
+    : @dc l8590099051
     option/dcs/name.
+    : @dc l8590099052
     l/em3Expr/initBox.
 
 : `from` / `from?` destructuring binding (`Dc 2283..2285`).
+: @dc l8590098746
 pub struct em3DestructData:
+    : @dc l8590099053
     b/isMut.
+    : @dc l8590099054
     b/isShadow.
+    : @dc l8590099055
     b/checked.
+    : @dc l8590099057
     l/em3BindSlot/slots.
+    : @dc l8590099058
     l/em3Expr/srcBox.
 
 : `if cond then else` (`Dc 2448`).
+: @dc l8590098747
 pub struct em3IfData:
+    : @dc l8590099059
     l/em3Expr/condBox.
+    : @dc l8590099060
     l/em3Expr/thenBox.
+    : @dc l8590099061
     l/em3Expr/elseBox.
 
 : One arm of an EM3 `match` (`Dc 2462..2463`).
+: @dc l8590098748
 pub struct em3MatchArm:
+    : @dc l8590099062
     b/isCondArm.
+    : @dc l8590099063
     l/em3Pat/pats.
+    : @dc l8590099064
     l/em3Expr/conds.
+    : @dc l8590099065
     em3Expr/body.
+    : @dc l8590099066
     em3Span/span.
 
 : `match` expression (`Dc 2460..2461`).
+: @dc l8590098749
 pub struct em3MatchData:
+    : @dc l8590099067
     l/em3Expr/scrutineeBox.
+    : @dc l8590099069
     l/em3MatchArm/arms.
+    : @dc l8590099070
     l/em3Expr/elseBox.
 
 : `loop` (`Dc 2464`), `while` (`Dc 2465`), or `foreach` (`Dc 2466`).
+: @dc l8590098750
 pub struct em3LoopData:
+    : @dc l8590099071
     u8/loopKind.
+    : @dc l8590099072
     option/dcs/label.
+    : @dc l8590099073
     b/checkedPull.
+    : @dc l8590099075
     option/em3BindSlot/keySlot.
+    : @dc l8590099076
     option/em3BindSlot/valSlot.
+    : @dc l8590099077
     l/em3Expr/condOrIterBox.
+    : @dc l8590099078
     l/em3Expr/bodyBox.
+    : @dc l8590099079
     l/em3Expr/elseBox.
 
 : `break` / `breakTo` (`Dc 2468`) or `continue` / `continueTo`
 : (`Dc 2469`).
+: @dc l8590098751
 pub struct em3JumpData:
+    : @dc l8590099080
     b/isBreak.
+    : @dc l8590099081
     option/dcs/label.
+    : @dc l8590099082
     l/em3Expr/valBox.
 
 : One `catch` arm (`Dc 2473`).
+: @dc l8590098752
 pub struct em3CatchArm:
+    : @dc l8590099083
     em3Type/errType.
+    : @dc l8590099084
     option/dcs/bindName.
+    : @dc l8590099085
     em3Expr/body.
+    : @dc l8590099086
     em3Span/span.
 
 : `try` / `catch` (`Dc 2471..2472`).
+: @dc l8590098753
 pub struct em3TryData:
+    : @dc l8590099087
     l/em3Expr/bodyBox.
+    : @dc l8590099089
     l/em3CatchArm/catches.
 
 : `defer` / `errdefer` (`Dc 2474`).
+: @dc l8590098754
 pub struct em3DeferData:
+    : @dc l8590099090
     b/isErrDefer.
+    : @dc l8590099091
     l/em3Expr/bodyBox.
 
 : Anonymous routine / `=>` closure (`Dc 2254..2255`).
+: @dc l8590098755
 pub struct em3ClosureData:
+    : @dc l8590099093
     l/em3GenericParam/generics.
+    : @dc l8590099095
     l/em3Param/params.
+    : @dc l8590099096
     b/isSlurpy.
+    : @dc l8590099097
     em3Type/retType.
+    : @dc l8590099098
     l/em3RoutineMod/mods.
+    : @dc l8590099099
     l/em3Expr/bodyBox.
 
 : One inline routine test case (`Dc 2208..2210`).
+: @dc l8590098756
 pub struct em3TestCase:
+    : @dc l8590099100
     l/em3Expr/inputs.
+    : @dc l8590099101
     l/em3Expr/expectedBox.
+    : @dc l8590099102
     em3Span/span.
 
 : Named routine declaration (`Dc 2252..2253`).
+: @dc l8590098757
 pub struct em3FnDecl:
+    : @dc l8590099103
     b/isPub.
+    : @dc l8590099104
     option/dc/dcId.
+    : @dc l8590099105
     em3Sym/name.
+    : @dc l8590099106
     l/em3GenericParam/generics.
+    : @dc l8590099107
     l/em3Param/params.
+    : @dc l8590099108
     b/isSlurpy.
+    : @dc l8590099109
     em3Type/retType.
+    : @dc l8590099110
     l/em3RoutineMod/mods.
+    : @dc l8590099112
     l/em3TestCase/tests.
+    : @dc l8590099113
     l/em3Expr/bodyBox.
+    : @dc l8590099114
     option/dcs/docText.
+    : @dc l8590099115
     em3Span/span.
 
 : Struct field declaration (`Dc 2268`).
+: @dc l8590098758
 pub struct em3FieldDecl:
+    : @dc l8590099116
     option/dc/dcId.
+    : @dc l8590099117
     em3Type/ty.
+    : @dc l8590099118
     em3Sym/name.
+    : @dc l8590099119
     l/em3Expr/defaultBox.
+    : @dc l8590099120
     em3Span/span.
 
 : Struct declaration (`Dc 2266..2267`).
+: @dc l8590098759
 pub struct em3StructDecl:
+    : @dc l8590099121
     b/isPub.
+    : @dc l8590099122
     option/dc/dcId.
+    : @dc l8590099123
     em3Sym/name.
+    : @dc l8590099124
     l/em3GenericParam/generics.
+    : @dc l8590099126
     l/em3FieldDecl/fields.
+    : @dc l8590099127
     option/dcs/docText.
+    : @dc l8590099128
     em3Span/span.
 
 : Enum variant declaration (`Dc 2271..2272`).
+: @dc l8590098760
 pub struct em3VariantDecl:
+    : @dc l8590099129
     b/isIndirect.
+    : @dc l8590099130
     option/dc/dcId.
+    : @dc l8590099131
     em3Sym/name.
+    : @dc l8590099132
     l/em3Type/payloads.
+    : @dc l8590099133
     em3Span/span.
 
 : Enum declaration (`Dc 2269..2270`).
+: @dc l8590098761
 pub struct em3EnumDecl:
+    : @dc l8590099134
     b/isPub.
+    : @dc l8590099135
     b/isIndirect.
+    : @dc l8590099136
     option/dc/dcId.
+    : @dc l8590099137
     em3Sym/name.
+    : @dc l8590099138
     l/em3GenericParam/generics.
+    : @dc l8590099140
     l/em3VariantDecl/variants.
+    : @dc l8590099141
     option/dcs/docText.
+    : @dc l8590099142
     em3Span/span.
 
 : `brand` or `opaque` nominal declaration (`Dc 2273..2274`).
+: @dc l8590098762
 pub struct em3NominalDecl:
+    : @dc l8590099143
     b/isPub.
+    : @dc l8590099144
     b/isOpaque.
+    : @dc l8590099145
     option/dc/dcId.
+    : @dc l8590099146
     em3Sym/name.
+    : @dc l8590099147
     l/em3GenericParam/generics.
+    : @dc l8590099148
     em3Type/reprType.
+    : @dc l8590099149
     l/dc/derives.
+    : @dc l8590099150
     l/em3Expr/whereBox.
+    : @dc l8590099151
     option/dcs/docText.
+    : @dc l8590099152
     em3Span/span.
 
 : `alias` declaration (`Dc 2275..2276`).
+: @dc l8590098763
 pub struct em3AliasDecl:
+    : @dc l8590099153
     b/isPub.
+    : @dc l8590099154
     option/dc/dcId.
+    : @dc l8590099155
     em3Sym/name.
+    : @dc l8590099156
     l/em3GenericParam/generics.
+    : @dc l8590099157
     em3Type/targetType.
+    : @dc l8590099158
     option/dcs/docText.
+    : @dc l8590099159
     em3Span/span.
 
 : `impl` block (`Dc 2277..2278`).
+: @dc l8590098764
 pub struct em3ImplDecl:
+    : @dc l8590099160
     l/em3GenericParam/generics.
+    : @dc l8590099161
     option/em3Type/traitType.
+    : @dc l8590099162
     em3Type/targetType.
+    : @dc l8590099164
     l/em3FnDecl/methods.
+    : @dc l8590099165
     em3Span/span.
 
 : Compile-time `const` / `reconst` declaration (`Dc 2279`).
+: @dc l8590098765
 pub struct em3ConstDecl:
+    : @dc l8590099166
     b/isPub.
+    : @dc l8590099167
     b/isShadow.
+    : @dc l8590099168
     option/dc/dcId.
+    : @dc l8590099169
     option/em3Type/ty.
+    : @dc l8590099170
     em3Sym/name.
+    : @dc l8590099171
     l/em3Expr/initBox.
+    : @dc l8590099172
     option/dcs/docText.
+    : @dc l8590099173
     em3Span/span.
 
 : One `use path: item [as alias]` entry (`Dc 2197`).
+: @dc l8590098766
 pub struct em3UseItem:
+    : @dc l8590099174
     em3Sym/item.
+    : @dc l8590099175
     option/dcs/aliasName.
 
 : `use` import (`Dc 2195` item-list or `Dc 2247` whole-file).
+: @dc l8590098767
 pub struct em3UseDecl:
+    : @dc l8590099176
     b/isWholeFile.
+    : @dc l8590099178
     l/dcs/pathSegs.
+    : @dc l8590099179
     option/dc/targetDc.
+    : @dc l8590099180
     option/dcs/aliasName.
+    : @dc l8590099182
     l/em3UseItem/items.
+    : @dc l8590099183
     em3Span/span.
 
 : Module-level `test [label] { ... }` (`Dc 2248..2249`).
+: @dc l8590098768
 pub struct em3ModTestBlock:
+    : @dc l8590099184
     option/dcs/label.
+    : @dc l8590099186
     l/em3ModItem/items.
+    : @dc l8590099187
     em3Span/span.
 
 : Whole-file CLI routine signature (`Dc 2250..2251`).
+: @dc l8590098769
 pub struct em3FileSig:
+    : @dc l8590099188
     l/em3Param/params.
+    : @dc l8590099189
     b/isSlurpy.
+    : @dc l8590099190
     em3Type/retType.
+    : @dc l8590099191
     l/em3RoutineMod/mods.
+    : @dc l8590099192
     em3Span/span.
 
 : EM3 expression / statement kind (`em_expr`).
+: @dc l8590098770
 pub enum em3ExprKind:
+    : @dc l8590099193
     b/boolLit.
+    : @dc l8590099194
     em3IntLit/intLit.
+    : @dc l8590099195
     em3RatLit/ratLit.
+    : @dc l8590099196
     dcs/strLit.
+    : @dc l8590099197
     dcs/dcsLit.
+    : @dc l8590099198
     l/u8/bytesLit.
+    : @dc l8590099199
     dc/dcLit.
+    : @dc l8590099200
     dc/nodeLit.
+    : @dc l8590099201
     dc/coreErrLit.
+    : @dc l8590099202
     em3Sym/valRef.
+    : @dc l8590099203
     :superRef.
+    : @dc l8590099204
     :nop.
+    : @dc l8590099205
     :fault.
+    : @dc l8590099206
     :noneLit.
+    : @dc l8590099207
     em3ScopedRef/scopedRef.
+    : @dc l8590099209
     em3CallData/call.
+    : @dc l8590099211
     em3MethodCallData/methodCall.
+    : @dc l8590099213
     em3InterpData/interp.
+    : @dc l8590099215
     em3ListData/listLit.
+    : @dc l8590099217
     em3MapData/mapLit.
+    : @dc l8590099218
     l/em3Expr/tupleLit.
+    : @dc l8590099220
     em3OptSomeData/optSome.
+    : @dc l8590099222
     em3ResultCtorData/resCtor.
+    : @dc l8590099224
     em3UnaryData/unary.
+    : @dc l8590099226
     em3BinaryData/binary.
+    : @dc l8590099228
     em3TernaryData/ternary.
+    : @dc l8590099230
     em3RangeData/rangeLit.
+    : @dc l8590099232
     em3TypedOpData/typedOp.
+    : @dc l8590099234
     em3NamedFieldData/namedField.
+    : @dc l8590099236
     em3PosFieldData/posField.
+    : @dc l8590099238
     em3FrameData/frameSubdoc.
+    : @dc l8590099240
     em3AssignData/assign.
+    : @dc l8590099242
     em3BindData/bind.
+    : @dc l8590099244
     em3DestructData/destruct.
+    : @dc l8590099245
     l/em3Expr/block.
+    : @dc l8590099246
     l/em3Expr/constBlock.
+    : @dc l8590099248
     em3IfData/ifExpr.
+    : @dc l8590099250
     em3MatchData/matchExpr.
+    : @dc l8590099252
     em3LoopData/loopExpr.
+    : @dc l8590099254
     em3JumpData/jump.
+    : @dc l8590099255
     l/em3Expr/retExpr.
+    : @dc l8590099256
     l/em3Expr/throwExpr.
+    : @dc l8590099258
     em3TryData/tryExpr.
+    : @dc l8590099260
     em3DeferData/deferExpr.
+    : @dc l8590099262
     em3ClosureData/closure.
+    : @dc l8590099264
     em3FnDecl/localFn.
+    : @dc l8590099266
     em3StructDecl/localStruct.
+    : @dc l8590099268
     em3EnumDecl/localEnum.
+    : @dc l8590099270
     em3NominalDecl/localNominal.
+    : @dc l8590099272
     em3AliasDecl/localAlias.
+    : @dc l8590099274
     em3ImplDecl/localImpl.
+    : @dc l8590099276
     em3ConstDecl/localConst.
+    : @dc l8590099277
     dcs/presentHint.
 
 : Spanned EM3 expression node.
+: @dc l8590098771
 pub struct em3Expr:
+    : @dc l8590099279
     em3ExprKind/kind.
+    : @dc l8590099280
     em3Span/span.
 
 : Top-level EM3 module item (`em3_module_item`).
+: @dc l8590098772
 pub enum em3ModItem:
+    : @dc l8590099281
     dcs/innerDoc.
+    : @dc l8590099283
     em3UseDecl/useDecl.
+    : @dc l8590099285
     em3ModTestBlock/testBlock.
+    : @dc l8590099286
     em3FnDecl/fnDecl.
+    : @dc l8590099287
     em3StructDecl/structDecl.
+    : @dc l8590099288
     em3EnumDecl/enumDecl.
+    : @dc l8590099289
     em3NominalDecl/nominalDecl.
+    : @dc l8590099290
     em3AliasDecl/aliasDecl.
+    : @dc l8590099291
     em3ImplDecl/implDecl.
+    : @dc l8590099292
     em3ConstDecl/constDecl.
+    : @dc l8590099293
     em3Expr/stmt.
 
 : Complete parsed EM3 module (`Dc 2243..2244` + optional `@pin`).
+: @dc l8590098773
 pub struct em3Module:
+    : @dc l8590099295
     option/em3PinDesc/pin.
+    : @dc l8590099297
     option/em3SyntaxHdr/syntaxHdr.
+    : @dc l8590099299
     option/em3FileSig/fileSig.
+    : @dc l8590099301
     option/l/dcs/nsPath.
+    : @dc l8590099302
     l/em3ModItem/items.
+    : @dc l8590099303
     em3Span/span.
 
 : Constructs a spanned [`em3Expr`].
+: @dc l8590099304
 pub v/em3Expr/mkEm3Expr em3ExprKind/kind em3Span/span
     structNew em3Expr: kind: /kind span: /span }.

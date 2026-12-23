@@ -57,6 +57,7 @@ use std/formats/em3/ast:
 }.
 
 : Appends an escaped `Dc 270..271` identifier from raw `dcs` chars.
+: @dc l8590099473
 pub v/l/dc/emitIdentDcs dcs/name
     let buf/dc/out bufNew dc: u64:16.
     bufPush /out /dcBeginIdentifier.
@@ -74,6 +75,7 @@ pub v/l/dc/emitIdentDcs dcs/name
     bufFreeze /out.
 
 : Appends an [`em3Sym`] (`[identifier]`, `[atom_dc]`, or `Dc 316`).
+: @dc l8590099474
 pub v/l/dc/emitSym em3Sym/sym
     let buf/dc/out bufNew dc: u64:16.
     match /sym
@@ -83,6 +85,7 @@ pub v/l/dc/emitSym em3Sym/sym
     bufFreeze /out.
 
 : Appends an optional `dc` as `[atom_dc]` or `Dc 316`.
+: @dc l8590099475
 pub v/l/dc/emitOptAtomDc option/dc/opt
     let buf/dc/out bufNew dc: u64:16.
     match /opt
@@ -91,6 +94,7 @@ pub v/l/dc/emitOptAtomDc option/dc/opt
     bufFreeze /out.
 
 : Appends an optional identifier `dcs` as `Dc 270..271` or `Dc 316`.
+: @dc l8590099476
 pub v/l/dc/emitOptIdentDcs option/dcs/opt
     let buf/dc/out bufNew dc: u64:16.
     match /opt
@@ -99,6 +103,7 @@ pub v/l/dc/emitOptIdentDcs option/dcs/opt
     bufFreeze /out.
 
 : Appends an `[em3_sigil_mode]` tag (`Dc 2286/2287/2288` + `Dc 316`).
+: @dc l8590099477
 pub v/l/dc/emitSigilMode em3Sigil/mode
     let buf/dc/out bufNew dc: u64:16.
     match /mode
@@ -109,6 +114,7 @@ pub v/l/dc/emitSigilMode em3Sigil/mode
     bufFreeze /out.
 
 : Appends an optional `@pin(...)` frame (`Dc 1965..1966`).
+: @dc l8590099478
 pub v/l/dc/emitPinDesc em3PinDesc/pin
     let buf/dc/out bufNew dc: u64:16.
     bufPush /out /dcBeginPinDescription.
@@ -119,6 +125,7 @@ pub v/l/dc/emitPinDesc em3PinDesc/pin
     bufFreeze /out.
 
 : Appends a `Dc 310..311` list of atom Dcs (`[list]`).
+: @dc l8590099479
 pub v/l/dc/emitAtomList l/dc/items
     let buf/dc/out bufNew dc: u64:16.
     bufPush /out /dcBeginList.
@@ -137,6 +144,7 @@ pub v/l/dc/emitAtomList l/dc/items
     bufFreeze /out.
 
 : Appends a `Dc 2245` `@EM3Syntax(...)` header.
+: @dc l8590099480
 pub v/l/dc/emitSyntaxHdr em3SyntaxHdr/hdr
     let buf/dc/out bufNew dc: u64:16.
     bufPush /out /dcEm3SyntaxHeader.
@@ -148,6 +156,7 @@ pub v/l/dc/emitSyntaxHdr em3SyntaxHdr/hdr
     bufFreeze /out.
 
 : Encodes a non-negative `int` as base-64 Dc number digits.
+: @dc l8590099481
 pub v/l/dc/emitIntNumber b/isNeg int/mag u32/fmtId
     let buf/dc/out bufNew dc: u64:16.
     bufPush /out /dcBeginNumber.
@@ -188,6 +197,7 @@ pub v/l/dc/emitIntNumber b/isNeg int/mag u32/fmtId
 
 : Appends an [`em3IntLit`] (wrapping contextual `fmtId == 0` in
 : `Dc 2298`).
+: @dc l8590099482
 pub v/l/dc/emitIntLit em3IntLit/lit
     let buf/dc/out bufNew dc: u64:16.
     immu u32/fid field /lit fmtId:.
@@ -197,6 +207,7 @@ pub v/l/dc/emitIntLit em3IntLit/lit
     bufFreeze /out.
 
 : Appends an [`em3RatLit`] as a typed `f345` literal (`num/den`).
+: @dc l8590099483
 pub v/l/dc/emitRatLit em3RatLit/rat
     let buf/dc/out bufNew dc: u64:16.
     bufPush /out /dcBeginNumber.
@@ -213,6 +224,7 @@ pub v/l/dc/emitRatLit em3RatLit/rat
     bufFreeze /out.
 
 : Appends ASCII decimal digits for a non-negative `int`.
+: @dc l8590099484
 v/l/dc/emitDecDigits int/mag
     let buf/dc/out bufNew dc: u64:16.
     if eq /mag int:0
@@ -244,18 +256,21 @@ v/l/dc/emitDecDigits int/mag
     bufFreeze /out.
 
 : Appends a typed literal (`Dc 260 Dc 262 <typeDc> Dc 263 <esc> 261`).
+: @dc l8590099485
 pub v/l/dc/emitTypedLitDcs dc/typeDc dcs/payload
     let buf/dc/out bufNew dc: u64:16.
     bufExtend /out tokEscapedLiteral /typeDc conv l/dc: /payload.
     bufFreeze /out.
 
 : Appends a single-atom literal (`dc` or `Node`) via `Dc 260..261`.
+: @dc l8590099486
 pub v/l/dc/emitSingleAtomLit dc/typeDc dc/atom
     let buf/dc/out bufNew dc: u64:16.
     bufExtend /out tokEscapedLiteral /typeDc l/dc: /atom }.
     bufFreeze /out.
 
 : Appends an [`em3Type`] (`[em_type]`).
+: @dc l8590099487
 pub v/l/dc/emitEm3Type em3Type/ty
     let buf/dc/out bufNew dc: u64:16.
     match field /ty kind:
@@ -312,6 +327,7 @@ pub v/l/dc/emitEm3Type em3Type/ty
     bufFreeze /out.
 
 : Appends the first [`em3Type`] from a 1-element box list.
+: @dc l8590099488
 v/l/dc/emitBoxedType l/em3Type/box
     let buf/dc/out bufNew dc: u64:16.
     match get /box u64:0
@@ -320,6 +336,7 @@ v/l/dc/emitBoxedType l/em3Type/box
     bufFreeze /out.
 
 : Appends a `Dc 310..311` list of `[em_type]` entries.
+: @dc l8590099489
 pub v/l/dc/emitTypeList l/em3Type/types
     let buf/dc/out bufNew dc: u64:16.
     bufPush /out /dcBeginList.
@@ -338,6 +355,7 @@ pub v/l/dc/emitTypeList l/em3Type/types
     bufFreeze /out.
 
 : Appends a `Dc 300` union or `Dc 516` intersection type.
+: @dc l8590099490
 v/l/dc/emitCombineType dc/headDc l/em3Type/parts
     let buf/dc/out bufNew dc: u64:16.
     bufPush /out /headDc.
@@ -353,6 +371,7 @@ v/l/dc/emitCombineType dc/headDc l/em3Type/parts
     bufFreeze /out.
 
 : Appends an [`em3RoutineMod`] (`Dc 2257..2264`).
+: @dc l8590099491
 pub v/l/dc/emitRoutineMod em3RoutineMod/m
     let buf/dc/out bufNew dc: u64:16.
     match /m
@@ -372,6 +391,7 @@ pub v/l/dc/emitRoutineMod em3RoutineMod/m
     bufFreeze /out.
 
 : Appends an [`em3GenericParam`] (`Dc 2265`).
+: @dc l8590099492
 pub v/l/dc/emitGenericParam em3GenericParam/gp
     let buf/dc/out bufNew dc: u64:16.
     bufPush /out /dcGenericTypeParam.
@@ -382,6 +402,7 @@ pub v/l/dc/emitGenericParam em3GenericParam/gp
     bufFreeze /out.
 
 : Appends an [`em3BindSlot`] (`Dc 2285`).
+: @dc l8590099493
 pub v/l/dc/emitBindSlot em3BindSlot/slot
     let buf/dc/out bufNew dc: u64:16.
     bufPush /out /dcEm3BindingSlot.
@@ -395,6 +416,7 @@ pub v/l/dc/emitBindSlot em3BindSlot/slot
     bufFreeze /out.
 
 : Appends an [`em3ScopedRef`] (`Dc 2292`).
+: @dc l8590099494
 pub v/l/dc/emitScopedRef em3ScopedRef/sr
     let buf/dc/out bufNew dc: u64:16.
     bufPush /out /dcScopedItemRef.
@@ -408,6 +430,7 @@ pub v/l/dc/emitScopedRef em3ScopedRef/sr
     bufFreeze /out.
 
 : Appends an [`em3Pat`] (`[em3_pattern]`).
+: @dc l8590099495
 pub v/l/dc/emitEm3Pat em3Pat/pat
     let buf/dc/out bufNew dc: u64:16.
     match field /pat kind:

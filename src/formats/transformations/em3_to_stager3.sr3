@@ -40,6 +40,7 @@ use std/formats/em3/lower_expr: lowerEm3ModuleToStageR }.
 : Lowers a single or multi-module EM3 Token-Dc stream (`l/dc`) into a
 : StageR 3 Token-Dc stream (`l/dc`), failing closed on malformed
 : input, non-Strict `3.0` headers, or rejected `Core B` invariants.
+: @dc l8590099966
 pub v/result/l/dc/lowerEm3TokensToStageR l/dc/toks
     immu em3BundledStream/bs unpackEm3Stream? /toks.
     immu em3LowerEnv/env

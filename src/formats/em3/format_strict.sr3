@@ -51,6 +51,7 @@ use std/formats/em3/ast_expr:
 }.
 
 : Appends ASCII bytes as Dcs to `out`.
+: @dc l8590099496
 v/l/dc/putAsc l/u8/bs
     let buf/dc/out bufNew dc: u64:16.
     foreach u8/b: /bs
@@ -58,6 +59,7 @@ v/l/dc/putAsc l/u8/bs
     bufFreeze /out.
 
 : Appends a `u64` in decimal ASCII.
+: @dc l8590099497
 v/l/dc/putU64 u64/v
     let buf/dc/out bufNew dc: u64:16.
     if eq /v u64:0
@@ -85,6 +87,7 @@ v/l/dc/putU64 u64/v
     bufFreeze /out.
 
 : Appends a non-negative `int` in decimal ASCII.
+: @dc l8590099498
 v/l/dc/putIntMag int/v
     let buf/dc/out bufNew dc: u64:16.
     if eq /v int:0
@@ -116,6 +119,7 @@ v/l/dc/putIntMag int/v
     bufFreeze /out.
 
 : Appends a `dc` formatted as `@<shorthand>@`.
+: @dc l8590099499
 v/l/dc/putAtDc dc/d
     let buf/dc/out bufNew dc: u64:16.
     bufExtend /out putAsc b"@".
@@ -124,6 +128,7 @@ v/l/dc/putAtDc dc/d
     bufFreeze /out.
 
 : Appends an [`em3Sym`].
+: @dc l8590099500
 v/l/dc/putSym em3Sym/sym
     let buf/dc/out bufNew dc: u64:16.
     match /sym
@@ -133,6 +138,7 @@ v/l/dc/putSym em3Sym/sym
     bufFreeze /out.
 
 : Appends a sigil prefix (`$`, `&`, or `&mut `) before a name.
+: @dc l8590099501
 v/l/dc/putSigil em3Sigil/md
     let buf/dc/out bufNew dc: u64:16.
     match /md
@@ -142,6 +148,7 @@ v/l/dc/putSigil em3Sigil/md
     bufFreeze /out.
 
 : Appends an escaped double-quoted string literal payload.
+: @dc l8590099502
 v/l/dc/putQuoted dcs/txt
     let buf/dc/out bufNew dc: u64:16.
     bufPush /out dc:u22.
@@ -174,6 +181,7 @@ v/l/dc/putQuoted dcs/txt
     bufFreeze /out.
 
 : Formats an integer literal (`em3IntLit`).
+: @dc l8590099503
 v/l/dc/putIntLit em3IntLit/il
     let buf/dc/out bufNew dc: u64:16.
     if field /il isNeg: } bufExtend /out putAsc b"-".
@@ -204,6 +212,7 @@ v/l/dc/putIntLit em3IntLit/il
     bufFreeze /out.
 
 : Formats a primitive type Dc.
+: @dc l8590099504
 v/l/dc/putPrimType dc/d
     let buf/dc/out bufNew dc: u64:16.
     immu u32/fid dcFormatId /d.
@@ -262,6 +271,7 @@ v/l/dc/putPrimType dc/d
     bufFreeze /out.
 
 : Formats an [`em3Type`].
+: @dc l8590099505
 pub v/l/dc/putEm3Type em3Type/ty
     let buf/dc/out bufNew dc: u64:16.
     match field /ty kind:
@@ -378,6 +388,7 @@ pub v/l/dc/putEm3Type em3Type/ty
 
 : Formats routine modifiers (`throws`, `impure with`, `noalloc`,
 : `conststack`, `halts`).
+: @dc l8590099506
 v/l/dc/putRoutineMods l/em3RoutineMod/mods
     let buf/dc/out bufNew dc: u64:16.
     foreach em3RoutineMod/m: /mods
@@ -403,6 +414,7 @@ v/l/dc/putRoutineMods l/em3RoutineMod/mods
     bufFreeze /out.
 
 : Formats generic parameter list `/<T: Bound, U>`.
+: @dc l8590099507
 v/l/dc/putGenParams l/em3GenericParam/gs
     let buf/dc/out bufNew dc: u64:16.
     if eq len /gs } u64:0 } return bufFreeze /out.
@@ -425,6 +437,7 @@ v/l/dc/putGenParams l/em3GenericParam/gs
     bufFreeze /out.
 
 : Formats a formal parameter list `(Type $a, ...)`.
+: @dc l8590099508
 v/l/dc/putParams l/em3Param/ps b/isSlurpy
     let buf/dc/out bufNew dc: u64:16.
     bufExtend /out putAsc b"(".
@@ -451,6 +464,7 @@ v/l/dc/putParams l/em3Param/ps b/isSlurpy
     bufFreeze /out.
 
 : Formats an [`em3Pat`].
+: @dc l8590099509
 pub v/l/dc/putEm3Pat em3Pat/pat
     let buf/dc/out bufNew dc: u64:16.
     match field /pat kind:
@@ -547,6 +561,7 @@ pub v/l/dc/putEm3Pat em3Pat/pat
     bufFreeze /out.
 
 : Formats a binary operator Short Dc as its `Strict 3.0` infix token.
+: @dc l8590099510
 v/l/u8/binOpText dc/op
     match dcShort /op
         case some u32/sid:
@@ -573,6 +588,7 @@ v/l/u8/binOpText dc/op
     b" + ".
 
 : Formats an [`em3Expr`] in unambiguous parenthesized `Strict 3.0`.
+: @dc l8590099511
 pub v/l/dc/putEm3Expr em3Expr/e
     let buf/dc/out bufNew dc: u64:16.
     match field /e kind:
@@ -802,6 +818,7 @@ pub v/l/dc/putEm3Expr em3Expr/e
 : Formats unary operator expressions (`?`, `-`, `!`, `~'`, `&`,
 : `&mut`,
 : `.to()`, `.copy()`, etc.).
+: @dc l8590099512
 v/l/dc/putUnaryExpr em3UnaryData/ud
     let buf/dc/out bufNew dc: u64:16.
     immu u32/sid
@@ -840,6 +857,7 @@ v/l/dc/putUnaryExpr em3UnaryData/ud
 : Formats a complete [`em3Module`] into canonical `@EM3Syntax(Strict
 : 3.0)`
 : `dcs` source for Pass 1 round-trip verification.
+: @dc l8590099513
 pub v/dcs/formatEm3ModuleStrict em3Module/m
     let buf/dc/out bufNew dc: u64:256.
     match field /m syntaxHdr:

@@ -33,11 +33,15 @@ use std/formats/em3/lower_ir: symToS mangleEm3Type }.
 use std/formats/em3/lower_env: em3LowerEnv em3TypeEntry lookupType }.
 
 : One type-parameter substitution `(paramName, concreteType)`.
+: @dc l8590098821
 pub struct em3TypeSubst:
+    : @dc l8590099670
     s/paramName.
+    : @dc l8590099671
     em3Type/concrete.
 
 : Looks up a type parameter substitution by name.
+: @dc l8590099672
 v/option/em3Type/lookupSubst l/em3TypeSubst/subs s/nm
     foreach em3TypeSubst/sb: /subs
         if eq field /sb paramName: } /nm
@@ -46,6 +50,7 @@ v/option/em3Type/lookupSubst l/em3TypeSubst/subs s/nm
 
 : Builds a substitution table pairing `generics` with `typeArgs`
 : (fails closed on arity mismatch).
+: @dc l8590099673
 pub v/result/l/em3TypeSubst/buildTypeSubsts l/em3GenericParam/generics
         l/em3Type/typeArgs
     if ne len /generics } len /typeArgs
@@ -65,6 +70,7 @@ pub v/result/l/em3TypeSubst/buildTypeSubsts l/em3GenericParam/generics
     result/l/em3TypeSubst:ok bufFreeze /out.
 
 : Substitutes a boxed 0-or-1-element `l/em3Type`.
+: @dc l8590099674
 v/result/l/em3Type/substTypeBox em3LowerEnv/env l/em3TypeSubst/subs
         l/em3Type/bx u32/nd
     match get /bx u64:0
@@ -76,6 +82,7 @@ v/result/l/em3Type/substTypeBox em3LowerEnv/env l/em3TypeSubst/subs
 : Substitutes generic type parameters and erases `alias` types up to
 : `depth <= 16` (rejecting cyclic aliases and expanding polymorphic
 : recursion).
+: @dc l8590099675
 pub v/result/em3Type/substAndExpandType em3LowerEnv/env
         l/em3TypeSubst/subs em3Type/ty u32/depth
     if gt /depth u32:16 } return result/em3Type:err error:overflow.
@@ -181,6 +188,7 @@ pub v/result/em3Type/substAndExpandType em3LowerEnv/env
 
 : Produces a deterministic monomorphized StageR symbol name
 : `base__<T0>__<T1>...`.
+: @dc l8590099676
 pub v/s/mangleInstName s/base l/em3Type/typeArgs
     let s/acc /base.
     foreach em3Type/t: /typeArgs

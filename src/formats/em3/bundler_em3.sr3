@@ -32,14 +32,19 @@ use std/formats/em3/decode_expr: em3ModStep decodeEm3ModuleAt }.
 : outer `@pin` (`Dc 1965..1966`), pass-through StageL 3 (`Dc 2192`)
 : and StageR 3 (`Dc 2221`) raw module token slices, and decoded EM3
 : (`Dc 2243..2244`) modules in topological order.
+: @dc l8590098774
 pub struct em3BundledStream:
+    : @dc l8590099305
     option/em3PinDesc/pin.
+    : @dc l8590099307
     l/l/dc/passthroughMods.
+    : @dc l8590099309
     l/em3Module/em3Mods.
 
 : Scans past one balanced module frame (`openSid`..`closeSid`, e.g.
 : `2192..2193` or `2221..2222`), respecting `Dc 260..261` literals
 : and `Dc 270..271` identifiers.
+: @dc l8590099310
 v/result/u64/skipBalancedModule l/dc/toks u64/pos u32/openSid
         u32/closeSid
     immu u64/n len /toks.
@@ -65,6 +70,7 @@ v/result/u64/skipBalancedModule l/dc/toks u64/pos u32/openSid
 : Splits a single or multi-module Token-Dc stream (`Dc 1965..1966`
 : optional pin + any mix of `Dc 2192..2193` StageL, `Dc 2221..2222`
 : StageR, and `Dc 2243..2244` EM3 modules) into [`em3BundledStream`].
+: @dc l8590099311
 pub v/result/em3BundledStream/unpackEm3Stream l/dc/toks
     let u64/p u64:0.
     immu u64/n len /toks.

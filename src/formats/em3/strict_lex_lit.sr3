@@ -40,42 +40,61 @@ use std/formats/em3/strict_token:
 }.
 
 : Source cursor `(pos, line, col)` over `dcs`.
+: @dc l8590098848
 pub struct sCur:
+    : @dc l8590099837
     u64/pos.
+    : @dc l8590099838
     u32/line.
+    : @dc l8590099839
     u32/col.
 
 : Successful token scan step `(tok, nextCur)`.
+: @dc l8590098849
 pub struct sTokStep:
+    : @dc l8590099841
     sTok/tok.
+    : @dc l8590099842
     sCur/next.
 
 : Fallible token scan result.
+: @dc l8590098850
 pub enum sTokStepRes:
+    : @dc l8590099844
     sTokStep/ok.
+    : @dc l8590099845
     em3Diag/err.
 
 : `dcs` identifier scan step `(name, nextPos)`.
+: @dc l8590098851
 pub struct sIdentStep:
+    : @dc l8590099846
     dcs/name.
+    : @dc l8590099847
     u64/nextPos.
 
 : Fallible `dcs` identifier scan result.
+: @dc l8590098852
 pub enum sIdentRes:
+    : @dc l8590099849
     sIdentStep/ok.
+    : @dc l8590099850
     em3Diag/err.
 
 : Initial cursor at offset 0, line 1, col 1.
+: @dc l8590099851
 pub v/sCur/initCur
     structNew sCur: pos: u64:0 line: u32:1 col: u32:1 }.
 
 : Returns `u128` scalar of `src[pos]`, or `u128:0` at EOF.
+: @dc l8590099852
 pub v/u128/peekU dcs/src u64/pos
     match get /src /pos
         case none: u128:0.
         case some dc/c: u128FromDc /c.
 
 : Advances `cur` to `targetPos`, updating 1-based `(line, col)`.
+: @dc l8590099853
 pub v/sCur/advTo dcs/src sCur/cur u64/targetPos
     let u64/i field /cur pos:.
     let u32/ln field /cur line:.
@@ -93,6 +112,7 @@ pub v/sCur/advTo dcs/src sCur/cur u64/targetPos
     structNew sCur: pos: /i line: /ln col: /cl }.
 
 : Span from `c0` to `endPos`.
+: @dc l8590099854
 pub v/em3Span/spanTo sCur/c0 u64/endPos
     makeSpan
         field /c0 pos:
@@ -101,6 +121,7 @@ pub v/em3Span/spanTo sCur/c0 u64/endPos
         field /c0 col:.
 
 : Constructs an `ok` [`sTokStepRes`].
+: @dc l8590099855
 pub v/sTokStepRes/okTok dcs/src sCur/c0 u64/endPos sTokKind/k b/sp
         b/ls
     sTokStepRes:ok
@@ -110,11 +131,13 @@ pub v/sTokStepRes/okTok dcs/src sCur/c0 u64/endPos sTokKind/k b/sp
         }.
 
 : Constructs an `err` [`sTokStepRes`].
+: @dc l8590099856
 pub v/sTokStepRes/errTok sCur/c0 u64/endPos em3DiagKind/dk
     sTokStepRes:err makeDiag /dk spanTo /c0 /endPos.
 
 : Maps an EM3 integer type suffix (`u8`..`u128`, `i8`..`i128`, `int`)
 : to its Format ID (`0` if not an integer type).
+: @dc l8590099857
 pub v/u32/em3IntFmtId dcs/name
     if dcsEqAsciiIgnoreCase /name b"u8" } return u32:203.
     if dcsEqAsciiIgnoreCase /name b"i8" } return u32:204.
@@ -130,11 +153,13 @@ pub v/u32/em3IntFmtId dcs/name
     u32:0.
 
 : Constructs an `err` [`sIdentRes`].
+: @dc l8590099858
 v/sIdentRes/errIdent sCur/c0 u64/endPos em3DiagKind/dk
     sIdentRes:err makeDiag /dk spanTo /c0 /endPos.
 
 : Scans an EM3 `dcs` identifier (with `@shorthand@` & `@@` escapes)
 : starting at `pos`.
+: @dc l8590099859
 pub v/sIdentRes/scanIdentDcs dcs/src sCur/c0 u64/pos
     immu em3DiagKind/badSh em3DiagKind:invalidDcShorthand.
     let u64/i /pos.
@@ -177,6 +202,7 @@ pub v/sIdentRes/scanIdentDcs dcs/src sCur/c0 u64/pos
 
 : Scans an integer (`u8`..`i128`, `int`, contextual) or decimal `rat`
 : (`1.5r`) literal starting at `digPos`.
+: @dc l8590099860
 pub v/sTokStepRes/scanStrictNumber dcs/src sCur/c0 u64/digPos b/isNeg
         b/sp b/ls
     let u64/i /digPos.
@@ -265,6 +291,7 @@ pub v/sTokStepRes/scanStrictNumber dcs/src sCur/c0 u64/digPos b/isNeg
         /ls.
 
 : Scans `.frac` + `r` suffix for decimal rational literals (`1.5r`).
+: @dc l8590099861
 v/sTokStepRes/scanDecRatFrac dcs/src sCur/c0 u64/dotPos b/isNeg
         int/whole b/sp b/ls
     let u64/i wrapAdd /dotPos u64:1.
@@ -292,6 +319,7 @@ v/sTokStepRes/scanDecRatFrac dcs/src sCur/c0 u64/dotPos b/isNeg
         /ls.
 
 : Digit value for base 2, 8, 10, or 16.
+: @dc l8590099862
 v/option/int/digitValForRadix u128/u int/radix
     let int/d int:-1.
     if and ge /u u128:48 } le /u u128:57
@@ -306,15 +334,18 @@ v/option/int/digitValForRadix u128/u int/radix
         option/int:none.
 
 : Maximum unsigned 128-bit integer value.
+: @dc l8590099863
 v/int/u128MaxVal
     int:340282366920938463463374607431768211455.
 
 : Maximum signed 128-bit integer value.
+: @dc l8590099864
 v/int/i128MaxVal
     int:170141183460469231731687303715884105727.
 
 : Checks whether `(isNeg, mag)` fits the declared `fmtId` (`0` or
 : `199` arbitrary-precision `int` always fits).
+: @dc l8590099865
 pub v/b/intFitsRange u32/fmtId b/isNeg int/mag
     if or eq /fmtId u32:0 } eq /fmtId u32:199 } } return true.
     if
@@ -346,6 +377,7 @@ pub v/b/intFitsRange u32/fmtId b/isNeg int/mag
     if /isNeg le /mag add /maxPos int:1 } } le /mag /maxPos.
 
 : Scans `'...'` or `dcs'...'` (recognizing `\'` and `\\` escapes).
+: @dc l8590099866
 pub v/sTokStepRes/scanSingleQuote dcs/src sCur/c0 u64/qPos b/isDcs
         b/sp b/ls
     let u64/i wrapAdd /qPos u64:1.
@@ -379,6 +411,7 @@ pub v/sTokStepRes/scanSingleQuote dcs/src sCur/c0 u64/qPos b/isDcs
     okTok /src /c0 /i /k /sp /ls.
 
 : Scans `b"..."` byte literal starting at `qPos` (`"`).
+: @dc l8590099867
 pub v/sTokStepRes/scanBytesLit dcs/src sCur/c0 u64/qPos b/sp b/ls
     let u64/i wrapAdd /qPos u64:1.
     immu u64/n len /src.
@@ -413,6 +446,7 @@ pub v/sTokStepRes/scanBytesLit dcs/src sCur/c0 u64/qPos b/sp b/ls
     okTok /src /c0 /i sTokKind:bytesLit bufFreeze /out } } /sp /ls.
 
 : Scans `dc'...'` or `dc"..."` single-character literal.
+: @dc l8590099868
 pub v/sTokStepRes/scanDcCharLit dcs/src sCur/c0 u64/qPos b/isDouble
         b/sp b/ls
     immu u128/endU if /isDouble u128:34 u128:39.
@@ -453,6 +487,7 @@ pub v/sTokStepRes/scanDcCharLit dcs/src sCur/c0 u64/qPos b/isDouble
 
 : Scans balanced expression text inside `{...}`, `$(...)`, or
 : `{!! ... !!}`, respecting nested quotes and comments.
+: @dc l8590099869
 v/option/u64/findBalancedClose dcs/src u64/startPos u128/openU
         u128/closeU b/isRawBang
     let u64/i /startPos.
@@ -503,6 +538,7 @@ v/option/u64/findBalancedClose dcs/src u64/startPos u128/openU
 
 : Scans double-quoted `"..."` or `dcs"..."` with `{$expr}`, `$(expr)`,
 : and `{!! expr !!}` interpolation slots.
+: @dc l8590099870
 pub v/sTokStepRes/scanDoubleQuote dcs/src sCur/c0 u64/qPos b/isDcs
         b/sp b/ls
     let u64/i wrapAdd /qPos u64:1.
@@ -613,6 +649,7 @@ pub v/sTokStepRes/scanDoubleQuote dcs/src sCur/c0 u64/qPos b/isDcs
 
 : Scans `?>...<?`, `|?>...<?`, `@>...<?`, or `|@>...<?` template/raw
 : blocks with `{{expr}}` framed and `{!! expr !!}` raw slots.
+: @dc l8590099871
 pub v/sTokStepRes/scanTemplateBlock dcs/src sCur/c0 u64/bodyPos
         b/isRawDc b/dedent b/sp b/ls
     let u64/i /bodyPos.

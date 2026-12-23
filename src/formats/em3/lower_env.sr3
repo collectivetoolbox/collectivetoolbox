@@ -42,6 +42,7 @@ use std/formats/em3/lower_ir: symToS }.
 : Strict 3.0 header gate: requires `@EM3Syntax(Strict 3.0 ...)`
 : (`f925`, `major == 3`, `minor == 0`); fails closed on any non-Strict
 : or unsupported version header.
+: @dc l8590099571
 pub v/result/b/validateStrict30Header option/em3SyntaxHdr/optHdr
     match /optHdr
         case none: result/b:err error:parseFailure.
@@ -56,52 +57,86 @@ pub v/result/b/validateStrict30Header option/em3SyntaxHdr/optHdr
             result/b:ok true.
 
 : Compile-time evaluated `const` value.
+: @dc l8590098815
 pub enum em3ConstVal:
+    : @dc l8590099572
     b/cBool.
+    : @dc l8590099573
     int/cInt.
+    : @dc l8590099574
     dcs/cStr.
+    : @dc l8590099575
     dcs/cDcs.
+    : @dc l8590099576
     dc/cDc.
 
 : One registered routine signature in the lowering environment.
+: @dc l8590098816
 pub struct em3FnSig:
+    : @dc l8590099577
     s/name.
+    : @dc l8590099578
     l/em3GenericParam/generics.
+    : @dc l8590099579
     l/em3Param/params.
+    : @dc l8590099580
     b/isSlurpy.
+    : @dc l8590099581
     em3Type/retType.
+    : @dc l8590099582
     b/isStageRFfi.
 
 : One registered type declaration (`0`=struct, `1`=enum, `2`=brand,
 : `3`=alias).
+: @dc l8590098817
 pub struct em3TypeEntry:
+    : @dc l8590099583
     s/name.
+    : @dc l8590099584
     u8/kind.
+    : @dc l8590099585
     l/em3GenericParam/generics.
+    : @dc l8590099586
     l/em3FieldDecl/fields.
+    : @dc l8590099587
     l/em3VariantDecl/variants.
+    : @dc l8590099588
     option/em3Type/targetTy.
 
 : One registered compile-time constant entry.
+: @dc l8590098818
 pub struct em3ConstEntry:
+    : @dc l8590099589
     s/name.
+    : @dc l8590099591
     em3ConstVal/val.
 
 : One `impl` method entry `(targetName, methodDecl)`.
+: @dc l8590098819
 pub struct em3ImplMethod:
+    : @dc l8590099592
     s/targetName.
+    : @dc l8590099593
     option/s/traitName.
+    : @dc l8590099594
     em3FnDecl/decl.
 
 : Cross-module lowering environment shared across Pass 2 passes.
+: @dc l8590098820
 pub struct em3LowerEnv:
+    : @dc l8590099596
     l/em3FnSig/fns.
+    : @dc l8590099598
     l/em3TypeEntry/types.
+    : @dc l8590099600
     l/em3ConstEntry/consts.
+    : @dc l8590099602
     l/em3ImplMethod/implMethods.
+    : @dc l8590099603
     l/s/stageRImports.
 
 : Looks up a compile-time constant by name.
+: @dc l8590099604
 pub v/option/em3ConstVal/lookupConst em3LowerEnv/env s/name
     foreach em3ConstEntry/c: field /env consts:
         if eq field /c name: } /name
@@ -109,12 +144,14 @@ pub v/option/em3ConstVal/lookupConst em3LowerEnv/env s/name
     option/em3ConstVal:none.
 
 : Looks up a routine signature by name.
+: @dc l8590099605
 pub v/option/em3FnSig/lookupFn em3LowerEnv/env s/name
     foreach em3FnSig/f: field /env fns:
         if eq field /f name: } /name } return option/em3FnSig:some /f.
     option/em3FnSig:none.
 
 : Looks up a type entry by name.
+: @dc l8590099606
 pub v/option/em3TypeEntry/lookupType em3LowerEnv/env s/name
     foreach em3TypeEntry/t: field /env types:
         if eq field /t name: } /name
@@ -122,6 +159,7 @@ pub v/option/em3TypeEntry/lookupType em3LowerEnv/env s/name
     option/em3TypeEntry:none.
 
 : Looks up an inherent `impl` method `(targetName, methodName)`.
+: @dc l8590099607
 pub v/option/em3FnDecl/lookupImplMethod em3LowerEnv/env s/target
         s/method
     foreach em3ImplMethod/im: field /env implMethods:
@@ -135,6 +173,7 @@ pub v/option/em3FnDecl/lookupImplMethod em3LowerEnv/env s/target
 : Evaluates a pure compile-time `const` / `const { ... }` expression
 : with recursion depth guard `depth` (failing closed on runtime refs
 : or cycles).
+: @dc l8590099608
 pub v/result/em3ConstVal/evalConstExpr em3LowerEnv/env em3Expr/e
         u32/depth
     if gt /depth u32:64
@@ -279,6 +318,7 @@ pub v/result/em3ConstVal/evalConstExpr em3LowerEnv/env em3Expr/e
         else result/em3ConstVal:err error:parseFailure.
 
 : Extracts a target type name from an `impl` target [`em3Type`].
+: @dc l8590099609
 v/s/implTargetName em3Type/ty
     match field /ty kind:
         case namedStruct em3Sym/s: symToS /s.
@@ -288,6 +328,7 @@ v/s/implTargetName em3Type/ty
 
 : Builds the cross-module [`em3LowerEnv`] from pass-through StageL/R
 : modules and all EM3 modules in the bundled stream.
+: @dc l8590099610
 pub v/result/em3LowerEnv/buildLowerEnv l/l/dc/passthroughMods
         l/em3Module/em3Mods
     let buf/em3FnSig/fns bufNew em3FnSig: u64:32.

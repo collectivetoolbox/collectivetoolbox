@@ -28,109 +28,202 @@ use std/formats/em3/ast:
 }.
 
 : One piece of an interpolated string, template, or raw-Dc block.
+: @dc l8590098853
 pub enum sInterpPiece:
+    : @dc l8590099872
     dcs/lit.
+    : @dc l8590099873
     dcs/framedSrc.
+    : @dc l8590099874
     dcs/rawSrc.
 
 : Interpolated literal payload (`kindDc`: `dcTypeString`,
 : `dcTypeAtomDc`, or template/raw marker).
+: @dc l8590098854
 pub struct sInterpTok:
+    : @dc l8590099875
     dc/kindDc.
+    : @dc l8590099877
     l/sInterpPiece/pieces.
 
 : `dcs`-native `@EM3Syntax(Strict 3.0)` lexical token kind.
+: @dc l8590098855
 pub enum sTokKind:
+    : @dc l8590099878
     :eof.
+    : @dc l8590099879
     em3PinDesc/pinHdr.
+    : @dc l8590099880
     em3SyntaxHdr/syntaxHdr.
+    : @dc l8590099881
     dcs/innerDoc.
+    : @dc l8590099882
     dcs/outerDoc.
+    : @dc l8590099883
     dc/dcAnnot.
+    : @dc l8590099884
     dcs/ident.
+    : @dc l8590099885
     dcs/dollarIdent.
+    : @dc l8590099886
     dcs/ampIdent.
+    : @dc l8590099887
     dcs/ampMutIdent.
+    : @dc l8590099888
     dc/atomShorthand.
+    : @dc l8590099889
     em3IntLit/intLit.
+    : @dc l8590099890
     em3RatLit/ratLit.
+    : @dc l8590099891
     l/u8/bytesLit.
+    : @dc l8590099892
     dcs/strLit.
+    : @dc l8590099893
     dcs/dcsLit.
+    : @dc l8590099894
     dc/dcLit.
+    : @dc l8590099896
     sInterpTok/interpLit.
+    : @dc l8590099897
     :lParen.
+    : @dc l8590099898
     :rParen.
+    : @dc l8590099899
     :lBracket.
+    : @dc l8590099900
     :rBracket.
+    : @dc l8590099901
     :lBrace.
+    : @dc l8590099902
     :rBrace.
+    : @dc l8590099903
     :comma.
+    : @dc l8590099904
     :semi.
+    : @dc l8590099905
     :colon.
+    : @dc l8590099906
     :doubleColon.
+    : @dc l8590099907
     :tightDot.
+    : @dc l8590099908
     :spacedDot.
+    : @dc l8590099909
     :slashLt.
+    : @dc l8590099910
     :eq.
+    : @dc l8590099911
     :fatArrow.
+    : @dc l8590099912
     :eqEq.
+    : @dc l8590099913
     :notEq.
+    : @dc l8590099914
     :lt.
+    : @dc l8590099915
     :le.
+    : @dc l8590099916
     :gt.
+    : @dc l8590099917
     :ge.
+    : @dc l8590099918
     :plus.
+    : @dc l8590099919
     :plusProp.
+    : @dc l8590099920
     :minus.
+    : @dc l8590099921
     :minusProp.
+    : @dc l8590099922
     :tightMinus.
+    : @dc l8590099923
     :star.
+    : @dc l8590099924
     :starProp.
+    : @dc l8590099925
     :divOp.
+    : @dc l8590099926
     :divProp.
+    : @dc l8590099927
     :percent.
+    : @dc l8590099928
     :percentProp.
+    : @dc l8590099929
     :caret.
+    : @dc l8590099930
     :caretProp.
+    : @dc l8590099931
     :andAnd.
+    : @dc l8590099932
     :orOr.
+    : @dc l8590099933
     :bang.
+    : @dc l8590099934
     :bitAnd.
+    : @dc l8590099935
     :bitXor.
+    : @dc l8590099936
     :bitOr.
+    : @dc l8590099937
     :bitNot.
+    : @dc l8590099938
     :tightPipe.
+    : @dc l8590099939
     :spacedPipe.
+    : @dc l8590099940
     :tightAmp.
+    : @dc l8590099941
     :spacedAmp.
+    : @dc l8590099942
     :qMark.
+    : @dc l8590099943
     :dotDot.
+    : @dc l8590099944
     :dotDotEq.
+    : @dc l8590099945
     :ellipsis.
+    : @dc l8590099946
     :plusEq.
+    : @dc l8590099947
     :minusEq.
+    : @dc l8590099948
     :starEq.
+    : @dc l8590099949
     :dotEq.
+    : @dc l8590099950
     :plusEqProp.
+    : @dc l8590099951
     :minusEqProp.
+    : @dc l8590099952
     :starEqProp.
+    : @dc l8590099953
     :divEqProp.
+    : @dc l8590099954
     :percentEqProp.
 
 : Spanned `@EM3Syntax(Strict 3.0)` token.
+: @dc l8590098856
 pub struct sTok:
+    : @dc l8590099956
     sTokKind/kind.
+    : @dc l8590099957
     em3Span/span.
+    : @dc l8590099958
     b/spaceBefore.
+    : @dc l8590099959
     b/atLineStart.
 
 : Result of lexing an `@EM3Syntax(Strict 3.0)` `dcs` source stream.
+: @dc l8590098857
 pub enum sLexRes:
+    : @dc l8590099961
     l/sTok/ok.
+    : @dc l8590099962
     em3Diag/err.
 
 : Constructs a spanned [`sTok`].
+: @dc l8590099963
 pub v/sTok/mkSTok sTokKind/kind em3Span/span b/sp b/ls
     structNew sTok:
         kind: /kind
@@ -140,6 +233,7 @@ pub v/sTok/mkSTok sTokKind/kind em3Span/span b/sp b/ls
     }.
 
 : Returns `true` iff `d` matches ASCII `pat` case-insensitively.
+: @dc l8590099964
 pub v/b/dcsEqAsciiIgnoreCase dcs/d l/u8/pat
     immu u64/n len /d.
     if ne /n len /pat } } return false.
@@ -171,6 +265,7 @@ pub v/b/dcsEqAsciiIgnoreCase dcs/d l/u8/pat
     true.
 
 : Returns `true` iff `d` matches exact ASCII bytes `pat`.
+: @dc l8590099965
 pub v/b/dcsEqAsciiExact dcs/d l/u8/pat
     immu u64/n len /d.
     if ne /n len /pat } } return false.

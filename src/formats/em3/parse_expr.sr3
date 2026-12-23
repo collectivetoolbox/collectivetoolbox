@@ -65,40 +65,57 @@ use std/formats/em3/parse_type:
 }.
 
 : Parser result carrying an [`em3Expr`] and next token index.
+: @dc l8590098822
 pub struct pExprStep:
+    : @dc l8590099686
     em3Expr/val.
+    : @dc l8590099687
     u64/pos.
 
 : Fallible expression parse result.
+: @dc l8590098823
 pub enum pExprRes:
+    : @dc l8590099689
     pExprStep/ok.
+    : @dc l8590099690
     em3Diag/err.
 
 : Parser result carrying `l/em3Param`, `isSlurpy`, and next index.
+: @dc l8590098824
 pub struct pParamsStep:
+    : @dc l8590099691
     l/em3Param/params.
+    : @dc l8590099692
     b/isSlurpy.
+    : @dc l8590099693
     u64/pos.
 
 : Fallible parameter-list parse result.
+: @dc l8590098825
 pub enum pParamsRes:
+    : @dc l8590099695
     pParamsStep/ok.
+    : @dc l8590099696
     em3Diag/err.
 
 : Helper constructing an `err` [`pExprRes`] at token `pos`.
+: @dc l8590099697
 v/pExprRes/errTokAt l/sTok/toks u64/pos em3DiagKind/k
     pExprRes:err makeDiag /k field tokAt /toks /pos } span:.
 
 : Helper constructing an `err` [`pExprRes`].
+: @dc l8590099698
 v/pExprRes/errExpr em3DiagKind/k em3Span/sp
     pExprRes:err makeDiag /k /sp.
 
 : Helper constructing an `ok` [`pExprRes`] from kind, span, and pos.
+: @dc l8590099699
 v/pExprRes/okExpr em3ExprKind/k em3Span/sp u64/pos
     pExprRes:ok
         structNew pExprStep: val: mkEm3Expr /k /sp } pos: /pos }.
 
 : Helper wrapping an expression in `Dc 2459` (`PropagateOp`).
+: @dc l8590099700
 v/em3Expr/wrapProp em3Expr/e em3Span/sp
     mkEm3Expr
         em3ExprKind:unary
@@ -111,6 +128,7 @@ v/em3Expr/wrapProp em3Expr/e em3Span/sp
 : Parses a statement or expression (including `immu`/`let`/`re*`,
 : `from`/`from?`, `defer`/`errdefer`, `return`, `throw`, `break`,
 : `continue`, and place/compound assignments).
+: @dc l8590099701
 pub v/pExprRes/parseStmt l/sTok/toks u64/pos
     immu sTok/tk tokAt /toks /pos.
     immu em3Span/sp field /tk span:.
@@ -206,6 +224,7 @@ pub v/pExprRes/parseStmt l/sTok/toks u64/pos
 
 : Parses `immu`/`reimmu`/`let`/`relet` single or `from`/`from?`
 : destructuring binding.
+: @dc l8590099702
 v/pExprRes/parseBindStmt l/sTok/toks u64/pos
     immu em3Span/sp field tokAt /toks /pos } span:.
     immu b/isMut
@@ -337,6 +356,7 @@ v/pExprRes/parseBindStmt l/sTok/toks u64/pos
                 }.
 
 : Parses `break`/`breakTo`/`continue`/`continueTo`.
+: @dc l8590099703
 v/pExprRes/parseJumpStmt l/sTok/toks u64/pos
     immu em3Span/sp field tokAt /toks /pos } span:.
     immu b/isBrk
@@ -382,6 +402,7 @@ v/pExprRes/parseJumpStmt l/sTok/toks u64/pos
         }.
 
 : Parses Level 18 assignment/compound-assignment or expression.
+: @dc l8590099704
 v/pExprRes/parseAssignOrExpr l/sTok/toks u64/pos
     immu pExprStep/lhs
         match parseExpr /toks /pos
@@ -441,10 +462,12 @@ v/pExprRes/parseAssignOrExpr l/sTok/toks u64/pos
     pExprRes:ok /lhs.
 
 : Parses an expression starting at Level 16 (`|` pipe).
+: @dc l8590099705
 pub v/pExprRes/parseExpr l/sTok/toks u64/pos
     parsePipeExpr /toks /pos.
 
 : Level 16: left-associative stream pipe (`a | b`).
+: @dc l8590099706
 v/pExprRes/parsePipeExpr l/sTok/toks u64/pos
     immu pExprStep/s0
         match parseOrExpr /toks /pos
@@ -472,6 +495,7 @@ v/pExprRes/parsePipeExpr l/sTok/toks u64/pos
     pExprRes:ok structNew pExprStep: val: /cur pos: /p }.
 
 : Level 14: left-associative `||`.
+: @dc l8590099707
 v/pExprRes/parseOrExpr l/sTok/toks u64/pos
     immu pExprStep/s0
         match parseAndExpr /toks /pos
@@ -499,6 +523,7 @@ v/pExprRes/parseOrExpr l/sTok/toks u64/pos
     pExprRes:ok structNew pExprStep: val: /cur pos: /p }.
 
 : Level 13: left-associative `&&`.
+: @dc l8590099708
 v/pExprRes/parseAndExpr l/sTok/toks u64/pos
     immu pExprStep/s0
         match parseCmpExpr /toks /pos
@@ -526,6 +551,7 @@ v/pExprRes/parseAndExpr l/sTok/toks u64/pos
     pExprRes:ok structNew pExprStep: val: /cur pos: /p }.
 
 : Maps comparison token kind to Dc op, or `none`.
+: @dc l8590099709
 v/option/dc/cmpOpDc sTokKind/k
     match /k
         case eqEq: option/dc:some /dcEqOp.
@@ -537,6 +563,7 @@ v/option/dc/cmpOpDc sTokKind/k
         else option/dc:none.
 
 : Level 12: non-associative comparison operators (rejecting chains).
+: @dc l8590099710
 v/pExprRes/parseCmpExpr l/sTok/toks u64/pos
     immu pExprStep/s0
         match parseRangeExpr /toks /pos
@@ -575,6 +602,7 @@ v/pExprRes/parseCmpExpr l/sTok/toks u64/pos
                 }.
 
 : Level 11: non-associative `a..b` / `a..=b`.
+: @dc l8590099711
 v/pExprRes/parseRangeExpr l/sTok/toks u64/pos
     immu pExprStep/s0
         match parseBitOrExpr /toks /pos
@@ -616,6 +644,7 @@ v/pExprRes/parseRangeExpr l/sTok/toks u64/pos
     pExprRes:ok /s0.
 
 : Level 10: bitwise OR `|'`.
+: @dc l8590099712
 v/pExprRes/parseBitOrExpr l/sTok/toks u64/pos
     immu pExprStep/s0
         match parseBitXorExpr /toks /pos
@@ -643,6 +672,7 @@ v/pExprRes/parseBitOrExpr l/sTok/toks u64/pos
     pExprRes:ok structNew pExprStep: val: /cur pos: /p }.
 
 : Level 9: bitwise XOR `^'`.
+: @dc l8590099713
 v/pExprRes/parseBitXorExpr l/sTok/toks u64/pos
     immu pExprStep/s0
         match parseBitAndExpr /toks /pos
@@ -670,6 +700,7 @@ v/pExprRes/parseBitXorExpr l/sTok/toks u64/pos
     pExprRes:ok structNew pExprStep: val: /cur pos: /p }.
 
 : Level 8: bitwise AND `&'`.
+: @dc l8590099714
 v/pExprRes/parseBitAndExpr l/sTok/toks u64/pos
     immu pExprStep/s0
         match parseAddExpr /toks /pos
@@ -697,6 +728,7 @@ v/pExprRes/parseBitAndExpr l/sTok/toks u64/pos
     pExprRes:ok structNew pExprStep: val: /cur pos: /p }.
 
 : Level 7: `+`, `+?`, `-`, `-?`, and spaced `.` concat.
+: @dc l8590099715
 v/pExprRes/parseAddExpr l/sTok/toks u64/pos
     immu pExprStep/s0
         match parseMulExpr /toks /pos
@@ -748,6 +780,7 @@ v/pExprRes/parseAddExpr l/sTok/toks u64/pos
 
 : Level 6: `*`, `*?`, `/`, `/?` (exact div), `%`, `%?` (Euclidean
 : mod).
+: @dc l8590099716
 v/pExprRes/parseMulExpr l/sTok/toks u64/pos
     immu pExprStep/s0
         match parseUnaryExpr /toks /pos
@@ -801,6 +834,7 @@ v/pExprRes/parseMulExpr l/sTok/toks u64/pos
 
 : Level 5: unary prefix (`-`, `!`, `~'`, `&`, `&mut`) and Level 4
 : right-associative `^` / `^?` (rejecting unparenthesized `-a ^ b`).
+: @dc l8590099717
 v/pExprRes/parseUnaryExpr l/sTok/toks u64/pos
     immu sTok/tk tokAt /toks /pos.
     immu em3Span/sp field /tk span:.
@@ -866,6 +900,7 @@ v/pExprRes/parseUnaryExpr l/sTok/toks u64/pos
     parsePowExpr /toks /pos.
 
 : Parses `&expr` or `&mut place`.
+: @dc l8590099718
 v/pExprRes/parseBorrowUnary l/sTok/toks u64/pos em3Span/sp
     immu b/isMut isKwAt /toks /pos b"mut".
     immu u64/p if /isMut wrapAdd /pos u64:1 } /pos.
@@ -889,6 +924,7 @@ v/pExprRes/parseBorrowUnary l/sTok/toks u64/pos em3Span/sp
 
 : Level 4: right-associative `^` / `^?` (rejecting negative literal
 : directly on LHS of `^`).
+: @dc l8590099719
 v/pExprRes/parsePowExpr l/sTok/toks u64/pos
     immu pExprStep/lhs
         match parsePostfixExpr /toks /pos
@@ -933,6 +969,7 @@ v/pExprRes/parsePowExpr l/sTok/toks u64/pos
 
 : Level 2–3: postfix calls, fields, methods/CoW/UFCS, indexing,
 : slicing, and `?` propagation.
+: @dc l8590099720
 v/pExprRes/parsePostfixExpr l/sTok/toks u64/pos
     immu pExprStep/s0
         match parsePrimaryExpr /toks /pos
@@ -980,16 +1017,23 @@ v/pExprRes/parsePostfixExpr l/sTok/toks u64/pos
     pExprRes:ok structNew pExprStep: val: /cur pos: /p }.
 
 : Parsed call argument list + next token index.
+: @dc l8590098826
 struct pArgsStep:
+    : @dc l8590099721
     l/em3CallArg/args.
+    : @dc l8590099722
     u64/pos.
 
 : Fallible call-args result.
+: @dc l8590098827
 enum pArgsRes:
+    : @dc l8590099724
     pArgsStep/ok.
+    : @dc l8590099725
     em3Diag/err.
 
 : Parses `(a, name: b, ...)` starting after `(`.
+: @dc l8590099726
 v/pArgsRes/parseCallArgs l/sTok/toks u64/pos
     let u64/p /pos.
     let buf/em3CallArg/out bufNew em3CallArg: u64:4.
@@ -1033,6 +1077,7 @@ v/pArgsRes/parseCallArgs l/sTok/toks u64/pos
                     field tokAt /toks /p } span:.
 
 : Parses `$x[$i]`, `$x[$i]?`, `$xs[$a..$b]`, or `$xs[$a..$b]?`.
+: @dc l8590099727
 v/pExprRes/parseIndexOrSlice l/sTok/toks em3Expr/base u64/pos
     immu pExprStep/e0
         match parseExpr /toks /pos
@@ -1089,6 +1134,7 @@ v/pExprRes/parseIndexOrSlice l/sTok/toks em3Expr/base u64/pos
 
 : Parses `.field`, `.0`, `.to()`, `.to/<T>()`, CoW mutators, or
 : `.method/<T>(...)`.
+: @dc l8590099728
 v/pExprRes/parseDotSuffix l/sTok/toks em3Expr/recv u64/pos
     immu sTok/tk tokAt /toks /pos.
     immu u64/p1 wrapAdd /pos u64:1.
@@ -1174,6 +1220,7 @@ v/pExprRes/parseDotSuffix l/sTok/toks em3Expr/recv u64/pos
 : `.copy()`, `.clone()`, `.deepCopy()`, `.push`/`.pop`/`.shift`/
 : `.unshift`/`.append`/`.prepend`, `.first`/`.last`/`.rest`) to
 : their dedicated EM3 Short Dcs, or emits `Dc 2295..2296`.
+: @dc l8590099729
 v/pExprRes/buildMethodOrBuiltin em3Expr/recv dcs/nm l/em3Type/targs
         l/em3CallArg/args u64/nextPos
     immu em3Span/sp field /recv span:.
@@ -1286,6 +1333,7 @@ v/pExprRes/buildMethodOrBuiltin em3Expr/recv dcs/nm l/em3Type/targs
         }.
 
 : Parses Level 1 primary expressions.
+: @dc l8590099730
 v/pExprRes/parsePrimaryExpr l/sTok/toks u64/pos
     immu sTok/tk tokAt /toks /pos.
     immu em3Span/sp field /tk span:.
@@ -1388,6 +1436,7 @@ v/pExprRes/parsePrimaryExpr l/sTok/toks u64/pos
 
 : Parses interpolated literal pieces by recursively parsing each
 : `{$expr}` / `$(expr)` / `{!! expr !!}` slot.
+: @dc l8590099731
 v/pExprRes/parseInterpLit sInterpTok/it em3Span/sp u64/nextPos
     let buf/em3InterpChunk/cs
         bufNew em3InterpChunk: len field /it pieces:.
@@ -1430,6 +1479,7 @@ v/pExprRes/parseInterpLit sInterpTok/it em3Span/sp u64/nextPos
 
 : Parses `(expr)`, `(a, b)` tuple, `()`, or `(params): Ret => body`
 : arrow closure.
+: @dc l8590099732
 v/pExprRes/parseParenOrClosure l/sTok/toks u64/pos em3Span/sp
     match tryParseClosure /toks /pos /sp
         case some pExprRes/cr: return /cr.
@@ -1487,6 +1537,7 @@ v/pExprRes/parseParenOrClosure l/sTok/toks u64/pos em3Span/sp
 
 : Speculatively parses `(params): Ret [mods] => body` closure; returns
 : `none` if `=>` does not follow the closing `)`.
+: @dc l8590099733
 v/option/pExprRes/tryParseClosure l/sTok/toks u64/pos em3Span/sp
     immu pParamsStep/ps
         match parseParamList /toks /pos
@@ -1536,6 +1587,7 @@ v/option/pExprRes/tryParseClosure l/sTok/toks u64/pos em3Span/sp
                     }.
 
 : Parses formal parameter list starting after `(` through `)`.
+: @dc l8590099734
 pub v/pParamsRes/parseParamList l/sTok/toks u64/pos
     let u64/p /pos.
     let buf/em3Param/out bufNew em3Param: u64:4.
@@ -1612,6 +1664,7 @@ pub v/pParamsRes/parseParamList l/sTok/toks u64/pos
 
 : Parses `[a, b]` list or `[k: v, ...]` map literal starting after
 : `[`.
+: @dc l8590099735
 v/pExprRes/parseListOrMapLit l/sTok/toks u64/pos em3Span/sp
     let u64/p /pos.
     match field tokAt /toks /p } kind:
@@ -1729,6 +1782,7 @@ v/pExprRes/parseListOrMapLit l/sTok/toks u64/pos em3Span/sp
         else errTokAt /toks /p em3DiagKind:unclosedDelimiter.
 
 : Parses `{ stmt; stmt; ... }` code block starting after `{`.
+: @dc l8590099736
 pub v/pExprRes/parseBlockExpr l/sTok/toks u64/pos em3Span/sp
     let u64/p /pos.
     let buf/em3Expr/ss bufNew em3Expr: u64:8.
@@ -1764,6 +1818,7 @@ pub v/pExprRes/parseBlockExpr l/sTok/toks u64/pos em3Span/sp
 : `if`, `match`, `loop`/`while`/`foreach`, `try`, `const { ... }`,
 : `super`, `rec`, `some`/`ok`/`err`/`e`/`nodeContent`, `Type::item`,
 : `name/<T>(...)`, or labeled loop `lbl: loop`).
+: @dc l8590099737
 v/pExprRes/parseIdentPrimary l/sTok/toks dcs/nm em3Span/sp u64/pos
     if dcsEqAsciiIgnoreCase /nm b"true"
         return
@@ -1978,6 +2033,7 @@ v/pExprRes/parseIdentPrimary l/sTok/toks dcs/nm em3Span/sp u64/pos
 
 : Maps prelude constructors (`some`, `ok`, `err`, `e`, `nodeContent`)
 : or emits a `Dc 2293..2294` direct call.
+: @dc l8590099738
 v/pExprRes/buildDirectCallOrCtor dcs/nm l/em3Type/targs
         l/em3CallArg/args em3Span/sp u64/nextPos
     if and dcsEqAsciiIgnoreCase /nm b"some" } eq len /args } u64:1
@@ -2085,6 +2141,7 @@ v/pExprRes/buildDirectCallOrCtor dcs/nm l/em3Type/targs
         }.
 
 : Parses `if (cond) { ... } [elif (cond) { ... }]* [else { ... }]`.
+: @dc l8590099739
 v/pExprRes/parseIfExpr l/sTok/toks u64/pos em3Span/sp
     immu pExprStep/cs
         match parseExpr /toks /pos
@@ -2126,6 +2183,7 @@ v/pExprRes/parseIfExpr l/sTok/toks u64/pos em3Span/sp
         }.
 
 : Parses `match (scrutinee) { [case|eq ...] ... [else ...] }`.
+: @dc l8590099740
 v/pExprRes/parseMatchExpr l/sTok/toks u64/pos em3Span/sp
     immu pExprStep/sc
         match parseExpr /toks /pos
@@ -2226,6 +2284,7 @@ v/pExprRes/parseMatchExpr l/sTok/toks u64/pos em3Span/sp
         else errTokAt /toks /p em3DiagKind:unclosedDelimiter.
 
 : Parses `[lbl:] loop { ... }`.
+: @dc l8590099741
 v/pExprRes/parseLoopExpr l/sTok/toks option/dcs/lbl u64/pos em3Span/sp
     match parseExpr /toks /pos
         case err em3Diag/d: return pExprRes:err /d.
@@ -2251,6 +2310,7 @@ v/pExprRes/parseLoopExpr l/sTok/toks option/dcs/lbl u64/pos em3Span/sp
                 }.
 
 : Parses `[lbl:] while (cond) { ... } [else { ... }]`.
+: @dc l8590099742
 v/pExprRes/parseWhileExpr l/sTok/toks option/dcs/lbl u64/pos
         em3Span/sp
     immu pExprStep/cd
@@ -2290,6 +2350,7 @@ v/pExprRes/parseWhileExpr l/sTok/toks option/dcs/lbl u64/pos
         }.
 
 : Parses `[lbl:] foreach[?] ([k:] v in iter) { ... } [else { ... }]`.
+: @dc l8590099743
 v/pExprRes/parseForEachExpr l/sTok/toks option/dcs/lbl u64/pos
         em3Span/sp
     let u64/p /pos.
@@ -2361,6 +2422,7 @@ v/pExprRes/parseForEachExpr l/sTok/toks option/dcs/lbl u64/pos
         }.
 
 : Parses `try { ... } catch (ErrType $e) { ... }+`.
+: @dc l8590099744
 v/pExprRes/parseTryExpr l/sTok/toks u64/pos em3Span/sp
     immu pExprStep/bd
         match parseExpr /toks /pos

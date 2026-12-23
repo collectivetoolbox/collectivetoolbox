@@ -40,18 +40,24 @@ use std/formats/em3/lower_ir:
 
 : One local binding visibility entry used to enforce snapshot-only
 : closure capture rules (`isMut` or `isBorrow` MUST NOT be captured).
+: @dc l8590098813
 pub struct em3LocalCapInfo:
+    : @dc l8590099561
     s/name.
+    : @dc l8590099562
     b/isMut.
+    : @dc l8590099563
     b/isBorrow.
 
 : Returns `true` iff `name` is in `list`.
+: @dc l8590099564
 v/b/sContains l/s/list s/name
     foreach s/x: /list
         if eq /x /name } return true.
     false.
 
 : Looks up local capture metadata for `name`.
+: @dc l8590099565
 v/option/em3LocalCapInfo/lookupLocalCap l/em3LocalCapInfo/locals s/nm
     foreach em3LocalCapInfo/lc: /locals
         if eq field /lc name: } /nm
@@ -61,6 +67,7 @@ v/option/em3LocalCapInfo/lookupLocalCap l/em3LocalCapInfo/locals s/nm
 : Checks that a closure body captures ONLY immutable `Ordinary`
 : bindings (fails closed per Gate G9 if it captures a `let` mutable
 : local or a `&` / `&mut` borrow parameter!).
+: @dc l8590099566
 pub v/result/b/verifySnapshotOnlyCaptures
         l/em3LocalCapInfo/outerLocals l/s/boundParams em3Expr/body
     match field /body kind:
@@ -190,13 +197,18 @@ pub v/result/b/verifySnapshotOnlyCaptures
 
 : One defunctionalized closure variant in a per-signature StageR
 : `enum __Em3Fn_<sig>` + tail-call dispatcher.
+: @dc l8590098814
 pub struct em3DefuncVariant:
+    : @dc l8590099567
     s/variantName.
+    : @dc l8590099568
     s/targetFnName.
+    : @dc l8590099569
     option/srType/envTy.
 
 : Synthesizes the closed-world StageR `enum __Em3Fn_<sig>` and its
 : tail-position `match` dispatcher `__em3_dispatch_<sig>`.
+: @dc l8590099570
 pub v/l/srTopDecl/emitDefuncGroup s/sigName l/srParam/callParams
         srType/retTy l/em3DefuncVariant/variants
     immu s/enumName cat "__Em3Fn_" /sigName.

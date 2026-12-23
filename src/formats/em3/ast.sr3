@@ -27,179 +27,297 @@ use std/formats/em3/diag: em3Span }.
 
 : Identifier (`dcs`), resolved graph `dc`, or omitted (`absent`)
 : symbol target used across EM3 AST nodes.
+: @dc l8590098701
 pub enum em3Sym:
+    : @dc l8590098860
     dcs/ident.
+    : @dc l8590098861
     dc/dcId.
+    : @dc l8590098862
     :absent.
 
 : Noun-sigil passing or binding mode (`$` value, `&` shared borrow,
 : `&mut` mutable borrow).
+: @dc l8590098702
 pub enum em3Sigil:
+    : @dc l8590098863
     :val.
+    : @dc l8590098864
     :ref.
+    : @dc l8590098865
     :mutRef.
 
 : One `@pin(...)` clause (`Dc 641`, `Dc 1946`, or `Dc 1967`)
 : pairing its clause Short Dc with its target `atom_dc`.
+: @dc l8590098703
 pub struct em3PinClause:
+    : @dc l8590098866
     dc/keyDc.
+    : @dc l8590098867
     dc/targetDc.
 
 : Optional leading `@pin(...)` frame (`Dc 1965..1966`).
+: @dc l8590098704
 pub struct em3PinDesc:
+    : @dc l8590098869
     l/em3PinClause/clauses.
+    : @dc l8590098870
     em3Span/span.
 
 : `@EM3Syntax(...)` header (`Dc 2245`).
+: @dc l8590098705
 pub struct em3SyntaxHdr:
+    : @dc l8590098871
     b/hadShebang.
+    : @dc l8590098872
     dc/profileFmt.
+    : @dc l8590098873
     u64/major.
+    : @dc l8590098874
     u64/minor.
+    : @dc l8590098875
     l/dc/modifiers.
+    : @dc l8590098876
     em3Span/span.
 
 : Routine, closure, file-signature, or function-type modifier
 : (`Dc 2257..2264`).
+: @dc l8590098706
 pub enum em3RoutineMod:
+    : @dc l8590098877
     :isStatic.
+    : @dc l8590098878
     :isMut.
+    : @dc l8590098880
     em3Type/throwsType.
+    : @dc l8590098881
     l/dc/capSet.
+    : @dc l8590098882
     :noalloc.
+    : @dc l8590098883
     :conststack.
+    : @dc l8590098884
     :halts.
 
 : Formal parameter `(mode, type)` inside a `fn(...)` type
 : (`Dc 2685..2686`).
+: @dc l8590098707
 pub struct em3FnTypeParam:
+    : @dc l8590098886
     em3Sigil/mode.
+    : @dc l8590098887
     em3Type/ty.
 
 : Payload for `fn(params...): Ret [mods...]` (`Dc 2685..2686`).
+: @dc l8590098708
 pub struct em3FnTypeData:
+    : @dc l8590098889
     l/em3FnTypeParam/params.
+    : @dc l8590098891
     l/em3Type/retBox.
+    : @dc l8590098893
     l/em3RoutineMod/mods.
 
 : Payload for `Foo/<T1, T2>` (`Dc 2687..2688`).
+: @dc l8590098709
 pub struct em3GenericAppData:
+    : @dc l8590098895
     em3Sym/base.
+    : @dc l8590098896
     l/em3Type/args.
 
 : Payload for `T[N]` (`Dc 2682`).
+: @dc l8590098710
 pub struct em3FixedArrayData:
+    : @dc l8590098897
     l/em3Type/elemBox.
+    : @dc l8590098898
     u64/lenVal.
 
 : Payload for `result/<T, E>` (`Dc 2680`) or `r/<K, V>` (`Dc 2681`).
+: @dc l8590098711
 pub struct em3BinaryTypeData:
+    : @dc l8590098899
     l/em3Type/firstBox.
+    : @dc l8590098900
     l/em3Type/secondBox.
 
 : EM3 static type expression (`em_type`).
+: @dc l8590098712
 pub enum em3TypeKind:
+    : @dc l8590098901
     dc/primDc.
+    : @dc l8590098902
     em3Sym/namedStruct.
+    : @dc l8590098903
     em3Sym/nominal.
+    : @dc l8590098904
     l/em3Type/listElem.
+    : @dc l8590098905
     l/em3Type/optElem.
+    : @dc l8590098906
     l/em3Type/rangeElem.
+    : @dc l8590098908
     em3BinaryTypeData/typedResult.
+    : @dc l8590098909
     em3BinaryTypeData/orderedMap.
+    : @dc l8590098911
     em3FixedArrayData/fixedArray.
+    : @dc l8590098912
     l/em3Type/tupleSlots.
+    : @dc l8590098913
     l/em3Type/unionParts.
+    : @dc l8590098914
     l/em3Type/interParts.
+    : @dc l8590098916
     em3FnTypeData/fnType.
+    : @dc l8590098918
     em3GenericAppData/genericApp.
 
 : Spanned EM3 static type node.
+: @dc l8590098713
 pub struct em3Type:
+    : @dc l8590098920
     em3TypeKind/kind.
+    : @dc l8590098921
     em3Span/span.
 
 : Generic type parameter `<T>` or `<T: Bound>` (`Dc 2265`).
+: @dc l8590098714
 pub struct em3GenericParam:
+    : @dc l8590098922
     dcs/name.
+    : @dc l8590098924
     option/em3Type/bound.
+    : @dc l8590098925
     em3Span/span.
 
 : Binding slot `(mode, optType, optName)` (`Dc 2285`; `none` name
 : represents `Dc 600` wildcard `_`).
+: @dc l8590098715
 pub struct em3BindSlot:
+    : @dc l8590098926
     em3Sigil/mode.
+    : @dc l8590098927
     option/em3Type/ty.
+    : @dc l8590098929
     option/dcs/name.
+    : @dc l8590098930
     em3Span/span.
 
 : Exact integer literal (`fmtId = 0` for contextual `Dc 2298`).
+: @dc l8590098716
 pub struct em3IntLit:
+    : @dc l8590098931
     u32/fmtId.
+    : @dc l8590098932
     b/isNeg.
+    : @dc l8590098933
     int/mag.
 
 : Exact rational literal (`num / den`, `den > 0`, `f345`).
+: @dc l8590098717
 pub struct em3RatLit:
+    : @dc l8590098934
     int/num.
+    : @dc l8590098935
     int/den.
 
 : Pattern binding (`$x`, `&x`, `&mut x`, `Dc 2310`).
+: @dc l8590098718
 pub struct em3PatBind:
+    : @dc l8590098936
     em3Sigil/mode.
+    : @dc l8590098937
     dcs/name.
 
 : Scoped item reference `Base::Member` (`Dc 2292`).
+: @dc l8590098719
 pub struct em3ScopedRef:
+    : @dc l8590098938
     option/em3Type/baseType.
+    : @dc l8590098939
     em3Sym/baseSym.
+    : @dc l8590098940
     b/baseIsSuper.
+    : @dc l8590098941
     em3Sym/member.
 
 : One positional or named (`field: pat`) sub-pattern inside
 : `Dc 2311..2312`.
+: @dc l8590098720
 pub struct em3PatField:
+    : @dc l8590098943
     option/em3Sym/fieldName.
+    : @dc l8590098945
     em3Pat/pat.
 
 : Constructor / variant / struct pattern (`Dc 2311..2312`).
+: @dc l8590098721
 pub struct em3CtorPatData:
+    : @dc l8590098946
     option/em3Type/headType.
+    : @dc l8590098948
     option/em3ScopedRef/headScoped.
+    : @dc l8590098949
     em3Sym/headSym.
+    : @dc l8590098951
     l/em3PatField/fields.
 
 : Element of a sequence pattern (`Dc 2313..2315`).
+: @dc l8590098722
 pub enum em3SeqPatItem:
+    : @dc l8590098952
     em3Pat/elem.
+    : @dc l8590098954
     option/em3PatBind/rest.
 
 : EM3 match pattern (`em3_pattern`).
+: @dc l8590098723
 pub enum em3PatKind:
+    : @dc l8590098955
     :wildcard.
+    : @dc l8590098956
     b/boolLit.
+    : @dc l8590098958
     em3IntLit/intLit.
+    : @dc l8590098960
     em3RatLit/ratLit.
+    : @dc l8590098961
     dcs/strLit.
+    : @dc l8590098962
     dcs/dcsLit.
+    : @dc l8590098963
     l/u8/bytesLit.
+    : @dc l8590098964
     dc/dcLit.
+    : @dc l8590098965
     :noneLit.
+    : @dc l8590098967
     em3PatBind/binding.
+    : @dc l8590098969
     em3ScopedRef/scopedConst.
+    : @dc l8590098971
     l/em3Pat/tuplePats.
+    : @dc l8590098973
     em3CtorPatData/ctorPat.
+    : @dc l8590098975
     l/em3SeqPatItem/seqPats.
 
 : Spanned EM3 match pattern node.
+: @dc l8590098724
 pub struct em3Pat:
+    : @dc l8590098977
     em3PatKind/kind.
+    : @dc l8590098978
     em3Span/span.
 
 : Constructs a spanned [`em3Type`].
+: @dc l8590098979
 pub v/em3Type/mkEm3Type em3TypeKind/kind em3Span/span
     structNew em3Type: kind: /kind span: /span }.
 
 : Constructs a spanned [`em3Pat`].
+: @dc l8590098980
 pub v/em3Pat/mkEm3Pat em3PatKind/kind em3Span/span
     structNew em3Pat: kind: /kind span: /span }.

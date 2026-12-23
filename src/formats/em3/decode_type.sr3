@@ -61,106 +61,167 @@ use std/formats/em3/ast:
 }.
 
 : Decoded `(dcs, nextPos)` step.
+: @dc l8590098788
 pub struct dcsStep:
+    : @dc l8590099376
     dcs/val.
+    : @dc l8590099377
     u64/nextPos.
 
 : Decoded `(option/dcs, nextPos)` step.
+: @dc l8590098789
 pub struct optDcsStep:
+    : @dc l8590099378
     option/dcs/val.
+    : @dc l8590099379
     u64/nextPos.
 
 : Decoded `(l/dcs, nextPos)` step.
+: @dc l8590098790
 pub struct dcsVecStep:
+    : @dc l8590099380
     l/dcs/val.
+    : @dc l8590099381
     u64/nextPos.
 
 : Decoded `(l/dc, nextPos)` step.
+: @dc l8590098791
 pub struct atomListStep:
+    : @dc l8590099382
     l/dc/val.
+    : @dc l8590099383
     u64/nextPos.
 
 : Decoded `(em3Sym, nextPos)` step.
+: @dc l8590098792
 pub struct em3SymStep:
+    : @dc l8590099384
     em3Sym/val.
+    : @dc l8590099385
     u64/nextPos.
 
 : Decoded `(em3Sigil, nextPos)` step.
+: @dc l8590098793
 pub struct em3SigilStep:
+    : @dc l8590099386
     em3Sigil/val.
+    : @dc l8590099387
     u64/nextPos.
 
 : Decoded `(em3PinDesc, nextPos)` step.
+: @dc l8590098794
 pub struct em3PinStep:
+    : @dc l8590099389
     em3PinDesc/val.
+    : @dc l8590099390
     u64/nextPos.
 
 : Decoded `(em3SyntaxHdr, nextPos)` step.
+: @dc l8590098795
 pub struct em3HdrStep:
+    : @dc l8590099392
     em3SyntaxHdr/val.
+    : @dc l8590099393
     u64/nextPos.
 
 : Decoded `(em3Type, nextPos)` step.
+: @dc l8590098796
 pub struct em3TypeStep:
+    : @dc l8590099394
     em3Type/val.
+    : @dc l8590099395
     u64/nextPos.
 
 : Decoded `(option/em3Type, nextPos)` step.
+: @dc l8590098797
 pub struct em3OptTypeStep:
+    : @dc l8590099396
     option/em3Type/val.
+    : @dc l8590099397
     u64/nextPos.
 
 : Decoded `(l/em3Type, nextPos)` step.
+: @dc l8590098798
 pub struct em3TypeListStep:
+    : @dc l8590099398
     l/em3Type/val.
+    : @dc l8590099399
     u64/nextPos.
 
 : Decoded `(em3RoutineMod, nextPos)` step.
+: @dc l8590098799
 pub struct em3ModStep:
+    : @dc l8590099401
     em3RoutineMod/val.
+    : @dc l8590099402
     u64/nextPos.
 
 : Decoded `(l/em3RoutineMod, nextPos)` step.
+: @dc l8590098800
 pub struct em3ModListStep:
+    : @dc l8590099403
     l/em3RoutineMod/val.
+    : @dc l8590099404
     u64/nextPos.
 
 : Decoded `(em3GenericParam, nextPos)` step.
+: @dc l8590098801
 pub struct em3GenParamStep:
+    : @dc l8590099406
     em3GenericParam/val.
+    : @dc l8590099407
     u64/nextPos.
 
 : Decoded `(l/em3GenericParam, nextPos)` step.
+: @dc l8590098802
 pub struct em3GenListStep:
+    : @dc l8590099408
     l/em3GenericParam/val.
+    : @dc l8590099409
     u64/nextPos.
 
 : Decoded `(em3BindSlot, nextPos)` step.
+: @dc l8590098803
 pub struct em3SlotStep:
+    : @dc l8590099411
     em3BindSlot/val.
+    : @dc l8590099412
     u64/nextPos.
 
 : Decoded `(em3IntLit, nextPos)` step.
+: @dc l8590098804
 pub struct em3IntStep:
+    : @dc l8590099413
     em3IntLit/val.
+    : @dc l8590099414
     u64/nextPos.
 
 : Decoded `(em3RatLit, nextPos)` step.
+: @dc l8590098805
 pub struct em3RatStep:
+    : @dc l8590099415
     em3RatLit/val.
+    : @dc l8590099416
     u64/nextPos.
 
 : Decoded `(em3ScopedRef, nextPos)` step.
+: @dc l8590098806
 pub struct em3ScopedStep:
+    : @dc l8590099417
     em3ScopedRef/val.
+    : @dc l8590099418
     u64/nextPos.
 
 : Decoded `(em3Pat, nextPos)` step.
+: @dc l8590098807
 pub struct em3PatStep:
+    : @dc l8590099419
     em3Pat/val.
+    : @dc l8590099420
     u64/nextPos.
 
 : Decodes a `Dc 270..271` identifier into raw `dcs`.
+: @dc l8590099421
 pub v/result/dcsStep/readIdentDcs l/dc/toks u64/pos
     immu u64/p0 expectShortSid? /toks /pos u32:270.
     immu u64/n len /toks.
@@ -188,6 +249,7 @@ pub v/result/dcsStep/readIdentDcs l/dc/toks u64/pos
         structNew dcsStep: val: conv dcs: /cs } nextPos: /i }.
 
 : Decodes an optional `Dc 270..271` identifier (`Dc 316` -> `none`).
+: @dc l8590099422
 pub v/result/optDcsStep/readOptIdentDcs l/dc/toks u64/pos
     if eq shortSidAt /toks /pos } u32:316
         return
@@ -204,6 +266,7 @@ pub v/result/optDcsStep/readOptIdentDcs l/dc/toks u64/pos
         }.
 
 : Decodes an [`em3Sym`] (`Dc 270..271`, `Dc 316`, or `[atom_dc]`).
+: @dc l8590099423
 pub v/result/em3SymStep/readEm3Sym l/dc/toks u64/pos
     immu u32/sid shortSidAt /toks /pos.
     if eq /sid u32:316
@@ -229,6 +292,7 @@ pub v/result/em3SymStep/readEm3Sym l/dc/toks u64/pos
         }.
 
 : Decodes an `[em3_sigil_mode]` (`Dc 2286/2287/2288` + `Dc 316`).
+: @dc l8590099424
 pub v/result/em3SigilStep/readSigilMode l/dc/toks u64/pos
     immu u32/sid shortSidAt /toks /pos.
     immu em3Sigil/mode
@@ -245,6 +309,7 @@ pub v/result/em3SigilStep/readSigilMode l/dc/toks u64/pos
         structNew em3SigilStep: val: /mode nextPos: /p1 }.
 
 : Decodes a `Dc 1965..1966` `@pin(...)` description.
+: @dc l8590099425
 pub v/result/em3PinStep/readPinDesc l/dc/toks u64/pos
     let u64/p expectShortSid? /toks /pos u32:1965.
     let buf/em3PinClause/cls bufNew em3PinClause: u64:4.
@@ -269,6 +334,7 @@ pub v/result/em3PinStep/readPinDesc l/dc/toks u64/pos
         }.
 
 : Decodes a `Dc 310..311` list of atom Dcs.
+: @dc l8590099426
 pub v/result/atomListStep/readAtomList l/dc/toks u64/pos
     let u64/p expectShortSid? /toks /pos u32:310.
     set /p expectShortSid? /toks /p u32:262.
@@ -289,6 +355,7 @@ pub v/result/atomListStep/readAtomList l/dc/toks u64/pos
         }.
 
 : Decodes a `Dc 1963` module path into segment `l/dcs`.
+: @dc l8590099427
 pub v/result/dcsVecStep/readModPath l/dc/toks u64/pos
     let u64/p expectShortSid? /toks /pos u32:1963.
     set /p expectShortSid? /toks /p u32:310.
@@ -312,6 +379,7 @@ pub v/result/dcsVecStep/readModPath l/dc/toks u64/pos
 
 : Decodes a `Dc 260 Dc 262 <type> Dc 263 <esc> Dc 261` literal
 : payload.
+: @dc l8590099428
 pub v/result/dcsStep/readStringLitDcs l/dc/toks u64/pos
     immu u64/p0 expectShortSid? /toks /pos u32:260.
     immu u64/p1 expectShortSid? /toks /p0 u32:262.
@@ -341,6 +409,7 @@ pub v/result/dcsStep/readStringLitDcs l/dc/toks u64/pos
         }.
 
 : Decodes a `Dc 2245` `@EM3Syntax(...)` header.
+: @dc l8590099429
 pub v/result/em3HdrStep/readSyntaxHdr l/dc/toks u64/pos
     let u64/p expectShortSid? /toks /pos u32:2245.
     immu boolStep/sb readBoolTok? /toks /p.
@@ -367,6 +436,7 @@ pub v/result/em3HdrStep/readSyntaxHdr l/dc/toks u64/pos
         }.
 
 : Decodes a `Dc 6..7` / `Dc 2298` integer literal (`em3IntLit`).
+: @dc l8590099430
 pub v/result/em3IntStep/readEm3IntLit l/dc/toks u64/pos
     let u64/p /pos.
     let b/ctx false.
@@ -411,6 +481,7 @@ pub v/result/em3IntStep/readEm3IntLit l/dc/toks u64/pos
         }.
 
 : Decodes a `Dc 6..7` rational (`f345`) literal (`num/den`).
+: @dc l8590099431
 pub v/result/em3RatStep/readEm3RatLit l/dc/toks u64/pos
     let u64/p expectShortSid? /toks /pos u32:6.
     set /p expectShortSid? /toks /p u32:262.
@@ -450,6 +521,7 @@ pub v/result/em3RatStep/readEm3RatLit l/dc/toks u64/pos
         }.
 
 : Returns `true` iff `toks[pos]` starts a `Dc 6` `f345` rational.
+: @dc l8590099432
 pub v/b/isRatNumAt l/dc/toks u64/pos
     if ne shortSidAt /toks /pos } u32:6 } return false.
     if ne shortSidAt /toks wrapAdd /pos u64:1 } } u32:262
@@ -459,6 +531,7 @@ pub v/b/isRatNumAt l/dc/toks u64/pos
         case some dc/ft: eq dcFormatId /ft } u32:345.
 
 : Decodes a `Dc 310..311` list of `[em_type]` values.
+: @dc l8590099433
 pub v/result/em3TypeListStep/readTypeList l/dc/toks u64/pos
     let u64/p expectShortSid? /toks /pos u32:310.
     set /p expectShortSid? /toks /p u32:262.
@@ -479,6 +552,7 @@ pub v/result/em3TypeListStep/readTypeList l/dc/toks u64/pos
         }.
 
 : Decodes an optional `[em_type]` (`Dc 316` -> `none`).
+: @dc l8590099434
 pub v/result/em3OptTypeStep/readOptEm3Type l/dc/toks u64/pos
     if eq shortSidAt /toks /pos } u32:316
         return
@@ -495,6 +569,7 @@ pub v/result/em3OptTypeStep/readOptEm3Type l/dc/toks u64/pos
         }.
 
 : Decodes an `[em_type]` expression.
+: @dc l8590099435
 pub v/result/em3TypeStep/readEm3Type l/dc/toks u64/pos
     immu dc/head okOr? get /toks /pos } error:parseFailure.
     immu u32/sid shortSidAt /toks /pos.
@@ -615,6 +690,7 @@ pub v/result/em3TypeStep/readEm3Type l/dc/toks u64/pos
         }.
 
 : Decodes `Dc 300` union or `Dc 516` intersection type operands.
+: @dc l8590099436
 v/result/em3TypeStep/readCombineType l/dc/toks u64/pos b/isUnion
     if eq shortSidAt /toks /pos } u32:310
         immu em3TypeListStep/tl readTypeList? /toks /pos.
@@ -644,6 +720,7 @@ v/result/em3TypeStep/readCombineType l/dc/toks u64/pos b/isUnion
         }.
 
 : Decodes `Dc 2685..2686` function type body starting after `2685`.
+: @dc l8590099437
 v/result/em3TypeStep/readFnType l/dc/toks u64/pos
     let u64/p /pos.
     let buf/em3FnTypeParam/ps bufNew em3FnTypeParam: u64:4.
@@ -679,11 +756,13 @@ v/result/em3TypeStep/readFnType l/dc/toks u64/pos
         }.
 
 : Returns `true` iff `toks[pos]` begins an `em3_routine_mod`.
+: @dc l8590099438
 pub v/b/isRoutineModAt l/dc/toks u64/pos
     immu u32/sid shortSidAt /toks /pos.
     and ge /sid u32:2257 } le /sid u32:2264.
 
 : Decodes zero or more `[em3_routine_mod]` clauses.
+: @dc l8590099439
 pub v/result/em3ModListStep/readRoutineMods l/dc/toks u64/pos
     let u64/p /pos.
     let buf/em3RoutineMod/out bufNew em3RoutineMod: u64:2.
@@ -718,6 +797,7 @@ pub v/result/em3ModListStep/readRoutineMods l/dc/toks u64/pos
         structNew em3ModListStep: val: bufFreeze /out } nextPos: /p }.
 
 : Decodes zero or more `Dc 2265` generic type parameters.
+: @dc l8590099440
 pub v/result/em3GenListStep/readGenericParams l/dc/toks u64/pos
     let u64/p /pos.
     let buf/em3GenericParam/out bufNew em3GenericParam: u64:2.
@@ -736,6 +816,7 @@ pub v/result/em3GenListStep/readGenericParams l/dc/toks u64/pos
         structNew em3GenListStep: val: bufFreeze /out } nextPos: /p }.
 
 : Decodes a `Dc 2285` binding slot.
+: @dc l8590099441
 pub v/result/em3SlotStep/readBindSlot l/dc/toks u64/pos
     let u64/p expectShortSid? /toks /pos u32:2285.
     immu em3SigilStep/md readSigilMode? /toks /p.
@@ -762,6 +843,7 @@ pub v/result/em3SlotStep/readBindSlot l/dc/toks u64/pos
         }.
 
 : Decodes a `Dc 2292` scoped item reference (`Base::Member`).
+: @dc l8590099442
 pub v/result/em3ScopedStep/readScopedRef l/dc/toks u64/pos
     let u64/p expectShortSid? /toks /pos u32:2292.
     let b/isSup false.
@@ -797,6 +879,7 @@ pub v/result/em3ScopedStep/readScopedRef l/dc/toks u64/pos
         }.
 
 : Decodes an `[em3_pattern]` (`em3Pat`).
+: @dc l8590099443
 pub v/result/em3PatStep/readEm3Pat l/dc/toks u64/pos
     immu u32/sid shortSidAt /toks /pos.
     immu u64/p1 wrapAdd /pos u64:1.
@@ -892,6 +975,7 @@ pub v/result/em3PatStep/readEm3Pat l/dc/toks u64/pos
     result/em3PatStep:err error:parseFailure.
 
 : Decodes a `Dc 260..261` string, `dcs`, or `dc` scalar pattern.
+: @dc l8590099444
 v/result/em3PatStep/readLitPat l/dc/toks u64/pos
     immu u32/tySid shortSidAt /toks wrapAdd /pos u64:2.
     immu dcsStep/st readStringLitDcs? /toks /pos.
@@ -913,6 +997,7 @@ v/result/em3PatStep/readLitPat l/dc/toks u64/pos
         }.
 
 : Decodes a `Dc 2215..2216` tuple pattern starting after `2215`.
+: @dc l8590099445
 v/result/em3PatStep/readTuplePat l/dc/toks u64/pos
     immu u64Step/ln readDcNumberU64? /toks /pos.
     let u64/p field /ln nextPos:.
@@ -934,6 +1019,7 @@ v/result/em3PatStep/readTuplePat l/dc/toks u64/pos
         }.
 
 : Decodes a `Dc 2311..2312` constructor/struct pattern after `2311`.
+: @dc l8590099446
 v/result/em3PatStep/readCtorPat l/dc/toks u64/pos
     let u64/p /pos.
     let option/em3Type/ht option/em3Type:none.
@@ -987,6 +1073,7 @@ v/result/em3PatStep/readCtorPat l/dc/toks u64/pos
         }.
 
 : Decodes a `Dc 2313..2314` sequence pattern starting after `2313`.
+: @dc l8590099447
 v/result/em3PatStep/readSeqPat l/dc/toks u64/pos
     let u64/p /pos.
     let buf/em3SeqPatItem/its bufNew em3SeqPatItem: u64:4.

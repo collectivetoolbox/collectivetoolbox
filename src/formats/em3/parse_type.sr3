@@ -47,60 +47,92 @@ use std/formats/em3/strict_token:
 }.
 
 : Parser result carrying an [`em3Type`] and next token index.
+: @dc l8590098836
 pub struct pTypeStep:
+    : @dc l8590099774
     em3Type/val.
+    : @dc l8590099775
     u64/pos.
 
 : Fallible type parse result.
+: @dc l8590098837
 pub enum pTypeRes:
+    : @dc l8590099777
     pTypeStep/ok.
+    : @dc l8590099778
     em3Diag/err.
 
 : Parser result carrying `l/em3GenericParam` and next token index.
+: @dc l8590098838
 pub struct pGenStep:
+    : @dc l8590099779
     l/em3GenericParam/val.
+    : @dc l8590099780
     u64/pos.
 
 : Fallible generic-parameter list parse result.
+: @dc l8590098839
 pub enum pGenRes:
+    : @dc l8590099782
     pGenStep/ok.
+    : @dc l8590099783
     em3Diag/err.
 
 : Parser result carrying `l/em3RoutineMod` and next token index.
+: @dc l8590098840
 pub struct pModsStep:
+    : @dc l8590099784
     l/em3RoutineMod/val.
+    : @dc l8590099785
     u64/pos.
 
 : Fallible routine-modifier list parse result.
+: @dc l8590098841
 pub enum pModsRes:
+    : @dc l8590099787
     pModsStep/ok.
+    : @dc l8590099788
     em3Diag/err.
 
 : Parser result carrying an [`em3Pat`] and next token index.
+: @dc l8590098842
 pub struct pPatStep:
+    : @dc l8590099789
     em3Pat/val.
+    : @dc l8590099790
     u64/pos.
 
 : Fallible pattern parse result.
+: @dc l8590098843
 pub enum pPatRes:
+    : @dc l8590099792
     pPatStep/ok.
+    : @dc l8590099793
     em3Diag/err.
 
 : Parser result carrying an [`em3BindSlot`] and next token index.
+: @dc l8590098844
 pub struct pSlotStep:
+    : @dc l8590099794
     em3BindSlot/val.
+    : @dc l8590099795
     u64/pos.
 
 : Fallible binding-slot parse result.
+: @dc l8590098845
 pub enum pSlotRes:
+    : @dc l8590099797
     pSlotStep/ok.
+    : @dc l8590099798
     em3Diag/err.
 
 : Helper returning a [`pTypeRes`] diagnostic at `pos`.
+: @dc l8590099799
 v/pTypeRes/errTypeAt l/sTok/toks u64/pos em3DiagKind/k
     pTypeRes:err makeDiag /k field tokAt /toks /pos } span:.
 
 : Returns `toks[pos]` or synthetic EOF token.
+: @dc l8590099800
 pub v/sTok/tokAt l/sTok/toks u64/pos
     match get /toks /pos
         case some sTok/t: /t.
@@ -108,18 +140,21 @@ pub v/sTok/tokAt l/sTok/toks u64/pos
 
 : Returns `true` iff `toks[pos]` is an `ident` matching `kw`
 : case-insensitively.
+: @dc l8590099801
 pub v/b/isKwAt l/sTok/toks u64/pos l/u8/kw
     match field tokAt /toks /pos } kind:
         case ident dcs/nm: dcsEqAsciiIgnoreCase /nm /kw.
         else false.
 
 : Returns `true` iff `toks[pos]` is `ident` `"_"` (wildcard).
+: @dc l8590099802
 pub v/b/isWildAt l/sTok/toks u64/pos
     isKwAt /toks /pos b"_".
 
 : Maps a primitive EM3 type name (`bool`, `u8`..`i128`, `int`, `rat`,
 : `dc`, `dcs`, `s`, `void`, `never`, `error`, `Node`, `Eq`, `Ord`,
 : `Drop`) to its canonical Dc, or `none`.
+: @dc l8590099803
 pub v/option/dc/primTypeDc dcs/nm
     if dcsEqAsciiIgnoreCase /nm b"bool"
         return option/dc:some /fmtBoolean.
@@ -168,6 +203,7 @@ pub v/option/dc/primTypeDc dcs/nm
     option/dc:none.
 
 : Parses an EM3 static type (T4: `A | B` union or `fn(...)`).
+: @dc l8590099804
 pub v/pTypeRes/parseType l/sTok/toks u64/pos
     if isKwAt /toks /pos b"fn" } return parseFnType /toks /pos.
     immu pTypeStep/first
@@ -201,6 +237,7 @@ pub v/pTypeRes/parseType l/sTok/toks u64/pos
 
 : Parses T3 conjoined constraint / trait intersection (`A & B` / `A +
 : B`).
+: @dc l8590099805
 v/pTypeRes/parseInterType l/sTok/toks u64/pos
     immu pTypeStep/first
         match parsePostfixType /toks /pos
@@ -233,6 +270,7 @@ v/pTypeRes/parseInterType l/sTok/toks u64/pos
         }.
 
 : Parses T1 primary type plus tight `[]` and `[N]` suffixes.
+: @dc l8590099806
 v/pTypeRes/parsePostfixType l/sTok/toks u64/pos
     immu pTypeStep/base
         match parseAtomType /toks /pos
@@ -287,6 +325,7 @@ v/pTypeRes/parsePostfixType l/sTok/toks u64/pos
 
 : Parses an atomic type: primitive, tuple `(A, B)`, `(T)`, or generic
 : `Name/<T1, T2>`.
+: @dc l8590099807
 v/pTypeRes/parseAtomType l/sTok/toks u64/pos
     immu sTok/tk tokAt /toks /pos.
     immu em3Span/sp field /tk span:.
@@ -394,6 +433,7 @@ v/pTypeRes/parseAtomType l/sTok/toks u64/pos
         else pTypeRes:err makeDiag em3DiagKind:expectedType } /sp.
 
 : Parses `Name/<T1, T2>` starting after `/<`.
+: @dc l8590099808
 v/pTypeRes/parseGenericTypeApp l/sTok/toks dcs/nm em3Span/sp u64/pos
     let u64/p /pos.
     let buf/em3Type/args bufNew em3Type: u64:4.
@@ -500,6 +540,7 @@ v/pTypeRes/parseGenericTypeApp l/sTok/toks dcs/nm em3Span/sp u64/pos
         }.
 
 : Parses `fn(params...): Ret [mods...]`.
+: @dc l8590099809
 v/pTypeRes/parseFnType l/sTok/toks u64/pos
     immu em3Span/sp field tokAt /toks /pos } span:.
     let u64/p wrapAdd /pos u64:1.
@@ -582,6 +623,7 @@ v/pTypeRes/parseFnType l/sTok/toks u64/pos
         }.
 
 : Parses optional `/<T: Bound, U>` generic parameter list.
+: @dc l8590099810
 pub v/pGenRes/parseGenericParams l/sTok/toks u64/pos
     match field tokAt /toks /pos } kind:
         case slashLt: nop.
@@ -638,6 +680,7 @@ pub v/pGenRes/parseGenericParams l/sTok/toks u64/pos
 
 : Parses trailing routine/fn-type modifier clauses (`throws E`,
 : `impure with ...`, `noalloc`, `conststack`, `halts`).
+: @dc l8590099811
 pub v/pModsRes/parseRoutineMods l/sTok/toks u64/pos
     let u64/p /pos.
     let buf/em3RoutineMod/out bufNew em3RoutineMod: u64:2.
@@ -694,6 +737,7 @@ pub v/pModsRes/parseRoutineMods l/sTok/toks u64/pos
     pModsRes:ok structNew pModsStep: val: bufFreeze /out } pos: /p }.
 
 : Parses a sigiled binding slot (`[Type] $x | &x | &mut x | _`).
+: @dc l8590099812
 pub v/pSlotRes/parseBindSlot l/sTok/toks u64/pos
     immu sTok/tk0 tokAt /toks /pos.
     let u64/p /pos.
@@ -815,6 +859,7 @@ pub v/pSlotRes/parseBindSlot l/sTok/toks u64/pos
                     field /tk1 span:.
 
 : Parses an EM3 match pattern (`em3Pat`).
+: @dc l8590099813
 pub v/pPatRes/parsePat l/sTok/toks u64/pos
     immu sTok/tk tokAt /toks /pos.
     immu em3Span/sp field /tk span:.
@@ -943,6 +988,7 @@ pub v/pPatRes/parsePat l/sTok/toks u64/pos
         else pPatRes:err makeDiag em3DiagKind:unexpectedToken } /sp.
 
 : Parses `(p1, p2, ...)` tuple pattern starting after `(`.
+: @dc l8590099814
 v/pPatRes/parseTuplePat l/sTok/toks u64/pos em3Span/sp
     let u64/p /pos.
     let buf/em3Pat/ps bufNew em3Pat: u64:4.
@@ -976,6 +1022,7 @@ v/pPatRes/parseTuplePat l/sTok/toks u64/pos em3Span/sp
                     field tokAt /toks /p } span:.
 
 : Parses `[p1, ...$rest, p2]` sequence pattern starting after `[`.
+: @dc l8590099815
 v/pPatRes/parseSeqPat l/sTok/toks u64/pos em3Span/sp
     let u64/p /pos.
     let buf/em3SeqPatItem/its bufNew em3SeqPatItem: u64:4.
@@ -1036,6 +1083,7 @@ v/pPatRes/parseSeqPat l/sTok/toks u64/pos em3Span/sp
                     field tokAt /toks /p } span:.
 
 : Parses `Enum::Var[(...)]` or `Ctor(...)` constructor/struct pattern.
+: @dc l8590099816
 v/pPatRes/parseNamedPat l/sTok/toks dcs/nm em3Span/sp u64/pos
     let u64/p /pos.
     let option/em3ScopedRef/hs option/em3ScopedRef:none.

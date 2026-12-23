@@ -38,6 +38,7 @@ use std/formats/em3/lower_ir:
 
 : Extracts the root local variable name from a place expression
 : (`$x`, `$x.f`, `$x.0`, `&mut $x`, `& $x`).
+: @dc l8590099553
 pub v/option/s/extractPlaceRoot em3Expr/e
     match field /e kind:
         case valRef em3Sym/sym: option/s:some symToS /sym.
@@ -62,6 +63,7 @@ pub v/option/s/extractPlaceRoot em3Expr/e
 : Returns `true` iff `e` is an explicit `&mut <place>` borrow
 : expression
 : (`Dc 2288`).
+: @dc l8590099554
 pub v/b/isMutBorrowExpr em3Expr/e
     match field /e kind:
         case unary em3UnaryData/ud:
@@ -71,6 +73,7 @@ pub v/b/isMutBorrowExpr em3Expr/e
 
 : Returns `true` iff `e` is an explicit `& <place>` shared borrow
 : expression (`Dc 2287`).
+: @dc l8590099555
 pub v/b/isSharedBorrowExpr em3Expr/e
     match field /e kind:
         case unary em3UnaryData/ud:
@@ -81,6 +84,7 @@ pub v/b/isSharedBorrowExpr em3Expr/e
 : Verifies Gate G9 borrow exclusivity across call arguments: no two
 : `&mut` arguments (or `&mut` and `&` arguments) may alias the same
 : root local variable.
+: @dc l8590099556
 pub v/result/b/checkDisjointBorrows l/em3CallArg/args
     let l/s/mutRoots l/s: }.
     let l/s/allRoots l/s: }.
@@ -107,6 +111,7 @@ pub v/result/b/checkDisjointBorrows l/em3CallArg/args
 
 : Lowers an `O(1)` CoW `.pop()` on root variable `varName` (slices
 : `0..len-1` in `O(1)` via StageR `Dc 2564`).
+: @dc l8590099557
 pub v/srExpr/lowerCowPop s/varName
     srSetE /varName
         srTernaryE u32:2564
@@ -118,6 +123,7 @@ pub v/srExpr/lowerCowPop s/varName
 
 : Lowers an `O(1)` CoW `.shift()` on root variable `varName` (slices
 : `1..len` in `O(1)` via StageR `Dc 2564`).
+: @dc l8590099558
 pub v/srExpr/lowerCowShift s/varName
     srSetE /varName
         srTernaryE u32:2564
@@ -127,10 +133,12 @@ pub v/srExpr/lowerCowShift s/varName
 
 : Lowers a CoW `.append(other)` on root variable `varName` via
 : `Dc 2546` (`concat`).
+: @dc l8590099559
 pub v/srExpr/lowerCowAppend s/varName srExpr/other
     srSetE /varName srBinaryE u32:2546 srValRef /varName } /other.
 
 : Lowers a CoW `.prepend(other)` on root variable `varName` via
 : `Dc 2546` (`concat`).
+: @dc l8590099560
 pub v/srExpr/lowerCowPrepend s/varName srExpr/other
     srSetE /varName srBinaryE u32:2546 /other srValRef /varName.
