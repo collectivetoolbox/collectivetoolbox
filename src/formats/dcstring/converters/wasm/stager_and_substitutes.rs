@@ -1105,16 +1105,32 @@ pub(crate) fn maybe_hydrate_substitute_wasm_sha256_for_stagel_input(
                     defining_node_id: 0,
                     kind,
                 };
-                if matches!(
-                    lookup_graph_target_substitute_any_backend(sg, &cand_target),
-                    Ok(Some(_))
-                ) {
+                if let Ok(Some(desc)) =
+                    lookup_graph_target_substitute_any_backend(sg, &cand_target)
+                {
                     IN_HYDRATION.with(|f| f.set(true));
                     let _guard = HydrationGuard;
                     let _ = compile_system_substitute_target_wasm_bytes(
                         &cand_target,
                         resolver,
                     );
+                    if matches!(
+                        cand_target.kind,
+                        SystemWasmSubstituteTargetKind::StageLRoutineBytes
+                    ) && let Ok(Some(alt_wasm)) =
+                        super::bootstrap_bundler::compile_primary_bundled_seed_stagel_routine_wasm_bytes_if_applicable(
+                            DcChar::from_u128(cand_gid),
+                            sg,
+                            resolver,
+                        )
+                    {
+                        let alt_sha256: [u8; 32] =
+                            Sha256::digest(&alt_wasm).into();
+                        ctb_wasm_substitute_rt::register_substitute_wasm_sha256_alias(
+                            desc,
+                            alt_sha256,
+                        );
+                    }
                     break;
                 }
             }

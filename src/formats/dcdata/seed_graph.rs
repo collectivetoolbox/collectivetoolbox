@@ -405,42 +405,79 @@ pub struct SeedGraphIndex {
     pub(crate) pure_bundled_snapshot: std::sync::OnceLock<bool>,
 }
 
+pub(crate) fn hash_dc_shorthand_slice_u64(tokens: &[DcShorthand]) -> u64 {
+    const FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
+    const FNV_PRIME: u64 = 0x0100_0000_01b3;
+    let mut h = FNV_OFFSET;
+    for &tok in tokens {
+        let (tag, payload): (u64, u128) = match tok {
+            DcShorthand::Short(v) => (1, u128::from(v)),
+            // Reason for fallback: usize always fits in u128 on all supported targets.
+            DcShorthand::Format(v) => (2, u128::try_from(v).unwrap_or(0)),
+            DcShorthand::Unicode(v) => (3, u128::from(v)),
+            DcShorthand::Long(v) => (4, v),
+            DcShorthand::Local(v) => (5, v),
+        };
+        h = (h ^ tag).wrapping_mul(FNV_PRIME);
+        for byte in payload.to_le_bytes() {
+            h = (h ^ u64::from(byte)).wrapping_mul(FNV_PRIME);
+        }
+    }
+    h
+}
+
 #[derive(Debug, Clone)]
 pub(crate) struct RawNodePostingIndex {
-    /// Exact verbatim token slice -> all node IDs in ascending `node.id` order (active or inactive).
-    pub(crate) by_exact_tokens: HashMap<Vec<DcShorthand>, Vec<u128>>,
+    /// 64-bit FNV-1a token-slice hash -> `(representative_node_index, sorted_node_ids)`.
+    pub(crate) by_token_hash: HashMap<u64, Box<[(u32, Box<[u128]>)]>>,
     /// Distinct token occurring anywhere in `node.tokens` -> sorted ascending indices into `nodes`.
-    pub(crate) by_token: HashMap<DcShorthand, Vec<u32>>,
+    pub(crate) by_token: HashMap<DcShorthand, Box<[u32]>>,
 }
 
 impl RawNodePostingIndex {
     fn build(nodes: &[GraphNode]) -> Self {
-        let mut by_exact_tokens: HashMap<Vec<DcShorthand>, Vec<u128>> =
+        let mut raw_hash_buckets: HashMap<u64, Vec<(u32, Vec<u128>)>> =
             HashMap::with_capacity(nodes.len());
-        let mut by_token: HashMap<DcShorthand, Vec<u32>> = HashMap::new();
+        let mut raw_by_token: HashMap<DcShorthand, Vec<u32>> = HashMap::new();
         for (idx, node) in nodes.iter().enumerate() {
-            by_exact_tokens
-                .entry(node.tokens.clone())
-                .or_default()
-                .push(node.id);
             let Ok(idx_u32) = u32::try_from(idx) else {
                 continue;
             };
+            let h = hash_dc_shorthand_slice_u64(&node.tokens);
+            let bucket = raw_hash_buckets.entry(h).or_default();
+            if let Some((_, ids)) = bucket.iter_mut().find(|(rep_idx, _)| {
+                usize::try_from(*rep_idx)
+                    .ok()
+                    .and_then(|i| nodes.get(i))
+                    .is_some_and(|rep| rep.tokens == node.tokens)
+            }) {
+                ids.push(node.id);
+            } else {
+                bucket.push((idx_u32, vec![node.id]));
+            }
             for &tok in &node.tokens {
-                let list = by_token.entry(tok).or_default();
+                let list = raw_by_token.entry(tok).or_default();
                 if list.last().copied() != Some(idx_u32) {
                     list.push(idx_u32);
                 }
             }
         }
-        for ids in by_exact_tokens.values_mut() {
-            ids.shrink_to_fit();
-        }
-        for idxs in by_token.values_mut() {
-            idxs.shrink_to_fit();
-        }
+        let by_token_hash = raw_hash_buckets
+            .into_iter()
+            .map(|(h, bucket)| {
+                let boxed_bucket: Box<[(u32, Box<[u128]>)]> = bucket
+                    .into_iter()
+                    .map(|(rep_idx, ids)| (rep_idx, ids.into_boxed_slice()))
+                    .collect();
+                (h, boxed_bucket)
+            })
+            .collect();
+        let by_token = raw_by_token
+            .into_iter()
+            .map(|(tok, idxs)| (tok, idxs.into_boxed_slice()))
+            .collect();
         Self {
-            by_exact_tokens,
+            by_token_hash,
             by_token,
         }
     }

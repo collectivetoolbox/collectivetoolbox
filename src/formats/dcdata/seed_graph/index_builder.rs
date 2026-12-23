@@ -1074,16 +1074,25 @@ impl SeedGraphIndex {
         tokens: &[DcShorthand],
         max_pin: Option<u128>,
     ) -> &[u128] {
-        let Some(ids) = self.raw_posting_index().by_exact_tokens.get(tokens)
+        let h = hash_dc_shorthand_slice_u64(tokens);
+        let Some(bucket) = self.raw_posting_index().by_token_hash.get(&h)
         else {
+            return &[];
+        };
+        let Some((_, ids)) = bucket.iter().find(|&&(rep_idx, _)| {
+            usize::try_from(rep_idx)
+                .ok()
+                .and_then(|i| self.nodes.get(i))
+                .is_some_and(|n| n.tokens.as_slice() == tokens)
+        }) else {
             return &[];
         };
         if let Some(pin_id) = self.effective_raw_max_pin(max_pin) {
             let cutoff = ids.partition_point(|&id| id <= pin_id);
             // Reason for fallback: partition_point always returns an index in 0..=ids.len().
-            return ids.get(..cutoff).unwrap_or(ids.as_slice());
+            return ids.get(..cutoff).unwrap_or(ids);
         }
-        ids.as_slice()
+        ids
     }
 
     /// Returns all raw node IDs (sorted ascending) whose verbatim token slice equals `tokens`.
@@ -1147,7 +1156,7 @@ impl SeedGraphIndex {
             let Some(list) = raw_idx.by_token.get(&tok) else {
                 return Vec::new();
             };
-            posting_lists.push(list.as_slice());
+            posting_lists.push(list);
         }
         posting_lists.sort_by_key(|list| list.len());
         let Some((&shortest, others)) = posting_lists.split_first() else {

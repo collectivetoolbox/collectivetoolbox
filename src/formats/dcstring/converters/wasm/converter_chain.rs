@@ -399,6 +399,33 @@ fn run_active_converter_step_on_dc_slice_inner(
                             &compiled_converter_wasm,
                             resolver,
                         )?);
+                    #[cfg(any(test, feature = "wasm-substitutes"))]
+                    if let Ok(subject_gid) = step.subject.to_global_id() {
+                        let sub_target =
+                            ctb_formats_dcdata::seed_graph::SystemWasmSubstituteTarget {
+                                subject: step.subject,
+                                global_id: subject_gid,
+                                defining_node_id: 0,
+                                kind: ctb_formats_dcdata::seed_graph::SystemWasmSubstituteTargetKind::StageLConverter {
+                                    src: step.src,
+                                    dst: step.dst,
+                                },
+                            };
+                        if let Ok(Some(desc)) =
+                            lookup_graph_target_substitute_any_backend(
+                                sg,
+                                &sub_target,
+                            )
+                        {
+                            let wasm_sha256: [u8; 32] =
+                                sha2::Sha256::digest(assembled_bytes.as_slice())
+                                    .into();
+                            ctb_wasm_substitute_rt::register_substitute_wasm_sha256_alias(
+                                desc,
+                                wasm_sha256,
+                            );
+                        }
+                    }
                     if let (Some(b), Some(a)) = (before_snap, after_snap) {
                         let compile_instructions = a
                             .total_instructions_executed

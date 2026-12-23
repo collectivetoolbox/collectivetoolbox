@@ -36,9 +36,10 @@ pub struct DatasetRuleResolver {
         Option<std::sync::Arc<crate::seed_graph::SeedGraphIndex>>,
     pub(crate) rules: HashMap<CharTarget, DcSyntaxRule>,
     pub(crate) named_types: HashMap<String, SyntaxPattern>,
-    pub(crate) script_chars: HashMap<String, HashSet<u128>>,
+    pub(crate) script_chars: HashMap<String, std::sync::Arc<HashSet<u128>>>,
     pub(crate) all_script_tokens: HashSet<u128>,
-    pub(crate) script_query_index: HashMap<String, HashSet<u128>>,
+    pub(crate) script_query_index:
+        HashMap<String, std::sync::Arc<HashSet<u128>>>,
     pub(crate) closing_delimiters: HashMap<u128, CharTarget>,
     pub(crate) opener_to_closer: HashMap<CharTarget, u128>,
     pub(crate) deprecated_targets: HashMap<CharTarget, Option<CharTarget>>,
@@ -50,6 +51,9 @@ pub struct DatasetRuleResolver {
     pub(crate) semantic_equivalents: HashMap<u128, HashSet<u128>>,
     pub(crate) opaque_containers: HashSet<u128>,
     pub(crate) canonical_map: HashMap<u128, u128>,
+    pub(crate) non_identity_canonical_bounds: Option<(u128, u128)>,
+    pub(crate) short_dc_non_identity_canonical_bits: [[u64; 32]; 2],
+    pub(crate) semantic_equiv_key_bounds: Option<(u128, u128)>,
     pub(crate) unicode_text_mappings: HashMap<u128, (String, bool)>,
     pub(crate) unicode_to_short_dc_by_first_cp:
         HashMap<u128, Vec<(Vec<u128>, u128)>>,
@@ -275,7 +279,46 @@ impl DatasetRuleResolver {
     pub fn add_script_char(&mut self, script: String, token: u128) {
         self.all_script_tokens.insert(token);
         self.script_query_index.clear();
-        self.script_chars.entry(script).or_default().insert(token);
+        std::sync::Arc::make_mut(self.script_chars.entry(script).or_default())
+            .insert(token);
+    }
+
+    pub(crate) fn record_canonical_mapping_fast_index(
+        &mut self,
+        member: u128,
+        canonical: u128,
+    ) {
+        if member == canonical {
+            return;
+        }
+        self.non_identity_canonical_bounds =
+            Some(match self.non_identity_canonical_bounds {
+                Some((lo, hi)) => (lo.min(member), hi.max(member)),
+                None => (member, member),
+            });
+        if let Some(short_off) = member.checked_sub(0x0011_0000)
+            && let Ok(off_u16) = u16::try_from(short_off)
+            && off_u16 < 4096
+        {
+            let half = usize::from(off_u16.wrapping_shr(11));
+            let word = usize::from(off_u16.wrapping_shr(6) & 31);
+            let mask = 1u64.wrapping_shl(u32::from(off_u16 & 63));
+            if let Some(slot) = self
+                .short_dc_non_identity_canonical_bits
+                .get_mut(half)
+                .and_then(|arr| arr.get_mut(word))
+            {
+                *slot |= mask;
+            }
+        }
+    }
+
+    pub(crate) fn record_semantic_equiv_key(&mut self, key: u128) {
+        self.semantic_equiv_key_bounds =
+            Some(match self.semantic_equiv_key_bounds {
+                Some((lo, hi)) => (lo.min(key), hi.max(key)),
+                None => (key, key),
+            });
     }
 
     pub(crate) fn rebuild_script_index(&mut self) {
@@ -322,16 +365,31 @@ impl DatasetRuleResolver {
             }
         }
         for query in candidate_queries {
-            let mut union_set = HashSet::new();
-            let mut any_name_matched = false;
+            let mut single_match: Option<&std::sync::Arc<HashSet<u128>>> = None;
+            let mut multi_union: Option<HashSet<u128>> = None;
             for (name, set) in &self.script_chars {
-                if script_name_matches_query(name, &query) {
-                    any_name_matched = true;
+                if !script_name_matches_query(name, &query) {
+                    continue;
+                }
+                if let Some(ref mut union_set) = multi_union {
                     union_set.extend(set.iter().copied());
+                } else if let Some(first_set) = single_match.take() {
+                    let mut union_set = HashSet::with_capacity(
+                        first_set.len().saturating_add(set.len()),
+                    );
+                    union_set.extend(first_set.iter().copied());
+                    union_set.extend(set.iter().copied());
+                    multi_union = Some(union_set);
+                } else {
+                    single_match = Some(set);
                 }
             }
-            if any_name_matched {
-                self.script_query_index.insert(query, union_set);
+            if let Some(union_set) = multi_union {
+                self.script_query_index
+                    .insert(query, std::sync::Arc::new(union_set));
+            } else if let Some(shared_set) = single_match {
+                self.script_query_index
+                    .insert(query, std::sync::Arc::clone(shared_set));
             }
         }
     }
@@ -354,9 +412,12 @@ impl DatasetRuleResolver {
     ) {
         self.has_built_splice_triggers = false;
         self.canonical_map.insert(alias_token, canonical_token);
-        self.canonical_map
+        self.record_canonical_mapping_fast_index(alias_token, canonical_token);
+        let canon_entry = *self
+            .canonical_map
             .entry(canonical_token)
             .or_insert(canonical_token);
+        self.record_canonical_mapping_fast_index(canonical_token, canon_entry);
         // Reason for fallback: when canonical_token has no prior equivalence group, initialize a singleton set containing canonical_token.
         let mut group = self
             .semantic_equivalents
@@ -365,6 +426,7 @@ impl DatasetRuleResolver {
             .unwrap_or_else(|| HashSet::from([canonical_token]));
         group.insert(alias_token);
         for &member in &group {
+            self.record_semantic_equiv_key(member);
             self.semantic_equivalents.insert(member, group.clone());
         }
     }
@@ -949,6 +1011,8 @@ impl DatasetRuleResolver {
 
             for &member in members {
                 self.canonical_map.insert(member, canonical);
+                self.record_canonical_mapping_fast_index(member, canonical);
+                self.record_semantic_equiv_key(member);
                 self.semantic_equivalents.insert(member, members.clone());
             }
         }
@@ -1116,8 +1180,9 @@ impl DatasetRuleResolver {
         for members in &components {
             for set in self.script_chars.values_mut() {
                 if members.iter().any(|m| set.contains(m)) {
+                    let mutable_set = std::sync::Arc::make_mut(set);
                     for &m in members {
-                        set.insert(m);
+                        mutable_set.insert(m);
                     }
                 }
             }

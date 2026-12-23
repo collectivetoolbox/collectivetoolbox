@@ -1050,7 +1050,30 @@ impl SyntaxRuleResolver for DatasetRuleResolver {
             .is_some_and(|supers| supers.contains(&canon_super))
     }
 
+    #[inline]
     fn canonical_token(&self, token: u128) -> u128 {
+        let Some((min_k, max_k)) = self.non_identity_canonical_bounds else {
+            return token;
+        };
+        if token < min_k || token > max_k {
+            return token;
+        }
+        if let Some(short_off) = token.checked_sub(0x0011_0000)
+            && let Ok(off_u16) = u16::try_from(short_off)
+            && off_u16 < 4096
+        {
+            let half = usize::from(off_u16.wrapping_shr(11));
+            let word = usize::from(off_u16.wrapping_shr(6) & 31);
+            let mask = 1u64.wrapping_shl(u32::from(off_u16 & 63));
+            if self
+                .short_dc_non_identity_canonical_bits
+                .get(half)
+                .and_then(|arr| arr.get(word))
+                .is_some_and(|&bits| (bits & mask) == 0)
+            {
+                return token;
+            }
+        }
         // Reason for fallback: tokens not present in canonical_map are self-canonical.
         self.canonical_map.get(&token).copied().unwrap_or(token)
     }
@@ -1085,17 +1108,29 @@ impl SyntaxRuleResolver for DatasetRuleResolver {
         None
     }
 
+    #[inline]
     fn is_equivalent_to(&self, token: u128, canonical: u128) -> bool {
         if token == canonical {
             return true;
         }
         let c1 = self.canonical_token(token);
         let c2 = self.canonical_token(canonical);
-        c1 == c2
-            || self
-                .semantic_equivalents
-                .get(&canonical)
-                .is_some_and(|members| members.contains(&token))
+        if c1 == c2 {
+            return true;
+        }
+        let Some((min_k, max_k)) = self.semantic_equiv_key_bounds else {
+            return false;
+        };
+        if canonical < min_k
+            || canonical > max_k
+            || token < min_k
+            || token > max_k
+        {
+            return false;
+        }
+        self.semantic_equivalents
+            .get(&canonical)
+            .is_some_and(|members| members.contains(&token))
     }
 
     fn resolve_rule(&self, target: &CharTarget) -> Option<&DcSyntaxRule> {
