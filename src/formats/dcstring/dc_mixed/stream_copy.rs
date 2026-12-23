@@ -1131,7 +1131,9 @@ pub fn validate_and_copy_dcmm_stream_with_options<
                             let dst_char_slice = if is_v1 {
                                 let dctf_len =
                                     encode_dctf_buf(&mut dctf_buf, val);
-                                dctf_buf.get(..dctf_len).unwrap_or(src_char)
+                                dctf_buf.get(..dctf_len).context(
+                                    "Invalid DCTF encoded byte length",
+                                )?
                             } else {
                                 src_char
                             };

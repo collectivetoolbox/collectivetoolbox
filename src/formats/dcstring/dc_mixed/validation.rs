@@ -105,10 +105,11 @@ impl DcMixedTailState {
         s: &str,
         resolver: &dyn crate::SyntaxRuleResolver,
     ) -> Result<(), DcMixedError> {
-        let Some(first_char) = s.chars().next() else {
+        let (&[first_byte, ..], Some(first_char)) =
+            (s.as_bytes(), s.chars().next())
+        else {
             return Ok(());
         };
-        let first_byte = s.as_bytes().first().copied().unwrap_or(0);
         if matches!(*self, Self::PendingUnescapedDc203 { .. }) {
             self.advance_char(
                 str_offset,
@@ -136,10 +137,9 @@ impl DcMixedTailState {
         }
         let mut rel = 0usize;
         while rel < raw.len() {
-            let Some(rem) = raw.get(rel..) else {
+            let Some(rem @ &[first_byte, ..]) = raw.get(rel..) else {
                 break;
             };
-            let first_byte = rem.first().copied().unwrap_or(0);
             let Some((val, char_len)) = decode_dctf_buf(rem) else {
                 return Err(DcMixedError::InvalidUtf8e128 {
                     offset: base_offset.saturating_add(rel),
@@ -627,7 +627,9 @@ fn validate_dcmst_with_policy_and_mode(
             tail_state.advance_binary_frame(offset)?;
             offset = validate_encapsulation_region(bytes, offset, policy)?;
         } else {
-            let first_byte = slice.first().copied().unwrap_or(0);
+            let &[first_byte, ..] = slice else {
+                break;
+            };
             let Some((val, char_len)) = decode_dctf_buf(slice) else {
                 return Err(DcMixedError::InvalidUtf8e128 {
                     offset,

@@ -163,7 +163,12 @@ fn collect_lang_files_recursive(
             if dir == root
                 && matches!(
                     name,
-                    "target" | "built" | "vendor" | "node_modules" | "ci-logs"
+                    "target"
+                        | "built"
+                        | "vendor"
+                        | "node_modules"
+                        | "ci-logs"
+                        | "old"
                 )
             {
                 continue;

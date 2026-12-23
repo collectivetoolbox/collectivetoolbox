@@ -1206,7 +1206,7 @@ impl DcMstring {
         let dc = ch.into();
         let mut buf = [0u8; 24];
         let n = encode_dctf_buf(&mut buf, dc.0);
-        let first_byte = buf.first().copied().unwrap_or(0);
+        let [first_byte, ..] = buf;
         let char_offset = self.inner.len();
         self.ensure_tail_state()?.advance_char(
             char_offset,
@@ -1235,7 +1235,7 @@ impl DcMstring {
         let dc = ch.into();
         let mut buf = [0u8; 24];
         let n = encode_dctf_buf(&mut buf, dc.0);
-        let first_byte = buf.first().copied().unwrap_or(0);
+        let [first_byte, ..] = buf;
         let resolver = ctb_formats_dcdata::syntax::default_syntax_resolver();
         let char_offset = self.inner.len();
         match self.ensure_tail_state() {

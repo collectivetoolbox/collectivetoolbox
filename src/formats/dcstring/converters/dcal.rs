@@ -700,6 +700,9 @@ pub fn ctbnbdl4_to_dcmstring_with_options(
             "Input bytes do not start with valid CTBNBDL\\x04 magic header"
         );
     }
+    // Reason for fallback: permissive best-effort mode intentionally attempts
+    // decoding raw headerless or magic-corrupted DcMixed3 bytes when none of
+    // the CTBNBDL v1-v4 magic prefixes are present, emitting a warning below.
     let payload = bytes
         .strip_prefix(&CTBNBDL_MAGIC_V3)
         .or_else(|| bytes.strip_prefix(&CTBNBDL_MAGIC_V2))

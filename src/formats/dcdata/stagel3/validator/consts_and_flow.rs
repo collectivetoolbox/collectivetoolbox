@@ -420,7 +420,9 @@ impl<'a> ModuleValidator<'a> {
                 Some(1) => {
                     let label = top_values
                         .get(node)
-                        .map_or("<const>", |v| v.name.as_str());
+                        .context("Cycle DFS node index out of bounds")?
+                        .name
+                        .as_str();
                     bail!(
                         "Cyclic constant initializer dependency involving '{label}'"
                     );

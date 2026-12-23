@@ -697,6 +697,35 @@ pub fn lint_c_or_asm_file(
         return Ok(());
     }
 
+    // Pre-ANSI 1974 Research UNIX V5 `/bin/cc` only invokes the C preprocessor
+    // when byte 0 of a `.c` source file is `'#'`, so `mini/*.c` files place
+    // contiguous `#include` / `#define` / `#undef` lines directly above the
+    // standard AGPL license header.
+    let preproc_prefix_len = lines
+        .iter()
+        .take_while(|l| {
+            let trimmed = l.trim();
+            trimmed.starts_with("#include ")
+                || trimmed.starts_with("#define ")
+                || trimmed.starts_with("#undef ")
+        })
+        .count();
+    if preproc_prefix_len > 0
+        && let Some(after_preproc) = lines.get(preproc_prefix_len..)
+        && let Ok(parsed_header) =
+            parse_c_or_line_header(after_preproc, file_path, true)
+    {
+        check_spdx_in_lines(
+            file_path,
+            after_preproc,
+            preproc_prefix_len,
+            parsed_header.header_end_line,
+            allowed_licenses,
+            violations,
+        );
+        return Ok(());
+    }
+
     violations.push(Violation {
         file: file_path.to_path_buf(),
         line: 1,

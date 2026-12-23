@@ -978,7 +978,7 @@ pub fn dcmstring_to_dcmm1(
             };
             let dst_start = out.len();
             let n = encode_utf_8e_128_buf(&mut char_buf, val);
-            let first_byte = char_buf.first().copied().unwrap_or(0);
+            let [first_byte, ..] = char_buf;
             out_tail.advance_char_with_mode(
                 dst_start,
                 DcChar(val),

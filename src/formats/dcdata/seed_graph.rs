@@ -957,7 +957,10 @@ impl SeedGraphIndex {
             let prefix = full_history
                 .nodes
                 .get(..prefix_end)
-                .map_or_else(Vec::new, <[GraphNode]>::to_vec);
+                .context(
+                    "partition_point prefix_end exceeded nodes slice length",
+                )?
+                .to_vec();
             Self::from_bundled_nodes_at_most_recent(
                 prefix,
                 most_recent_node_id,

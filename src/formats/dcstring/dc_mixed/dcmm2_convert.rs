@@ -344,7 +344,9 @@ fn convert_dctf_mixed_payload(
             }
             rel = next_rel;
         } else {
-            let first_byte = slice.first().copied().unwrap_or(0);
+            let &[first_byte, ..] = slice else {
+                break;
+            };
             let Some((val, char_len)) = decode_dctf_buf(slice) else {
                 return Err(anyhow::Error::from(
                     DcMixedError::InvalidUtf8e128 {

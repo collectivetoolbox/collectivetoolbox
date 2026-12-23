@@ -95,13 +95,19 @@ impl<'output> DcWriter<'output> {
         }
     }
 
+    #[expect(
+        clippy::expect_used,
+        reason = "usize is at most 64 bits on all supported 32-bit and 64-bit targets"
+    )]
     pub(crate) fn for_dcmstring(
         output: &'output mut Vec<u8>,
         owner_tail_state: &'output mut Option<crate::dc_mixed::DcMixedTailState>,
         owner_ambiguous_error: &'output mut Option<crate::DcMixedError>,
         initial_tail: crate::dc_mixed::DcMixedTailState,
     ) -> Self {
-        let initial_bytes = u64::try_from(output.len()).unwrap_or(u64::MAX);
+        const { assert!(usize::BITS <= u64::BITS) };
+        let initial_bytes =
+            u64::try_from(output.len()).expect("Vec length fits in u64");
         Self {
             output,
             bytes: initial_bytes,
@@ -111,6 +117,13 @@ impl<'output> DcWriter<'output> {
             owner_tail_state: Some(owner_tail_state),
             owner_ambiguous_error: Some(owner_ambiguous_error),
         }
+    }
+
+    fn diagnostic_offset(&self) -> usize {
+        // Reason for fallback: `DcMixedError` diagnostic byte offsets are `usize`,
+        // while streaming `DcWriter` outputs on 32-bit targets may exceed 4 GiB;
+        // saturating diagnostic offsets to `usize::MAX` avoids failing valid >4 GiB streams.
+        usize::try_from(self.bytes).unwrap_or(usize::MAX)
     }
 
     fn check_owner_clean(&self) -> Result<()> {
@@ -167,9 +180,9 @@ impl<'output> DcWriter<'output> {
         let mut buffer = [0_u8; 24];
         let length =
             ctb_formats_dctf::encode_dctf_buf(&mut buffer, character.0);
-        let first_byte = buffer.first().copied().unwrap_or(0);
+        let [first_byte, ..] = buffer;
         let resolver = ctb_formats_dcdata::syntax::default_syntax_resolver();
-        let cur_offset = usize::try_from(self.bytes).unwrap_or(usize::MAX);
+        let cur_offset = self.diagnostic_offset();
         let mut next_tail = self.tail_state;
         next_tail.advance_char(
             cur_offset,
@@ -193,7 +206,7 @@ impl<'output> DcWriter<'output> {
             return Ok(());
         }
         let resolver = ctb_formats_dcdata::syntax::default_syntax_resolver();
-        let cur_offset = usize::try_from(self.bytes).unwrap_or(usize::MAX);
+        let cur_offset = self.diagnostic_offset();
         let mut next_tail = self.tail_state;
         next_tail.advance_utf8_str(cur_offset, text, resolver.as_ref())?;
         self.emit(text.as_bytes())?;
@@ -208,7 +221,7 @@ impl<'output> DcWriter<'output> {
             return Ok(());
         }
         let resolver = ctb_formats_dcdata::syntax::default_syntax_resolver();
-        let cur_offset = usize::try_from(self.bytes).unwrap_or(usize::MAX);
+        let cur_offset = self.diagnostic_offset();
         let mut next_tail = self.tail_state;
         next_tail.advance_dc_str(cur_offset, text, resolver.as_ref())?;
         self.emit(text.as_bytes())?;
@@ -255,7 +268,7 @@ impl<'output> DcWriter<'output> {
         resolver: &dyn crate::SyntaxRuleResolver,
     ) -> Result<()> {
         self.check_owner_clean()?;
-        let cur_offset = usize::try_from(self.bytes).unwrap_or(usize::MAX);
+        let cur_offset = self.diagnostic_offset();
         let mut next_tail = self.tail_state;
         next_tail.advance_binary_frame(cur_offset)?;
         crate::encapsulation::validate_metadata_with_policy_and_resolver(
@@ -298,7 +311,7 @@ impl<'output> DcWriter<'output> {
         sha256: Option<[u8; 32]>,
     ) -> Result<()> {
         self.check_owner_clean()?;
-        let cur_offset = usize::try_from(self.bytes).unwrap_or(usize::MAX);
+        let cur_offset = self.diagnostic_offset();
         let mut next_tail = self.tail_state;
         next_tail.advance_binary_frame(cur_offset)?;
         DcMstring::write_binary_encapsulation(

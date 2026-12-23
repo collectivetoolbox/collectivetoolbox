@@ -19,6 +19,9 @@
 
 set -euo pipefail
 
+cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." || exit 1
+cd mini || exit 1
+
 CC="${CC:-gcc}"
 OUT="${OUT:-dc-exec}"
 
