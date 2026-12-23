@@ -1,5 +1,5 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later AND MIT
-/*
+`SPDX-License-Identifier: AGPL-3.0-or-later AND MIT`
+```
 This file is part of Collective Toolbox, a database and document workspace and utilities.
 Copyright (C) 2026 Collective Toolbox Developers
 Contact: info@collectivetoolbox.com
@@ -15,7 +15,7 @@ A PARTICULAR PURPOSE.  See the GNU Affero General Public License for more detail
 
 You should have received a copy of the GNU Affero General Public License along
 with this program.  If not, see <https://www.gnu.org/licenses/>.
-*/
+```
 
 # EM3 Standard Library: Property, Differential, & Stateful Verification (`std/verify`)
 
@@ -45,7 +45,7 @@ Rather than collapsing bounded searches, randomized trials, and filtered-out run
 - **Deterministic concurrency interleaving exploration**: Paired with `sandbox(sync: DetScheduler(...))` ([`../em3.md`](../em3.md) Section 1.5), `std/verify` drives `DetScheduler`'s job and channel wake-order choices from either a `Tape` or a bounded schedule search tree, allowing multi-job `Channel`, `OptimisticCell`, `race`, and supervisor protocols to be stress-tested for race and deadlock bugs deterministically inside pure `test { ... }` blocks.
 
 
-/*
+```
 MIT License
 
 Copyright (c) 2026 Anomaly
@@ -67,4 +67,4 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-*/
+```
