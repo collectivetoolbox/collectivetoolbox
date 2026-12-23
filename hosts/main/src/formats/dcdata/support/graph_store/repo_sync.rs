@@ -1223,6 +1223,8 @@ mod tests {
             .parent()
             .and_then(Path::parent)
             .and_then(Path::parent)
+            .and_then(Path::parent)
+            .and_then(Path::parent)
             .expect("repo root");
         let ucd_path = repo_root.join(UNICODE_17_DERIVED_GC_REL_PATH);
         let ucd_bytes = std::fs::read(&ucd_path)?;

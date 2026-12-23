@@ -1559,6 +1559,8 @@ mod tests {
             .parent()
             .and_then(Path::parent)
             .and_then(Path::parent)
+            .and_then(Path::parent)
+            .and_then(Path::parent)
             .context("Failed to resolve repo_root from CARGO_MANIFEST_DIR")?;
         let graph_dir = repo_root.join("assets/data/graph");
         let full_nodes = load_graph_nodes_from_dir(&graph_dir)?;

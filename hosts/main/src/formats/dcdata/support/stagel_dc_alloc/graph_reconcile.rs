@@ -1467,6 +1467,8 @@ mod tests {
             .parent()
             .and_then(Path::parent)
             .and_then(Path::parent)
+            .and_then(Path::parent)
+            .and_then(Path::parent)
             .context("Failed to locate repository root")?;
         let data_src_dir = manifest_dir.join("../../../../../assets/dcdata");
         let categories_dir = data_src_dir.join("categories");

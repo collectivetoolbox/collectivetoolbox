@@ -156,9 +156,11 @@ fn decode_sha256_hex(hex: &str) -> Result<[u8; 32]> {
 #[must_use]
 pub fn default_repo_root() -> PathBuf {
     let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
-    // Reason for fallback: manifest dir is always `src/formats/wasm_substitutes_gen`.
+    // Reason for fallback: manifest dir is always `hosts/main/src/formats/wasm_substitutes_gen`.
     manifest_dir
         .parent()
+        .and_then(Path::parent)
+        .and_then(Path::parent)
         .and_then(Path::parent)
         .and_then(Path::parent)
         .unwrap_or(manifest_dir)
