@@ -1,6 +1,7 @@
 #include "compat.h"
 #include "vmem.h"
 #include "dctf.h"
+#include "graph.h"
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
 /*
  * This file is part of Collective Toolbox, a database and document workspace and utilities.
@@ -187,7 +188,10 @@ int main()
     /* 4. DcTF 128-bit round-trip, overlong rejection, DcMixed3 wrap/unwrap, & dc_rpin */
     if (tst_dctf() != 0) return 1;
 
-    c_puts("compat+vmem+dctf ok\n");
+    /* 5. Streaming multi-part graph loader, pin-aware 591/592/646, save/open, & Dc 1961 */
+    if (tst_grp() != 0) return 1;
+
+    c_puts("compat+vmem+dctf+graph ok\n");
     return 0;
 }
 
@@ -284,5 +288,273 @@ int tst_dctf()
         return 1;
     }
     cb_free(&cb);
+    return 0;
+}
+
+/* mk_sys: construct System-block node ID `8589934592 + lo` (`b[4] = 2`). */
+int mk_sys(lo, out)
+int lo;
+cp_t *out;
+{
+    cp_zero(out);
+    out->b[0] = lo & 0377;
+    out->b[1] = (lo >> 8) & 0377;
+    out->b[4] = 2;
+    return 0;
+}
+
+/* app_dg: append dummy `Dc 544 Dc 545 Dc 203 <0x80 len=4 "DIG!">` digest tail. */
+int app_dg(bb)
+bytebuf_t *bb;
+{
+    cp_t c;
+    int i;
+    cp_short(544, &c); dt_enc1(&c, bb);
+    cp_short(545, &c); dt_enc1(&c, bb);
+    cp_short(203, &c); dt_enc1(&c, bb);
+    bb_push(bb, 0200);
+    for (i = 0; i < 15; i++) bb_push(bb, 0);
+    bb_push(bb, 4);
+    bb_app(bb, "DIG!", 4);
+    return 0;
+}
+
+/* app_n3: append a 3-token node section `543 617 id t0 t1 t2 618 544 545 ...`. */
+int app_n3(bb, id_lo, t0, t1, t2)
+bytebuf_t *bb;
+int id_lo;
+cp_t *t0;
+cp_t *t1;
+cp_t *t2;
+{
+    cp_t c;
+    cp_t id;
+    mk_sys(id_lo, &id);
+    cp_short(543, &c); dt_enc1(&c, bb);
+    cp_short(617, &c); dt_enc1(&c, bb);
+    dt_enc1(&id, bb);
+    dt_enc1(t0, bb);
+    dt_enc1(t1, bb);
+    dt_enc1(t2, bb);
+    cp_short(618, &c); dt_enc1(&c, bb);
+    return app_dg(bb);
+}
+
+int tst_gp1(ram_kb)
+int ram_kb;
+{
+    C_FILE *c_open();
+    extern int grp_mgi();
+    extern char ctb_mg4[];
+    bytebuf_t bnd;
+    bytebuf_t qbb;
+    bytebuf_t rbb;
+    cpbuf_t rcb;
+    cp_t c;
+    cp_t s_k;
+    cp_t p611;
+    cp_t c584;
+    cp_t c610;
+    cp_t c591;
+    cp_t c592;
+    cp_t c646;
+    cp_t id10;
+    cp_t id11;
+    cp_t id20;
+    cp_t id21;
+    cp_t id30;
+    cp_t id40;
+    cp_t id50;
+    cp_t id60;
+    cp_t id70;
+    cp_t id99;
+    cp_t out_v;
+    C_FILE *fp;
+    char *pths[2];
+    int cut;
+    int i;
+    int sn;
+    graph_t g;
+    graph_t g2;
+
+    vm_cfg(".", ram_kb);
+    grp_mgi();
+    bb_init(&bnd);
+    bb_app(&bnd, ctb_mg4, 29);
+
+    /* Watermark header: Dc 641 l(8589934592 + 70) */
+    cp_short(641, &c); dt_enc1(&c, &bnd);
+    mk_sys(70, &id70); dt_enc1(&id70, &bnd);
+
+    /* Outer container section Dc 543 ... Dc 544 */
+    cp_short(543, &c); dt_enc1(&c, &bnd);
+
+    /* Node 10: binary node containing DcMixed3 frame ("XYZ") + Dc 1965 marker */
+    mk_sys(10, &id10);
+    cp_short(543, &c); dt_enc1(&c, &bnd);
+    cp_short(617, &c); dt_enc1(&c, &bnd);
+    dt_enc1(&id10, &bnd);
+    cp_short(203, &c); dt_enc1(&c, &bnd);
+    bb_push(&bnd, 0200);
+    for (i = 0; i < 15; i++) bb_push(&bnd, 0);
+    bb_push(&bnd, 3);
+    bb_app(&bnd, "XYZ", 3);
+    cp_short(618, &c); dt_enc1(&c, &bnd);
+    app_dg(&bnd);
+
+    /* Node 11: v2 target value (`[1927, 1928]`) */
+    mk_sys(11, &id11);
+    cp_short(543, &c); dt_enc1(&c, &bnd);
+    cp_short(617, &c); dt_enc1(&c, &bnd);
+    dt_enc1(&id11, &bnd);
+    cp_short(1927, &c); dt_enc1(&c, &bnd);
+    cp_short(1928, &c); dt_enc1(&c, &bnd);
+    cp_short(618, &c); dt_enc1(&c, &bnd);
+    app_dg(&bnd);
+
+    cp_short(1936, &s_k);
+    cp_short(611, &p611);
+    cp_short(584, &c584);
+    cp_short(610, &c610);
+    cp_short(591, &c591);
+    cp_short(592, &c592);
+    cp_short(646, &c646);
+    mk_sys(20, &id20);
+    mk_sys(21, &id21);
+    mk_sys(30, &id30);
+    mk_sys(40, &id40);
+    mk_sys(50, &id50);
+    mk_sys(60, &id60);
+    mk_sys(99, &id99);
+
+    /* 20: [584, 1936, 611]; 21: [610, 20, 10] (v1 = id10 at pin 25) */
+    app_n3(&bnd, 20, &c584, &s_k, &p611);
+    app_n3(&bnd, 21, &c610, &id20, &id10);
+    /* 30: [610, 20, 11]; 40: [591, 30, 21] (supersedes 21 -> v2 = id11 at pin 40) */
+    app_n3(&bnd, 30, &c610, &id20, &id11);
+    app_n3(&bnd, 40, &c591, &id30, &id21);
+    /* 50: [592, 30, 40]; 51: [592, 20, 30] (retracts 40 & 30 -> v1 = id10 revives!) */
+    app_n3(&bnd, 50, &c592, &id30, &id40);
+    app_n3(&bnd, 51, &c592, &id20, &id30);
+    /* 60: [584, 1936, 611]; 61: [610, 60, 11]; 62: [646, 60, 10] (context-qualified -> skipped!) */
+    app_n3(&bnd, 60, &c584, &s_k, &p611);
+    app_n3(&bnd, 61, &c610, &id60, &id11);
+    app_n3(&bnd, 62, &c646, &id60, &id10);
+    /* 70: node mentioning Dc 1965 */
+    cp_short(1965, &c);
+    app_n3(&bnd, 70, &c, &id10, &id11);
+
+    /* Close outer container section */
+    app_dg(&bnd);
+
+    /* Slice bundle right across the binary node into 2 shard files */
+    cut = 62;
+    fp = c_open("_gb1.tmp", "wb");
+    if (!fp || c_write(fp, bnd.data, cut) != cut) return 1;
+    c_close(fp);
+    fp = c_open("_gb2.tmp", "wb");
+    if (!fp || c_write(fp, bnd.data + cut, bnd.len - cut) != bnd.len - cut) return 1;
+    c_close(fp);
+    bb_free(&bnd);
+
+    pths[0] = "_gb1.tmp";
+    pths[1] = "_gb2.tmp";
+    grp_init(&g);
+    if (grp_ldps(&g, pths, 2, 0) != 0 || grp_done(&g) != 0) {
+        c_eputs("FAIL: grp_ldps/grp_done\n");
+        return 1;
+    }
+    c_unl("_gb1.tmp");
+    c_unl("_gb2.tmp");
+
+    /* At pin 35 (before 591 at 40, or actually 30 is newer active 610 at 35, wait: at pin 25 -> id10!) */
+    mk_sys(25, &c);
+    if (grp_rsrc(&g, &s_k, &c, &out_v) != 0 || !cp_eq(&out_v, &id10)) {
+        c_eputs("FAIL: grp_rsrc pin 25\n");
+        return 1;
+    }
+    /* At pin 40 -> 21 is superseded by 30 (val = id11) */
+    if (grp_rsrc(&g, &s_k, &id40, &out_v) != 0 || !cp_eq(&out_v, &id11)) {
+        c_eputs("FAIL: grp_rsrc pin 40\n");
+        return 1;
+    }
+    /* At HEAD (70) -> 40 & 30 retracted, and 60 has Dc 646 context -> revives id10! */
+    if (grp_rsrc(&g, &s_k, C_NULL, &out_v) != 0 || !cp_eq(&out_v, &id10)) {
+        c_eputs("FAIL: grp_rsrc HEAD context+retracted-591\n");
+        return 1;
+    }
+
+    /* Save & re-open graph on disk (multi-pass persistence test) */
+    if (grp_save(&g, "_ghdr.tmp") != 0) {
+        c_eputs("FAIL: grp_save\n");
+        return 1;
+    }
+    grp_ofr(&g);
+    grp_init(&g2);
+    if (grp_open(&g2, "_ghdr.tmp") != 0) {
+        c_eputs("FAIL: grp_open\n");
+        return 1;
+    }
+    c_unl("_ghdr.tmp");
+
+    /* Dc 1961 verbatim read of binary node 10: `1961 617 id10 600 618` */
+    bb_init(&qbb);
+    bb_init(&rbb);
+    cp_short(1961, &c); dt_enc1(&c, &qbb);
+    cp_short(617, &c);  dt_enc1(&c, &qbb);
+    dt_enc1(&id10, &qbb);
+    cp_short(600, &c);  dt_enc1(&c, &qbb);
+    cp_short(618, &c);  dt_enc1(&c, &qbb);
+    cb_init(&rcb);
+    if (grp_qbyt(&g2, qbb.data, qbb.len, &rbb) != 0 ||
+        dt_deca(rbb.data, rbb.len, &rcb) != 0 || rcb.clen != 15) {
+        c_eputs("FAIL: Dc 1961 binary node verbatim read\n");
+        return 1;
+    }
+    cb_free(&rcb);
+
+    /* Dc 1961 malformed empty reverse lookup `1961 617 600 618` -> Dc 552..553 error! */
+    bb_clear(&qbb);
+    cp_short(1961, &c); dt_enc1(&c, &qbb);
+    cp_short(617, &c);  dt_enc1(&c, &qbb);
+    cp_short(600, &c);  dt_enc1(&c, &qbb);
+    cp_short(618, &c);  dt_enc1(&c, &qbb);
+    cb_init(&rcb);
+    if (grp_qbyt(&g2, qbb.data, qbb.len, &rbb) != 0 ||
+        dt_deca(rbb.data, rbb.len, &rcb) != 0 || rcb.clen < 2 ||
+        !cp_is_short(&rcb.cdata[0], &sn) || sn != 552) {
+        c_eputs("FAIL: Dc 1961 error record on 617 600 618\n");
+        return 1;
+    }
+    cb_free(&rcb);
+
+    /* Dc 1938 pin > wm (`1938 1965 641 id99 1966 1961 641 600`) -> Dc 552..553 error! */
+    bb_clear(&qbb);
+    cp_short(1938, &c); dt_enc1(&c, &qbb);
+    cp_short(1965, &c); dt_enc1(&c, &qbb);
+    cp_short(641, &c);  dt_enc1(&c, &qbb);
+    dt_enc1(&id99, &qbb);
+    cp_short(1966, &c); dt_enc1(&c, &qbb);
+    cp_short(1961, &c); dt_enc1(&c, &qbb);
+    cp_short(641, &c);  dt_enc1(&c, &qbb);
+    cp_short(600, &c);  dt_enc1(&c, &qbb);
+    cb_init(&rcb);
+    if (grp_qbyt(&g2, qbb.data, qbb.len, &rbb) != 0 ||
+        dt_deca(rbb.data, rbb.len, &rcb) != 0 || rcb.clen < 2 ||
+        !cp_is_short(&rcb.cdata[0], &sn) || sn != 552) {
+        c_eputs("FAIL: Dc 1938 pin > wm error record\n");
+        return 1;
+    }
+    cb_free(&rcb);
+    bb_free(&qbb);
+    bb_free(&rbb);
+    grp_free(&g2);
+    return 0;
+}
+
+int tst_grp()
+{
+    if (tst_gp1(0) != 0) return 1;
+    if (tst_gp1(1) != 0) return 1;
     return 0;
 }

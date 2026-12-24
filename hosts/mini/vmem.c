@@ -399,10 +399,13 @@ int msh;
 int vm_det(v)
 vmem_t *v;
 {
+    int vm_spll();
     int i;
     int rc;
     rc = 0;
-    if (!v->vm_pgd) return 0;
+    if (!v->vm_pgd) {
+        if (vm_spll(v) != 0) return -1;
+    }
     for (i = 0; i < VM_NCCH; i++) {
         if (g_vmpgs[i].vp_id == v->vm_id) {
             if (g_vmpgs[i].vp_drt && vm_flpg(&g_vmpgs[i]) != 0) rc = -1;
