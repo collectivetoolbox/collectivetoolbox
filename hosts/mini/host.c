@@ -85,26 +85,42 @@ int x;
 
 /*
  * h_r32 (host_read_le32): read a little-endian integer from `p[0..3]`.
- * Only low 16 bits are combined so it stays valid on 16-bit PDP-11 `int`.
+ * Uses low 16 bits on 16-bit PDP-11 `int` and full 32 bits on 32/64-bit hosts.
  */
 int h_r32(p)
 char *p;
 {
-    return (p[0] & 0377) | ((p[1] & 0377) << 8);
+    int sz;
+    int lo;
+    int hi;
+    lo = (p[0] & 0377) | ((p[1] & 0377) << 8);
+    sz = sizeof sz;
+    if (sz >= 4) {
+        hi = (p[2] & 0377) | ((p[3] & 0377) << 8);
+        return lo | (hi << 16);
+    }
+    return lo;
 }
 
 /*
  * h_w32 (host_write_le32): write non-negative integer `v` as a 4-byte
- * little-endian value at `p[0..3]` (upper 2 bytes zeroed for 16-bit `int`).
+ * little-endian value at `p[0..3]`.
  */
 int h_w32(p, v)
 char *p;
 int v;
 {
+    int sz;
+    sz = sizeof sz;
     p[0] = v & 0377;
     p[1] = (v >> 8) & 0377;
-    p[2] = 0;
-    p[3] = 0;
+    if (sz >= 4) {
+        p[2] = (v >> 16) & 0377;
+        p[3] = (v >> 24) & 0377;
+    } else {
+        p[2] = 0;
+        p[3] = 0;
+    }
     return 0;
 }
 

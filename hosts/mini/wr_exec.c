@@ -50,13 +50,26 @@
  *   we_mgro - grow instance linear memory by `delta` 64 KB pages
  */
 
-/* we_push: push WR_val `*v` onto frame `f`'s operand stack. */
+/* we_push: push WR_val `*v` onto frame `f`'s operand stack (growing lazily). */
 int we_push(f, v)
 WR_frm *f;
 WR_val *v;
 {
+    char *c_calloc();
     char *c_mcpy();
-    if (f->fr_sp >= f->fr_cstk) return WR_ETRAP;
+    int ncap;
+    WR_val *nbuf;
+    if (f->fr_sp >= f->fr_cstk) {
+        ncap = f->fr_cstk ? f->fr_cstk * 2 : 32;
+        nbuf = c_calloc(ncap, sizeof *nbuf);
+        if (!nbuf) return WR_EOOM;
+        if (f->fr_sp > 0) {
+            c_mcpy(nbuf, f->fr_stk, f->fr_sp * (sizeof *nbuf));
+            c_free(f->fr_stk);
+        }
+        f->fr_stk = nbuf;
+        f->fr_cstk = ncap;
+    }
     c_mcpy(&f->fr_stk[f->fr_sp], v, sizeof *v);
     f->fr_sp++;
     return WR_OK;
@@ -71,6 +84,29 @@ WR_val *out;
     if (f->fr_sp <= 0) return WR_ETRAP;
     f->fr_sp--;
     c_mcpy(out, &f->fr_stk[f->fr_sp], sizeof *out);
+    return WR_OK;
+}
+
+/* we_bpush: ensure block stack `f->fr_blk` can hold index `bd`. */
+int we_bgro(f, bd)
+WR_frm *f;
+int bd;
+{
+    char *c_calloc();
+    char *c_mcpy();
+    int ncap;
+    WR_blk *nbuf;
+    if (bd < f->fr_cblk) return WR_OK;
+    ncap = f->fr_cblk ? f->fr_cblk * 2 : 16;
+    while (ncap <= bd) ncap = ncap * 2;
+    nbuf = c_calloc(ncap, sizeof *nbuf);
+    if (!nbuf) return WR_EOOM;
+    if (f->fr_cblk > 0) {
+        c_mcpy(nbuf, f->fr_blk, f->fr_cblk * (sizeof *nbuf));
+        c_free(f->fr_blk);
+    }
+    f->fr_blk = nbuf;
+    f->fr_cblk = ncap;
     return WR_OK;
 }
 
@@ -107,7 +143,7 @@ WR_frm *f;
     WR_ftyp *cft;         /* callee function signature */
     WR_fdef *cfn;         /* callee function definition */
 
-    mod = inst->wi_mod;
+    mod = inst->wi_wmod;
     blks = f->fr_blk;
     bd = -1;
     if (fn->fd_nloc > 0) {
@@ -127,7 +163,10 @@ WR_frm *f;
             if (wp_rslb(&r, &t1) != 0) return WR_ETRAP;
             wx_btin(mod, t1, &t2, &t3);
             bd++;
-            if (bd >= f->fr_cblk) return WR_ETRAP;
+            if (bd >= f->fr_cblk) {
+                if (we_bgro(f, bd) != WR_OK) return WR_EOOM;
+                blks = f->fr_blk;
+            }
             blks[bd].bk_typ = op;
             blks[bd].bk_sp = f->fr_sp - t2;
             blks[bd].bk_ari = (op == 003) ? t2 : t3;
@@ -139,7 +178,10 @@ WR_frm *f;
             if (we_pop(f, &a) != WR_OK) return WR_ETRAP;
             if (!wn_eqz(a.vl_b, 4)) {
                 bd++;
-                if (bd >= f->fr_cblk) return WR_ETRAP;
+                if (bd >= f->fr_cblk) {
+                if (we_bgro(f, bd) != WR_OK) return WR_EOOM;
+                blks = f->fr_blk;
+            }
                 blks[bd].bk_typ = 004;
                 blks[bd].bk_sp = f->fr_sp - t2;
                 blks[bd].bk_ari = t3;
@@ -149,7 +191,10 @@ WR_frm *f;
                 if (wx_send(&r, &t4) != 0) return WR_ETRAP;
                 if (t4) {
                     bd++;
-                    if (bd >= f->fr_cblk) return WR_ETRAP;
+                    if (bd >= f->fr_cblk) {
+                if (we_bgro(f, bd) != WR_OK) return WR_EOOM;
+                blks = f->fr_blk;
+            }
                     blks[bd].bk_typ = 004;
                     blks[bd].bk_sp = f->fr_sp - t2;
                     blks[bd].bk_ari = t3;
@@ -252,7 +297,10 @@ WR_frm *f;
             if (wp_rslb(&r, &t1) != 0) return WR_ETRAP;
             wx_btin(mod, t1, &t2, &t3);
             bd++;
-            if (bd >= f->fr_cblk) return WR_ETRAP;
+            if (bd >= f->fr_cblk) {
+                if (we_bgro(f, bd) != WR_OK) return WR_EOOM;
+                blks = f->fr_blk;
+            }
             blks[bd].bk_typ = 006;
             blks[bd].bk_sp = f->fr_sp - t2;
             blks[bd].bk_ari = t3;

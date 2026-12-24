@@ -431,9 +431,9 @@ WR_frm *f;
         n = wn_g16(c.vl_b);
         s = wn_g16(b.vl_b);
         d = wn_g16(a.vl_b);
-        if (seg < 0 || seg >= inst->wi_mod->wm_ndseg) return WR_ETRAP;
+        if (seg < 0 || seg >= inst->wi_wmod->wm_ndseg) return WR_ETRAP;
         if (inst->wi_ddrp && inst->wi_ddrp[seg]) return WR_ETRAP;
-        ds = &inst->wi_mod->wm_dseg[seg];
+        ds = &inst->wi_wmod->wm_dseg[seg];
         if (s < 0 || d < 0 || n < 0 || s + n > ds->ds_len ||
             d + n > inst->wi_msz) return WR_ETRAP;
         if (n > 0) c_mmov(inst->wi_mem + d, ds->ds_dat + s, n);
@@ -441,7 +441,7 @@ WR_frm *f;
     }
     if (sub == 011) { /* data.drop */
         if (wp_rulb(r, &seg) != 0) return WR_ETRAP;
-        if (inst->wi_ddrp && seg >= 0 && seg < inst->wi_mod->wm_ndseg) {
+        if (inst->wi_ddrp && seg >= 0 && seg < inst->wi_wmod->wm_ndseg) {
             inst->wi_ddrp[seg] = 1;
         }
         return WR_OK;
@@ -476,13 +476,13 @@ WR_frm *f;
         n = wn_g16(c.vl_b);
         s = wn_g16(b.vl_b);
         d = wn_g16(a.vl_b);
-        if (seg < 0 || seg >= inst->wi_mod->wm_neseg) return WR_ETRAP;
+        if (seg < 0 || seg >= inst->wi_wmod->wm_neseg) return WR_ETRAP;
         if (inst->wi_edrp && inst->wi_edrp[seg]) return WR_ETRAP;
-        es = &inst->wi_mod->wm_eseg[seg];
+        es = &inst->wi_wmod->wm_eseg[seg];
         if (s < 0 || d < 0 || n < 0 || s + n > es->es_cnt ||
             d + n > inst->wi_ntbl) return WR_ETRAP;
         er.rd_p = es->es_pay;
-        er.rd_end = inst->wi_mod->wm_byt + inst->wi_mod->wm_blen;
+        er.rd_end = inst->wi_wmod->wm_byt + inst->wi_wmod->wm_blen;
         if (wp_rulb(&er, &cnt) != 0) return WR_ETRAP;
         for (k = 0; k < s + n; k++) {
             fidx = -1;
@@ -503,7 +503,7 @@ WR_frm *f;
     }
     if (sub == 015) { /* elem.drop */
         if (wp_rulb(r, &seg) != 0) return WR_ETRAP;
-        if (inst->wi_edrp && seg >= 0 && seg < inst->wi_mod->wm_neseg) {
+        if (inst->wi_edrp && seg >= 0 && seg < inst->wi_wmod->wm_neseg) {
             inst->wi_edrp[seg] = 1;
         }
         return WR_OK;

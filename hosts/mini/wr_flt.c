@@ -49,13 +49,26 @@
  *   wf_op   - execute any f32/f64 opcode (cmp, arith, conv, reinterpret)
  */
 
-/* wf_push: push WR_val `*v` onto frame `f`'s operand stack. */
+/* wf_push: push WR_val `*v` onto frame `f`'s operand stack (growing lazily). */
 int wf_push(f, v)
 WR_frm *f;
 WR_val *v;
 {
+    char *c_calloc();
     char *c_mcpy();
-    if (f->fr_sp >= f->fr_cstk) return WR_ETRAP;
+    int ncap;
+    WR_val *nbuf;
+    if (f->fr_sp >= f->fr_cstk) {
+        ncap = f->fr_cstk ? f->fr_cstk * 2 : 32;
+        nbuf = c_calloc(ncap, sizeof *nbuf);
+        if (!nbuf) return WR_EOOM;
+        if (f->fr_sp > 0) {
+            c_mcpy(nbuf, f->fr_stk, f->fr_sp * (sizeof *nbuf));
+            c_free(f->fr_stk);
+        }
+        f->fr_stk = nbuf;
+        f->fr_cstk = ncap;
+    }
     c_mcpy(&f->fr_stk[f->fr_sp], v, sizeof *v);
     f->fr_sp++;
     return WR_OK;

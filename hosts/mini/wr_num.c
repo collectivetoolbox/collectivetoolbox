@@ -108,36 +108,54 @@ int n;
 {
     int i;    /* byte index */
     int fill; /* sign-extension byte: 0377 if negative, 0 otherwise */
+    int nb;   /* native int byte width (2 on PDP-11, 4 on modern GCC) */
+    nb = sizeof i;
     fill = (v < 0) ? 0377 : 0;
     for (i = 0; i < n; i++) {
-        out[i] = v & 0377;
-        v = (v >> 8) | (fill << 8);
-        if (i >= 1) {
-            for (i = i + 1; i < n; i++) out[i] = fill;
-            break;
+        if (i < nb) {
+            out[i] = v & 0377;
+            v = (v >> 8) | (fill << ((nb - 1) * 8));
+        } else {
+            out[i] = fill;
         }
     }
     return 0;
 }
 
-/* wn_u32i: zero-extend low 16 bits of native `int v` into `out[0..n-1]`. */
+/* wn_u32i: zero-extend native `int v` into `out[0..n-1]`. */
 int wn_u32i(out, v, n)
 char *out;
 int v;
 int n;
 {
-    int i; /* byte index */
-    for (i = 0; i < n; i++) out[i] = 0;
-    if (n > 0) out[0] = v & 0377;
-    if (n > 1) out[1] = (v >> 8) & 0377;
+    int i;  /* byte index */
+    int nb; /* native int byte width (2 on PDP-11, 4 on modern GCC) */
+    nb = sizeof i;
+    for (i = 0; i < n; i++) {
+        if (i < nb) {
+            out[i] = v & 0377;
+            v = v >> 8;
+        } else {
+            out[i] = 0;
+        }
+    }
     return 0;
 }
 
-/* wn_g16: return low 16 bits of little-endian `a` as a native `int`. */
+/* wn_g16: return low 16 bits (or full 32 bits on 32/64-bit hosts) of little-endian `a`. */
 int wn_g16(a)
 char *a;
 {
-    return (a[0] & 0377) | ((a[1] & 0377) << 8);
+    int sz; /* sizeof(int) checked at runtime (no #ifdef) */
+    int lo; /* low 16 bits */
+    int hi; /* high 16 bits (used only when sizeof(int) >= 4) */
+    lo = (a[0] & 0377) | ((a[1] & 0377) << 8);
+    sz = sizeof sz;
+    if (sz >= 4) {
+        hi = (a[2] & 0377) | ((a[3] & 0377) << 8);
+        return lo | (hi << 16);
+    }
+    return lo;
 }
 
 /* wn_isneg: return 1 if the sign bit (MSB) of `n`-byte `a` is set. */

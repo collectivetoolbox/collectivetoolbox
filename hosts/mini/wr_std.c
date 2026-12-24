@@ -1,7 +1,5 @@
-#include "wasmrt.h"
-#include <stdlib.h>
-#include <string.h>
 #include "compat.h"
+#include "wasmrt.h"
 #include "wr_be.h"
 /* SPDX-License-Identifier: AGPL-3.0-or-later AND Apache-2.0 */
 /* SPDX-License-Identifier for parts from wasm-rt: Apache-2.0 */
@@ -39,111 +37,103 @@
 //  limitations under the License.
 */
 
+
 /*
- * Modern C adapter connecting the portable wr_be.h backend interface to the
- * full wasmrt engine (wr_parse.c + wr_exec.c + wr_ext.c + wr_simd.c).
- *
- * External symbol naming (7-char PDP-11 /bin/ld uniqueness):
- *   wr_mnew  - allocate empty wr_mod_t wrapping wasm_module
- *   wr_mdel  - free wr_mod_t and inner wasm_module
- *   wr_load  - parse binary Wasm buffer into wr_mod_t
- *   wr_inew  - allocate empty wr_inst_t wrapping wasm_instance
- *   wr_idel  - free wr_inst_t and inner wasm_instance
- *   wr_ayld  - register env.__ctb_capability_yield callback
- *   wr_init  - instantiate wr_mod_t into wr_inst_t
- *   wr_ifree - release instance linear memory
- *   wr_fexp  - find exported function/global index by name
- *   wr_call  - invoke exported 0-arg function and capture i32 return value
- *   wr_msiz  - return current linear memory size in bytes
- *   wr_mptr  - return base pointer to linear memory
- *   wr_mgrow - grow linear memory to at least `need` bytes
- *   wr_gget  - read i32 global by index
- *   wr_gset  - write i32 global by index
+ * wr_std.c -- Pure pre-ANSI K&R C adapter connecting the wr_be.h backend
+ * interface directly to the unified pure-K&R wasmrt engine
+ * (wr_num.c + wr_parse.c + wr_ext.c + wr_ops.c + wr_flt.c + wr_exec.c +
+ *  wr_init.c + wr_simd.c).
+ * Replaces the old duplicate wr_v5.c stub runtime.
  */
 
-/* Currently active wr_inst_t while executing wasm_instance_call() (used by wr_std_yield). */
-static wr_inst_t *g_wr_inst = C_NULL;
+wr_inst_t *g_wr_inst;
 
 /*
- * wr_std_yield: wasmrt host-function trampoline wired to
+ * wr_std_yld: wasmrt host-import trampoline bound to
  * `env.__ctb_capability_yield`. Forwards control to `g_wr_inst->wi_yld`.
  */
-static wasm_val wr_std_yield(inst, args, argc)
-wasm_instance *inst;
-wasm_val *args;
+int wr_std_yld(inst, args, argc, results, res_c)
+WR_wins *inst;
+WR_val *args;
 int argc;
+WR_val *results;
+int res_c;
 {
-    wasm_val r; /* dummy i32 return value (yield returns ()) */
-    (void)inst;
-    (void)args;
-    (void)argc;
-    r.type = val_i32;
-    r.val.i32 = 0;
-    if (g_wr_inst && g_wr_inst->wi_yld) {
-        g_wr_inst->wi_yld(g_wr_inst);
+    int (*yfn)(); /* local function pointer for V4/V5 indirect call */
+    if (res_c > 0 && results) {
+        wn_zero(results[0].vl_b, 16);
+        results[0].vl_typ = WR_TI32;
     }
-    return r;
+    if (g_wr_inst && g_wr_inst->wi_yld) {
+        yfn = g_wr_inst->wi_yld;
+        (*yfn)(g_wr_inst);
+    }
+    return WR_OK;
 }
 
-/* wr_mnew: allocate an opaque wr_mod_t and its backing wasm_module. */
+/* wr_mnew: allocate an opaque wr_mod_t and its backing WR_wmod. */
 wr_mod_t *wr_mnew()
 {
     char *c_calloc();
-    wr_mod_t *m; /* allocated wrapper handle */
-    m = (wr_mod_t *)calloc(1, sizeof(wr_mod_t));
+    wr_mod_t *m;   /* allocated wrapper handle */
+    WR_wmod *wm;   /* backing module struct (for V5 sizeof expr) */
+    m = c_calloc(1, sizeof *m);
     if (!m) return C_NULL;
-    m->wm_impl = (char *)calloc(1, sizeof(wasm_module));
-    if (!m->wm_impl) {
-        free(m);
+    wm = c_calloc(1, sizeof *wm);
+    if (!wm) {
+        c_free(m);
         return C_NULL;
     }
+    m->wm_impl = wm;
     return m;
 }
 
-/* wr_mdel: free a wr_mod_t and its backing wasm_module. */
+/* wr_mdel: release parsed module arrays and free wr_mod_t. */
 int wr_mdel(m)
 wr_mod_t *m;
 {
     if (!m) return 0;
-    free(m->wm_impl);
-    free(m);
+    if (m->wm_impl) {
+        wp_free(m->wm_impl);
+        c_free(m->wm_impl);
+    }
+    c_free(m);
     return 0;
 }
 
-/* wr_load: parse `bytes[0..len-1]` as a binary Wasm module into `m`. */
+/* wr_load: parse `bytes[0..len-1]` as binary Wasm into `m`. */
 int wr_load(m, bytes, len)
 wr_mod_t *m;
 char *bytes;
 int len;
 {
-    wasm_err err; /* parse status code */
-    err = wasm_module_load((wasm_module *)m->wm_impl,
-                           (const uint8_t *)bytes, (size_t)len);
-    return (err == wasm_ok) ? 0 : -1;
+    return (wp_load(m->wm_impl, bytes, len) == WR_OK) ? 0 : -1;
 }
 
-/* wr_inew: allocate an opaque wr_inst_t and its backing wasm_instance. */
+/* wr_inew: allocate an opaque wr_inst_t and its backing WR_wins. */
 wr_inst_t *wr_inew()
 {
     char *c_calloc();
     wr_inst_t *in; /* allocated wrapper handle */
-    in = (wr_inst_t *)calloc(1, sizeof(wr_inst_t));
+    WR_wins *wi;   /* backing instance struct (for V5 sizeof expr) */
+    in = c_calloc(1, sizeof *in);
     if (!in) return C_NULL;
-    in->wi_impl = (char *)calloc(1, sizeof(wasm_instance));
-    if (!in->wi_impl) {
-        free(in);
+    wi = c_calloc(1, sizeof *wi);
+    if (!wi) {
+        c_free(in);
         return C_NULL;
     }
+    in->wi_impl = wi;
     return in;
 }
 
-/* wr_idel: free a wr_inst_t and its backing wasm_instance. */
+/* wr_idel: free wr_inst_t and its backing WR_wins. */
 int wr_idel(in)
 wr_inst_t *in;
 {
     if (!in) return 0;
-    free(in->wi_impl);
-    free(in);
+    if (in->wi_impl) c_free(in->wi_impl);
+    c_free(in);
     return 0;
 }
 
@@ -153,10 +143,7 @@ wr_inst_t *in;
 int (*fn)();
 {
     in->wi_yld = fn;
-    wasm_instance_add_host((wasm_instance *)in->wi_impl,
-                           "env", "__ctb_capability_yield",
-                           wr_std_yield, -1);
-    return 0;
+    return (wp_ahst(in->wi_impl, "env", "__ctb_capability_yield", wr_std_yld, -1) == WR_OK) ? 0 : -1;
 }
 
 /* wr_init: instantiate parsed module `m` into instance `in`. */
@@ -164,18 +151,15 @@ int wr_init(in, m)
 wr_inst_t *in;
 wr_mod_t *m;
 {
-    wasm_err err; /* instantiation status code */
     in->wi_mod = m;
-    err = wasm_instance_init((wasm_instance *)in->wi_impl,
-                             (wasm_module *)m->wm_impl);
-    return (err == wasm_ok) ? 0 : -1;
+    return (we_init(in->wi_impl, m->wm_impl) == WR_OK) ? 0 : -1;
 }
 
-/* wr_ifree: release instance linear memory. */
+/* wr_ifree: release instance linear memory and tables. */
 int wr_ifree(in)
 wr_inst_t *in;
 {
-    wasm_instance_free((wasm_instance *)in->wi_impl);
+    we_free(in->wi_impl);
     return 0;
 }
 
@@ -185,71 +169,62 @@ wr_mod_t *m;
 char *name;
 int kind;
 {
-    extern_kind ek; /* mapped wasmrt extern kind */
-    ek = (kind == WR_KGLOB) ? ext_global : ext_func;
-    return wasm_find_export((wasm_module *)m->wm_impl, name, ek);
+    int ek; /* mapped wasmrt extern kind */
+    ek = (kind == WR_KGLOB) ? WR_EGLB : WR_EFUNC;
+    return wp_fexp(m->wm_impl, name, ek);
 }
 
-/* wr_call: invoke exported 0-arg function `fidx` on `in`, storing i32 result in `*out_val`. */
+/* wr_call: invoke exported 0-arg function `fidx` on `in`, storing result in `*out_val`. */
 int wr_call(in, fidx, out_val)
 wr_inst_t *in;
 int fidx;
 int *out_val;
 {
     wr_inst_t *saved; /* previous g_wr_inst restored on return */
-    wasm_val res[1];  /* result slot for 0-arg call */
-    wasm_err err;     /* execution status code */
-    res[0].type = val_i32;
-    res[0].val.i32 = 0;
+    WR_val res[1];    /* result slot */
+    int err;          /* execution status */
+    wn_zero(res[0].vl_b, 16);
+    res[0].vl_typ = WR_TI32;
     saved = g_wr_inst;
     g_wr_inst = in;
-    err = wasm_instance_call((wasm_instance *)in->wi_impl,
-                             fidx, C_NULL, 0, res, 1);
+    err = we_call(in->wi_impl, fidx, C_NULL, 0, res, 1);
     g_wr_inst = saved;
-    if (out_val) *out_val = res[0].val.i32;
-    return (err == wasm_ok) ? 0 : -1;
+    if (out_val) *out_val = wn_g16(res[0].vl_b);
+    return (err == WR_OK) ? 0 : -1;
 }
 
 /* wr_msiz: return current linear memory size of `in` in bytes. */
 int wr_msiz(in)
 wr_inst_t *in;
 {
-    wasm_instance *wi; /* inner wasmrt instance */
-    wi = (wasm_instance *)in->wi_impl;
-    return (int)wi->mem.size;
+    WR_wins *wi; /* inner wasmrt instance */
+    wi = in->wi_impl;
+    return wi->wi_msz;
 }
 
 /* wr_mptr: return base pointer to linear memory of `in`. */
 char *wr_mptr(in)
 wr_inst_t *in;
 {
-    wasm_instance *wi; /* inner wasmrt instance */
-    wi = (wasm_instance *)in->wi_impl;
-    return (char *)wi->mem.data;
+    WR_wins *wi; /* inner wasmrt instance */
+    wi = in->wi_impl;
+    return wi->wi_mem;
 }
 
-/* wr_mgrow: grow linear memory of `in` (in 64 KB pages) to hold at least `need` bytes. */
+/* wr_mgrow: grow linear memory of `in` to hold at least `need` bytes. */
 int wr_mgrow(in, need)
 wr_inst_t *in;
 int need;
 {
-    char *c_mset();
-    wasm_instance *wi;   /* inner wasmrt instance */
-    size_t pages;        /* required Wasm 64 KB page count */
-    size_t new_size;     /* new linear memory byte size */
-    unsigned char *nd;   /* reallocated memory buffer */
-    wi = (wasm_instance *)in->wi_impl;
-    if ((size_t)need <= wi->mem.size) return 0;
-    pages = ((size_t)need + WASM_PAGE_SIZE - 1) / WASM_PAGE_SIZE;
-    new_size = pages * WASM_PAGE_SIZE;
-    if (new_size > WASM_MAX_MEMORY) return -1;
-    nd = (unsigned char *)realloc(wi->mem.data, new_size);
-    if (!nd) return -1;
-    memset(nd + wi->mem.size, 0, new_size - wi->mem.size);
-    wi->mem.data = nd;
-    wi->mem.size = new_size;
-    wi->mem.capacity = new_size;
-    return 0;
+    WR_wins *wi;   /* inner wasmrt instance */
+    int curp;      /* current page count */
+    int needp;     /* required page count */
+    wi = in->wi_impl;
+    if (need <= wi->wi_msz) return 0;
+    curp = wi->wi_msz >> 16;
+    needp = (need + 65535) >> 16;
+    if (needp <= curp) return 0;
+    return (we_mgro(wi, needp - curp) >= 0) ? 0 : -1;
 }
 
 /* wr_gget: read i32 global at index `gidx` (returns 0 if gidx < 0). */
@@ -257,10 +232,10 @@ int wr_gget(in, gidx)
 wr_inst_t *in;
 int gidx;
 {
-    wasm_instance *wi; /* inner wasmrt instance */
-    if (gidx < 0) return 0;
-    wi = (wasm_instance *)in->wi_impl;
-    return (int)wi->globals[gidx].val.i32;
+    WR_wins *wi; /* inner wasmrt instance */
+    wi = in->wi_impl;
+    if (gidx < 0 || gidx >= wi->wi_nglb) return 0;
+    return wn_g16(wi->wi_glb[gidx].gb_val);
 }
 
 /* wr_gset: write i32 `val` into global at index `gidx` (no-op if gidx < 0). */
@@ -269,9 +244,9 @@ wr_inst_t *in;
 int gidx;
 int val;
 {
-    wasm_instance *wi; /* inner wasmrt instance */
-    if (gidx < 0) return 0;
-    wi = (wasm_instance *)in->wi_impl;
-    wi->globals[gidx].val.i32 = (int32_t)val;
+    WR_wins *wi; /* inner wasmrt instance */
+    wi = in->wi_impl;
+    if (gidx < 0 || gidx >= wi->wi_nglb) return 0;
+    wn_s32i(wi->wi_glb[gidx].gb_val, val, 4);
     return 0;
 }

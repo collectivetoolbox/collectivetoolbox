@@ -305,7 +305,7 @@ struct wr_wmod {
  *   wi_ntvl - number of thrown values
  */
 struct wr_wins {
-    WR_wmod *wi_mod;
+    WR_wmod *wi_wmod;
     char *wi_mem;
     int wi_msz;
     char wi_msz4[4];

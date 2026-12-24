@@ -86,14 +86,16 @@ int wp_rulb(r, out)
 WR_rdr *r;
 int *out;
 {
-    int res;   /* accumulated value (fits in 15+ bits on PDP-11, 31 on GCC) */
+    int res;   /* accumulated value */
     int shift; /* bit shift increment (7 per byte) */
     int b;     /* latest byte (0..255) */
+    int maxsh; /* 15 on 16-bit PDP-11, 31 on 32/64-bit hosts */
+    maxsh = ((sizeof res) * 8) - 1;
     res = 0;
     shift = 0;
     do {
         if (wp_rdu8(r, &b) != 0) return -1;
-        if (shift < 15) {
+        if (shift < maxsh) {
             res = res | ((b & 0177) << shift);
         }
         shift = shift + 7;
@@ -110,16 +112,18 @@ int *out;
     int res;   /* accumulated value */
     int shift; /* bit shift increment */
     int b;     /* latest byte (0..255) */
+    int nbits; /* 16 on 16-bit PDP-11, 32 on 32/64-bit hosts */
+    nbits = (sizeof res) * 8;
     res = 0;
     shift = 0;
     do {
         if (wp_rdu8(r, &b) != 0) return -1;
-        if (shift < 15) {
+        if (shift < nbits - 1) {
             res = res | ((b & 0177) << shift);
         }
         shift = shift + 7;
     } while (b & 0200);
-    if (shift < 16 && (b & 0100)) {
+    if (shift < nbits && (b & 0100)) {
         res = res | (-(1 << shift));
     }
     *out = res;

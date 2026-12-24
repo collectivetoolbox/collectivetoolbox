@@ -88,16 +88,16 @@ int nloc;
     } else {
         f = c_calloc(1, sizeof *f);
         if (!f) return WR_EOOM;
-        f->fr_stk = c_calloc(WR_MXSTK, sizeof *f->fr_stk);
-        f->fr_blk = c_calloc(WR_MXBLK, sizeof *f->fr_blk);
+        f->fr_stk = c_calloc(32, sizeof *f->fr_stk);
+        f->fr_blk = c_calloc(16, sizeof *f->fr_blk);
         if (!f->fr_stk || !f->fr_blk) {
             if (f->fr_stk) c_free(f->fr_stk);
             if (f->fr_blk) c_free(f->fr_blk);
             c_free(f);
             return WR_EOOM;
         }
-        f->fr_cstk = WR_MXSTK;
-        f->fr_cblk = WR_MXBLK;
+        f->fr_cstk = 32;
+        f->fr_cblk = 16;
     }
     if (nloc > f->fr_cloc) {
         if (f->fr_loc) c_free(f->fr_loc);
@@ -150,7 +150,7 @@ int res_c;
     int err;       /* return status code */
     int (*hfn)();  /* local function pointer for V4/V5 indirect call */
 
-    mod = inst->wi_mod;
+    mod = inst->wi_wmod;
     if (fidx < mod->wm_nif) {
         imp = &mod->wm_imp[fidx];
         for (i = 0; i < inst->wi_nhim; i++) {
@@ -202,7 +202,7 @@ WR_wmod *mod;
     inst->wi_himp = saved_hi;
     inst->wi_nhim = saved_nh;
     inst->wi_chim = saved_ch;
-    inst->wi_mod = mod;
+    inst->wi_wmod = mod;
     inst->wi_ttag = -1;
 
     pages = (mod->wm_minp > 1) ? mod->wm_minp : 1;
