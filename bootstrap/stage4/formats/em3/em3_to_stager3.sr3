@@ -25,7 +25,7 @@
 : (`Dc 2243..2244`, with optional bundled `Dc 2192` / `Dc 2221` deps
 : and optional leading `@pin` `Dc 1965..1966`) into fault-free
 : StageR 3 Token-Dc modules (`Dc 2221..2222`).
-ns std/formats/transformations/em3_to_stager3.
+ns std/formats/em3/em3_to_stager3.
 use std/formats/stager/ast: srModule }.
 use std/formats/stager/encode:
     encodeModuleToDcTokens joinTokenChunks

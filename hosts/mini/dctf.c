@@ -85,6 +85,7 @@ int cp_copy(dst, src)
 cp_t *dst;
 cp_t *src;
 {
+    char *c_mcpy();
     memcpy(dst->b, src->b, 16);
     return 0;
 }
@@ -354,6 +355,7 @@ int bb_reserve(b, extra)
 bytebuf_t *b;
 int extra;
 {
+    char *c_reallc();
     int need;
     int ncap;
     char *nd;
@@ -382,6 +384,7 @@ bytebuf_t *b;
 char *src;
 int n;
 {
+    char *c_mcpy();
     if (n <= 0) return 0;
     if (bb_reserve(b, n) != 0) return -1;
     memcpy(b->data + b->len, src, n);
@@ -515,13 +518,14 @@ int cb_push(b, c)
 cpbuf_t *b;
 cp_t *c;
 {
+    char *c_reallc();
     int ncap;
     char *nd;
     if (b->clen >= b->ccap) {
         ncap = b->ccap ? b->ccap * 2 : 32;
         nd = c_reallc(b->cdata, b->ccap * 16, ncap * 16);
         if (!nd) return -1;
-        b->cdata = (cp_t *)nd;
+        b->cdata = nd;
         b->ccap = ncap;
     }
     cp_copy(&b->cdata[b->clen++], c);
@@ -533,6 +537,7 @@ cpbuf_t *b;
 cp_t *src;
 int n;
 {
+    char *c_reallc();
     int i;
     int ncap;
     char *nd;
@@ -542,7 +547,7 @@ int n;
         while (ncap < b->clen + n) ncap = ncap * 2;
         nd = c_reallc(b->cdata, b->ccap * 16, ncap * 16);
         if (!nd) return -1;
-        b->cdata = (cp_t *)nd;
+        b->cdata = nd;
         b->ccap = ncap;
     }
     for (i = 0; i < n; i++) cp_copy(&b->cdata[b->clen + i], &src[i]);

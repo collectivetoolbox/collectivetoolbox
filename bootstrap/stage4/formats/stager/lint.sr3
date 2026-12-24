@@ -25,12 +25,11 @@
 : `ctb_build_support::lint::stagel`.
 ns std/formats/stager/lint.
 use std/dcs: cat }.
-use std/formats/em3/chars: asciiLowerByte }.
 use std/formats/stager/lint_em3:
-    advanceSpokenComment hasSpokenStopWord isEm3PinHeader
-    isEm3SpokenFileSigStart matchSpokenCommentOpen spokenModeComment
-    spokenModeDocblock spokenModeFiledoc spokenModeNone
-    stripInlineEm3Docblocks
+    advanceSpokenComment asciiLowerByte hasSpokenStopWord
+    isEm3PinHeader isEm3SpokenFileSigStart matchSpokenCommentOpen
+    spokenModeComment spokenModeDocblock spokenModeFiledoc
+    spokenModeNone stripInlineEm3Docblocks
 }.
 
 : Dialect kind tag: StageL 3 (`.sl3`).

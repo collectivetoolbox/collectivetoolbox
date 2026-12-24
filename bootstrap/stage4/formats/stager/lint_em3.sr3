@@ -41,6 +41,12 @@ pub u8/spokenModeDocblock u8:2.
 : @dc l8590064443
 pub u8/spokenModeFiledoc u8:3.
 
+: Lowercases an ASCII uppercase byte (`'A'..'Z'`), leaving all other
+: bytes unchanged.
+: @dc l8590109469
+pub v/u8/asciiLowerByte u8/b
+    if and ge /b u8:65 } le /b u8:90 } } wrapAdd /b u8:32 } /b.
+
 : Returns `true` iff `c` is ASCII whitespace (`' '`, `'\t'`, `'\r'`,
 : `'\n'`).
 : @dc l8590064444

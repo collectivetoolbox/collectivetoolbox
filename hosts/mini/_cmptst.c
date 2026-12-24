@@ -26,6 +26,11 @@ int main()
     char buf[32];
     C_FILE *fp;
     int n;
+    char *c_alloc();
+    char *c_reallc();
+    char *c_mcpy();
+    char *c_mset();
+    C_FILE *c_open();
 
     p = c_alloc(16);
     if (!p) {

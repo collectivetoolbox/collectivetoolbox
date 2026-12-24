@@ -132,6 +132,7 @@ char *c_calloc(count, size)
 int count;
 int size;
 {
+    char *c_mset();
     int total;
     char *p;
     total = count * size;
@@ -146,6 +147,7 @@ char *ptr;
 int old_n;
 int new_n;
 {
+    char *c_mcpy();
     char *p;
     int copy_n;
     if (new_n <= 0) {

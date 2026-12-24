@@ -37,39 +37,45 @@
  * Minimal compatibility shim header shared by modern ANSI/ISO C (link cmp_std.c)
  * and pre-ANSI 1974 Research UNIX V5 /bin/cc (link cmp_v5.c).
  *
- * UNIX V5 /bin/cc constraints discovered empirically:
+ * UNIX V4 & V5 /bin/cc constraints discovered empirically:
  * - First byte of every preprocessed file must be '#'.
  * - Only #define and #include exist (no #ifdef/#ifndef/#else/#endif).
  * - Put #defines at the top of included headers before multiline comments.
  * - Identifiers must be unique in their first 8 characters.
- * - No typedef, const, void, enum, unsigned, long, or prototypes.
+ * - No typedef, const, void, enum, unsigned, long, prototypes, or casts.
+ * - UNIX V4 /bin/cc emits a 2-byte COMMON symbol (000002C) for file-scope
+ *   pointer-returning function declarations (e.g. `char *c_alloc();`), causing
+ *   "Multiply defined" linker errors. Declare pointer-returning extern functions
+ *   at function scope where called (e.g. inside the calling function body).
  */
 
-/* File I/O (fopen/fread/fwrite/fseek/ftell/fclose on modern OS). */
-C_FILE *c_open();
-int c_close();
-int c_read();
-int c_write();
-int c_seek();
-int c_tell();
+/* File I/O (fopen/fread/fwrite/fseek/ftell/fclose on modern OS).
+ * Pointer-returning functions (declare at function scope for UNIX V4):
+ *   C_FILE *c_open();
+ *   char *c_alloc();
+ *   char *c_calloc();
+ *   char *c_reallc();
+ *   char *c_mcpy();
+ *   char *c_mmov();
+ *   char *c_mset();
+ */
+extern int c_close();
+extern int c_read();
+extern int c_write();
+extern int c_seek();
+extern int c_tell();
 
 /* Memory allocation (malloc/calloc/realloc/free on modern OS). */
-char *c_alloc();
-char *c_calloc();
-char *c_reallc();
-int c_free();
+extern int c_free();
 
 /* Minimal portable memory/string routines. */
-char *c_mcpy();
-char *c_mmov();
-char *c_mset();
-int c_mcmp();
-int c_slen();
-int c_scmp();
-int c_sncmp();
+extern int c_mcmp();
+extern int c_slen();
+extern int c_scmp();
+extern int c_sncmp();
 
 /* Console/diagnostic output (stdout/stderr on modern OS; fd 1/2 on V5). */
-int c_puts();
-int c_eputs();
-int c_putch();
-int c_eputch();
+extern int c_puts();
+extern int c_eputs();
+extern int c_putch();
+extern int c_eputch();
