@@ -216,15 +216,32 @@ int wr_mgrow(in, need)
 wr_inst_t *in;
 int need;
 {
+    char *c_calloc();
+    char *c_mcpy();
     WR_wins *wi;   /* inner wasmrt instance */
     int curp;      /* current page count */
     int needp;     /* required page count */
+    int sz;        /* native int byte width (no #ifdef) */
+    char *nm;      /* reallocated buffer on 16-bit PDP-11 */
     wi = in->wi_impl;
     if (need <= wi->wi_msz) return 0;
-    curp = wi->wi_msz >> 16;
-    needp = (need + 65535) >> 16;
-    if (needp <= curp) return 0;
-    return (we_mgro(wi, needp - curp) >= 0) ? 0 : -1;
+    sz = sizeof sz;
+    if (sz >= 4) {
+        curp = wi->wi_msz >> 16;
+        needp = (need + 32767 + 32768) >> 16;
+        if (needp <= curp) return 0;
+        return (we_mgro(wi, needp - curp) >= 0) ? 0 : -1;
+    }
+    nm = c_calloc(1, need);
+    if (!nm) return -1;
+    if (wi->wi_msz > 0 && wi->wi_mem) {
+        c_mcpy(nm, wi->wi_mem, wi->wi_msz);
+        c_free(wi->wi_mem);
+    }
+    wi->wi_mem = nm;
+    wi->wi_msz = need;
+    wn_u32i(wi->wi_msz4, need, 4);
+    return 0;
 }
 
 /* wr_gget: read i32 global at index `gidx` (returns 0 if gidx < 0). */

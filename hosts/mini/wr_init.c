@@ -55,7 +55,10 @@ int delta;
     int oldp;  /* old page count */
     int newp;  /* new page count */
     int newsz; /* new byte size (65536 * newp) */
+    int sz;    /* native int byte width (no #ifdef) */
     char *nm;  /* new zeroed memory buffer */
+    sz = sizeof sz;
+    if (sz < 4) return -1; /* 16-bit PDP-11 cannot allocate >= 64 KB page */
     oldp = inst->wi_msz >> 16;
     if (delta == 0) return oldp;
     if (delta < 0) return -1;
@@ -88,16 +91,16 @@ int nloc;
     } else {
         f = c_calloc(1, sizeof *f);
         if (!f) return WR_EOOM;
-        f->fr_stk = c_calloc(32, sizeof *f->fr_stk);
-        f->fr_blk = c_calloc(16, sizeof *f->fr_blk);
+        f->fr_stk = c_calloc(8, sizeof *f->fr_stk);
+        f->fr_blk = c_calloc(4, sizeof *f->fr_blk);
         if (!f->fr_stk || !f->fr_blk) {
             if (f->fr_stk) c_free(f->fr_stk);
             if (f->fr_blk) c_free(f->fr_blk);
             c_free(f);
             return WR_EOOM;
         }
-        f->fr_cstk = 32;
-        f->fr_cblk = 16;
+        f->fr_cstk = 8;
+        f->fr_cblk = 4;
     }
     if (nloc > f->fr_cloc) {
         if (f->fr_loc) c_free(f->fr_loc);
@@ -206,8 +209,12 @@ WR_wmod *mod;
     inst->wi_ttag = -1;
 
     pages = (mod->wm_minp > 1) ? mod->wm_minp : 1;
-    msz = pages << 16;
-    if (msz <= 0) msz = 4096; /* 16-bit PDP-11 fallback when 65536 overflows int */
+    if ((sizeof pages) >= 4) {
+        msz = pages << 16;
+    } else {
+        msz = 512; /* 16-bit PDP-11 initial linear memory (grows on demand) */
+    }
+    if (msz <= 0) msz = 512;
     inst->wi_mem = c_calloc(1, msz);
     if (!inst->wi_mem) return WR_EOOM;
     inst->wi_msz = msz;
@@ -344,7 +351,7 @@ int op;
             if (wp_rdu8(rp, &t1) != 0) return WR_ETRAP;
             wn_zero(v.vl_b, 16);
             v.vl_typ = WR_TI32;
-            wn_s32i(v.vl_b, inst->wi_msz >> 16, 4);
+            wn_s32i(v.vl_b, ((sizeof t1) >= 4) ? (inst->wi_msz >> 16) : 1, 4);
             wf_push(f, &v);
         } else if (op == 0100) { /* memory.grow */
             if (wp_rdu8(rp, &t1) != 0) return WR_ETRAP;

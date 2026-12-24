@@ -234,7 +234,6 @@ WR_frm *f;
     int lane;    /* lane immediate */
     int i;       /* loop index */
     int lw;      /* lane byte width */
-    int nb;      /* width helper */
     int sw;      /* splat width */
     int s;       /* shuffle source index */
     int any;     /* any_true accumulator */
@@ -244,7 +243,7 @@ WR_frm *f;
     WR_val v;    /* vector/scalar result */
 
     if (wp_rulb(r, &sub) != 0) return WR_ETRAP;
-    if (sub <= 013 || (sub >= 0132 && sub <= 0143)) {
+    if (sub <= 013 || (sub >= 0132 && sub <= 0141)) {
         return ws_mem(inst, r, f, sub);
     }
     wn_zero(v.vl_b, 16);
@@ -285,7 +284,6 @@ WR_frm *f;
     if (sub >= 025 && sub <= 042) { /* extract_lane / replace_lane */
         if (wp_rdu8(r, &lane) != 0) return WR_ETRAP;
         if (sub == 025 || sub == 026 || sub == 027) { /* i8x16 extract_s/u, replace */
-            nb = 1;
             if (sub == 027) {
                 if (ws_pop(f, &b) != WR_OK || ws_pop(f, &a) != WR_OK) return WR_ETRAP;
                 c_mcpy(v.vl_b, a.vl_b, 16);
@@ -405,5 +403,5 @@ WR_frm *f;
         }
         return ws_push(f, &v);
     }
-    return WR_EINV;
+    return ws_ext(f, sub);
 }

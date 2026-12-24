@@ -26,7 +26,7 @@ OUT="${OUT:-dc-exec}"
 
 echo "Building ${OUT} with ${CC}..."
 "${CC}" -O2 -Wall -Wno-implicit-function-declaration -Wno-incompatible-pointer-types -Wno-unused-function -Wno-unused-variable -Wno-unused-but-set-variable -I. \
-    main.c dctf.c graph.c wasm_asm.c host.c host_rq.c host_aq.c wr_std.c wr_num.c wr_parse.c wr_ext.c wr_ops.c wr_flt.c wr_exec.c wr_init.c wr_simd.c cmp_std.c \
+    main.c dctf.c graph.c wasm_asm.c host.c host_rq.c host_aq.c wr_std.c wr_num.c wr_parse.c wr_ext.c wr_ops.c wr_flt.c wr_exec.c wr_init.c wr_simd.c wr_sim2.c cmp_std.c \
     -o "${OUT}"
 
 echo "Built ./${OUT}"

@@ -121,6 +121,7 @@ WR_val *results;
 int res_c;
 WR_frm *f;
 {
+    char *c_calloc();
     char *c_mcpy();
     char *c_mset();
     WR_wmod *mod;  /* owning module */
@@ -138,7 +139,7 @@ WR_frm *f;
     WR_val b;      /* popped operand b */
     WR_val v;      /* temporary / operand c WR_val */
     WR_val tmp[WR_MXRES]; /* branch/return value buffer */
-    WR_val cargs[64];     /* call argument buffer */
+    WR_val *cargs;        /* dynamically allocated call arg buffer */
     WR_val cres[WR_MXRES];/* call result buffer */
     WR_ftyp *cft;         /* callee function signature */
     WR_fdef *cfn;         /* callee function definition */
@@ -286,10 +287,19 @@ WR_frm *f;
             if (t2 < 0 || t2 >= mod->wm_nfnc) return WR_ETRAP;
             cfn = &mod->wm_fnc[t2];
             cft = &mod->wm_typ[cfn->fd_tidx];
+            cargs = C_NULL;
+            if (cft->ft_npar > 0) {
+                cargs = c_calloc(cft->ft_npar, sizeof *cargs);
+                if (!cargs) return WR_EOOM;
+            }
             for (i = cft->ft_npar - 1; i >= 0; i--) {
-                if (we_pop(f, &cargs[i]) != WR_OK) return WR_ETRAP;
+                if (we_pop(f, &cargs[i]) != WR_OK) {
+                    if (cargs) c_free(cargs);
+                    return WR_ETRAP;
+                }
             }
             t4 = we_exec(inst, t2, cargs, cft->ft_npar, cres, cft->ft_nres);
+            if (cargs) c_free(cargs);
             if (t4 == WR_ETHRW) goto do_throw;
             if (t4 != WR_OK) return t4;
             for (i = 0; i < cft->ft_nres; i++) we_push(f, &cres[i]);
@@ -307,10 +317,19 @@ WR_frm *f;
             if (t2 < 0 || t2 >= mod->wm_nfnc) return WR_ETRAP;
             cfn = &mod->wm_fnc[t2];
             cft = &mod->wm_typ[cfn->fd_tidx];
+            cargs = C_NULL;
+            if (cft->ft_npar > 0) {
+                cargs = c_calloc(cft->ft_npar, sizeof *cargs);
+                if (!cargs) return WR_EOOM;
+            }
             for (i = cft->ft_npar - 1; i >= 0; i--) {
-                if (we_pop(f, &cargs[i]) != WR_OK) return WR_ETRAP;
+                if (we_pop(f, &cargs[i]) != WR_OK) {
+                    if (cargs) c_free(cargs);
+                    return WR_ETRAP;
+                }
             }
             t4 = we_exec(inst, t2, cargs, cft->ft_npar, cres, cft->ft_nres);
+            if (cargs) c_free(cargs);
             if (t4 == WR_ETHRW) goto do_throw;
             if (t4 != WR_OK) return t4;
             for (i = 0; i < res_c && i < cft->ft_nres; i++) {
@@ -387,25 +406,33 @@ do_throw:
             if (blks[t3].bk_typ != 006) continue;
             sr.rd_p = blks[t3].bk_cnt;
             sr.rd_end = r.rd_end;
-            t1 = wx_scth(&sr, &t4);
-            if (t1 == 1 && t4 == inst->wi_ttag) {
-                r.rd_p = sr.rd_p;
-                f->fr_sp = blks[t3].bk_sp;
-                for (i = 0; i < inst->wi_ntvl; i++) we_push(f, &inst->wi_tval[i]);
-                bd = t3;
-                blks[t3].bk_typ = 031;
-                inst->wi_ttag = -1;
-                t2 = 1;
-                break;
-            } else if (t1 == 2) {
-                r.rd_p = sr.rd_p;
-                f->fr_sp = blks[t3].bk_sp;
-                bd = t3;
-                blks[t3].bk_typ = 031;
-                inst->wi_ttag = -1;
-                t2 = 1;
-                break;
+            t1 = 1;
+            while (t1 == 1) {
+                t1 = wx_scth(&sr, &t4);
+                if (t1 == 1 && t4 == inst->wi_ttag) {
+                    r.rd_p = sr.rd_p;
+                    f->fr_sp = blks[t3].bk_sp;
+                    for (i = 0; i < inst->wi_ntvl; i++) we_push(f, &inst->wi_tval[i]);
+                    bd = t3;
+                    blks[t3].bk_typ = 031;
+                    inst->wi_ttag = -1;
+                    t2 = 1;
+                    break;
+                } else if (t1 == 2) {
+                    r.rd_p = sr.rd_p;
+                    f->fr_sp = blks[t3].bk_sp;
+                    bd = t3;
+                    blks[t3].bk_typ = 031;
+                    inst->wi_ttag = -1;
+                    t2 = 1;
+                    break;
+                } else if (t1 == 3) {
+                    /* delegate: skip t4 enclosing blocks outward */
+                    t3 = t3 - t4;
+                    break;
+                }
             }
+            if (t2) break;
         }
         if (!t2) return WR_ETHRW;
     }
