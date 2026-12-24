@@ -147,7 +147,7 @@ typedef struct {
 } data_seg;
 
 typedef struct {
-  const uint8_t* payload; // points to count u32 LEB128 in binary
+  const uint8_t* payload; /* points to count u32 LEB128 in binary */
   uint32_t count;
   int passive;
   int use_exprs;
@@ -233,6 +233,15 @@ typedef enum {
   wasm_err_thrown = 6,
 } wasm_err;
 
+/*
+ * Public wasmrt lifecycle API:
+ *   wasm_module_load()       - parse binary Wasm module bytes into `mod`
+ *   wasm_instance_init()     - instantiate `mod` into `inst` (allocates memory)
+ *   wasm_instance_free()     - release linear memory and open WASI descriptors
+ *   wasm_instance_call()     - invoke function `func_idx` with `args[0..argc-1]`
+ *   wasm_find_export()       - return export index for `(name, kind)`, or -1
+ *   wasm_instance_add_host() - bind host callback `fn` to import `(module, name)`
+ */
 wasm_err wasm_module_load(wasm_module* mod, const uint8_t* bytes, size_t len);
 wasm_err wasm_instance_init(wasm_instance* inst, wasm_module* mod);
 void wasm_instance_free(wasm_instance* inst);

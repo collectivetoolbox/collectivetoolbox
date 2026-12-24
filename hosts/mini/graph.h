@@ -27,14 +27,35 @@
  * Public names are unique in their first 8 characters.
  */
 
+/*
+ * struct dc_gnod (graph_node_t):
+ * Single node loaded from a `.ctbnbdl` graph bundle.
+ *   id    - 128-bit Dc node identifier
+ *   body  - heap-allocated array of body codepoints
+ *   blen  - number of codepoints in body
+ *   bloom - 64-bit occurrence Bloom filter for fast Dc 1961 queries
+ *   inact - non-zero if superseded or retracted (Dc 591 / Dc 592)
+ */
 struct dc_gnod {
     cp_t id;
     cp_t *body;
     int blen;
-    char bloom[8]; /* 64-bit occurrence filter for fast 1961 search */
+    char bloom[8];
     int inact;
 };
 
+/*
+ * struct dc_occ (occ_entry_t):
+ * Inverted-index bucket entry mapping one codepoint `ch` to the node indices
+ * containing it.
+ *   ch    - indexed 128-bit codepoint
+ *   hhi   - high half of hash (16-bit safe on PDP-11)
+ *   hlo   - low half of hash (16-bit safe on PDP-11)
+ *   nidxs - dynamic array of graph node indices containing `ch`
+ *   olen  - number of entries in nidxs
+ *   ocap  - allocated capacity of nidxs
+ *   onext - next entry in hash bucket chain
+ */
 struct dc_occ {
     cp_t ch;
     int hhi;
@@ -45,6 +66,18 @@ struct dc_occ {
     struct dc_occ *onext;
 };
 
+/*
+ * struct dc_grp (graph_t):
+ * In-memory graph loaded from one or more `.ctbnbdl` v3/v4 bundles.
+ *   nodes   - dynamic array of loaded nodes
+ *   count   - number of nodes currently loaded
+ *   cap     - allocated capacity of nodes
+ *   wm      - watermark codepoint (highest node ID / pin)
+ *   has_wm  - non-zero when wm is valid
+ *   sorted  - non-zero after grp_done() sorts nodes by ID
+ *   obucks  - hash bucket array for occurrence index
+ *   onbucks - number of buckets in obucks
+ */
 struct dc_grp {
     graph_node_t *nodes;
     int count;
@@ -56,25 +89,24 @@ struct dc_grp {
     int onbucks;
 };
 
+/*
+ * Graph lifecycle and query API (7-char PDP-11 /bin/ld unique names):
+ *   grp_init() - initialize empty graph_t
+ *   grp_free() - free nodes and occurrence index
+ *   grp_load() - append nodes from a `.ctbnbdl` bundle file
+ *   grp_done() - sort nodes by ID, compute inactive set, build occ index
+ *   grp_find() - binary-search node by ID (pointer-returning; declare locally on V4)
+ *   grp_rsrc() - resolve source value node for subject S (props 611, 571, 614)
+ *   grp_xwm()  - recursively expand Wasm source node (splicing System IDs)
+ *   grp_xws()  - recursively expand inline Wasm source codepoint sequence
+ *   grp_qry()  - handle raw graph query starting with Dc 1961
+ *   grp_gwm()  - copy graph watermark codepoint to out cp_t
+ */
 extern int grp_init();
 extern int grp_free();
 extern int grp_load();
-extern int grp_done();   /* sort by ID and compute inactive set */
-
-/* Look up node by exact ID (pointer-returning: declare at function scope for V4).
- *   graph_node_t *grp_find();
- */
-
-/* Resolve source value node for subject S (trying properties 611, 571, 614). */
+extern int grp_done();
 extern int grp_rsrc();
-
-/* Expand Wasm source node recursively (splicing System IDs, rejecting cycles). */
 extern int grp_xwm();
-
-/* Expand an inline Wasm source sequence recursively (splicing System IDs). */
 extern int grp_xws();
-
-/* Handle raw graph request starting with 1961 (with optional 1938 641 P prefix).
- * Returns 0 on success with response written to `resp`, -1 if not handled/error.
- */
 extern int grp_qry();

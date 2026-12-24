@@ -26,6 +26,9 @@
  * Pure pre-ANSI K&R C (compiles on modern GCC and UNIX V4/V5 /bin/cc).
  */
 
+/*
+ * m_usage (main_usage): print CLI usage and flag reference to stderr.
+ */
 int m_usage(prog)
 char *prog;
 {
@@ -51,13 +54,18 @@ char *prog;
     return 0;
 }
 
+/*
+ * m_phex (main_parse_hex): parse ASCII hex string `s` (ignoring whitespace)
+ * and append decoded bytes to `out`. Returns 0 on success, -1 on odd nibble
+ * count or invalid character.
+ */
 int m_phex(s, out)
 char *s;
 bytebuf_t *out;
 {
-    int hi;
-    int d;
-    int c;
+    int hi; /* buffered high nibble (-1 when expecting first nibble) */
+    int d;  /* decoded hex digit value 0..15 */
+    int c;  /* current unsigned ASCII character */
     hi = -1;
     while (*s) {
         c = *s++ & 0377;
@@ -75,14 +83,18 @@ bytebuf_t *out;
     return (hi < 0) ? 0 : -1;
 }
 
+/*
+ * m_rdall (main_read_all): read entire binary file at `path` into `out`.
+ * Returns 0 on success, -1 on open or buffer-append error.
+ */
 int m_rdall(path, out)
 char *path;
 bytebuf_t *out;
 {
     C_FILE *c_open();
-    C_FILE *fp;
-    char tmp[512];
-    int n;
+    C_FILE *fp;    /* open file handle */
+    char tmp[512]; /* fixed-size read chunk buffer */
+    int n;         /* bytes returned by last c_read() */
     fp = c_open(path, "rb");
     if (!fp) return -1;
     while ((n = c_read(fp, tmp, 512)) > 0) {
@@ -95,14 +107,18 @@ bytebuf_t *out;
     return 0;
 }
 
+/*
+ * m_pdec (main_parse_decimal_cp): parse an arbitrary-width non-negative
+ * decimal integer string `s` into 128-bit little-endian codepoint `val`.
+ */
 int m_pdec(s, val)
 char *s;
 cp_t *val;
 {
-    int d;
-    int carry;
-    int i;
-    int cur;
+    int d;     /* current decimal digit 0..9 */
+    int carry; /* byte-wise carry when multiplying val by 10 */
+    int i;     /* byte index 0..15 into val->b */
+    int cur;   /* intermediate byte value before masking to 8 bits */
     cp_zero(val);
     while (*s >= '0' && *s <= '9') {
         d = *s - '0';
@@ -117,10 +133,13 @@ cp_t *val;
     return 0;
 }
 
+/*
+ * m_atoi (main_atoi): parse non-negative decimal ASCII integer string `s`.
+ */
 int m_atoi(s)
 char *s;
 {
-    int v;
+    int v; /* accumulated integer value */
     v = 0;
     while (*s >= '0' && *s <= '9') {
         v = v * 10 + (*s - '0');
@@ -129,13 +148,17 @@ char *s;
     return v;
 }
 
+/*
+ * m_phex_out (main_print_hex_output): write `buf[0..len-1]` as lowercase hex
+ * followed by a newline to stdout.
+ */
 int m_phex_out(buf, len)
 char *buf;
 int len;
 {
-    char *hd;
-    int k;
-    int b;
+    char *hd; /* hex digit lookup table "0123456789abcdef" */
+    int k;    /* byte loop index */
+    int b;    /* current unsigned byte 0..255 */
     hd = "0123456789abcdef";
     for (k = 0; k < len; k++) {
         b = buf[k] & 0377;

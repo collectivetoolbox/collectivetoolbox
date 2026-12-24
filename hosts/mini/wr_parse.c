@@ -38,17 +38,42 @@
 #include <stdlib.h>
 #include <string.h>
 
-int wr_rd_u8(reader* r, uint8_t* out) {
+/*
+ * wr_parse.c -- WebAssembly binary section decoder and module loader.
+ *
+ * Uses K&R C function definitions and top-of-block variable declarations for
+ * portability toward pre-ANSI C compilers, while still relying on wasmrt.h
+ * fixed-width types (uint8_t/uint32_t/int64_t/float/double) for full Wasm
+ * fidelity on modern hosts.
+ */
+
+/*
+ * wr_rd_u8: read one unsigned byte from reader `r` into `*out`.
+ * Returns 0 on success, -1 if `r` is at end-of-buffer.
+ */
+int wr_rd_u8(r, out)
+reader* r;
+uint8_t* out;
+{
   if (r->p >= r->end)
     return -1;
   *out = *r->p++;
   return 0;
 }
 
-int wr_rd_u32_leb(reader* r, uint32_t* out) {
-  uint32_t result = 0;
-  int shift = 0;
-  uint8_t b;
+/*
+ * wr_rd_u32_leb: decode an unsigned LEB128 32-bit integer from `r` into `*out`.
+ * Returns 0 on success, -1 on truncated input.
+ */
+int wr_rd_u32_leb(r, out)
+reader* r;
+uint32_t* out;
+{
+  uint32_t result; /* accumulated decoded value */
+  int shift;       /* current bit shift (increments by 7 per byte) */
+  uint8_t b;       /* latest byte read */
+  result = 0;
+  shift = 0;
   do {
     if (wr_rd_u8(r, &b))
       return -1;
@@ -59,10 +84,19 @@ int wr_rd_u32_leb(reader* r, uint32_t* out) {
   return 0;
 }
 
-int wr_rd_i32_leb(reader* r, int32_t* out) {
-  int32_t result = 0;
-  int shift = 0;
-  uint8_t b;
+/*
+ * wr_rd_i32_leb: decode a signed LEB128 32-bit integer from `r` into `*out`,
+ * sign-extending when bit 6 (0x40) of the final byte is set.
+ */
+int wr_rd_i32_leb(r, out)
+reader* r;
+int32_t* out;
+{
+  int32_t result; /* accumulated decoded value */
+  int shift;      /* current bit shift (increments by 7 per byte) */
+  uint8_t b;      /* latest byte read */
+  result = 0;
+  shift = 0;
   do {
     if (wr_rd_u8(r, &b))
       return -1;
@@ -75,10 +109,19 @@ int wr_rd_i32_leb(reader* r, int32_t* out) {
   return 0;
 }
 
-int wr_rd_i64_leb(reader* r, int64_t* out) {
-  int64_t result = 0;
-  int shift = 0;
-  uint8_t b;
+/*
+ * wr_rd_i64_leb: decode a signed LEB128 64-bit integer from `r` into `*out`,
+ * sign-extending when bit 6 (0x40) of the final byte is set.
+ */
+int wr_rd_i64_leb(r, out)
+reader* r;
+int64_t* out;
+{
+  int64_t result; /* accumulated decoded value */
+  int shift;      /* current bit shift (increments by 7 per byte) */
+  uint8_t b;      /* latest byte read */
+  result = 0;
+  shift = 0;
   do {
     if (wr_rd_u8(r, &b))
       return -1;
@@ -91,27 +134,39 @@ int wr_rd_i64_leb(reader* r, int64_t* out) {
   return 0;
 }
 
-int wr_rd_f32(reader* r, float* out) {
+/* wr_rd_f32: read a 4-byte IEEE-754 little-endian float from `r` into `*out`. */
+int wr_rd_f32(r, out)
+reader* r;
+float* out;
+{
+  uint32_t bits; /* raw 32-bit pattern copied to avoid unaligned access */
   if (r->p + 4 > r->end)
     return -1;
-  uint32_t bits;
   memcpy(&bits, r->p, 4);
   memcpy(out, &bits, 4);
   r->p += 4;
   return 0;
 }
 
-int wr_rd_f64(reader* r, double* out) {
+/* wr_rd_f64: read an 8-byte IEEE-754 little-endian double from `r` into `*out`. */
+int wr_rd_f64(r, out)
+reader* r;
+double* out;
+{
+  uint64_t bits; /* raw 64-bit pattern copied to avoid unaligned access */
   if (r->p + 8 > r->end)
     return -1;
-  uint64_t bits;
   memcpy(&bits, r->p, 8);
   memcpy(out, &bits, 8);
   r->p += 8;
   return 0;
 }
 
-int wr_rd_v128(reader* r, uint8_t out[16]) {
+/* wr_rd_v128: read a 16-byte SIMD v128 immediate from `r` into `out[0..15]`. */
+int wr_rd_v128(r, out)
+reader* r;
+uint8_t out[16];
+{
   if (r->p + 16 > r->end)
     return -1;
   memcpy(out, r->p, 16);
@@ -119,7 +174,12 @@ int wr_rd_v128(reader* r, uint8_t out[16]) {
   return 0;
 }
 
-int wr_rd_bytes(reader* r, size_t n, const uint8_t** out) {
+/* wr_rd_bytes: advance `r` by `n` bytes and return a pointer to the slice in `*out`. */
+int wr_rd_bytes(r, n, out)
+reader* r;
+size_t n;
+const uint8_t** out;
+{
   if (r->p + n > r->end)
     return -1;
   *out = r->p;
@@ -127,21 +187,37 @@ int wr_rd_bytes(reader* r, size_t n, const uint8_t** out) {
   return 0;
 }
 
-int wr_rd_name(reader* r, char* buf, size_t bufsz) {
-  uint32_t len;
+/*
+ * wr_rd_name: read a length-prefixed UTF-8 Wasm name into NUL-terminated
+ * buffer `buf` of capacity `bufsz` (truncating if longer than `bufsz - 1`).
+ */
+int wr_rd_name(r, buf, bufsz)
+reader* r;
+char* buf;
+size_t bufsz;
+{
+  uint32_t len; /* encoded byte length of name */
+  size_t copy;  /* clamped byte count written to buf */
   if (wr_rd_u32_leb(r, &len))
     return -1;
   if (r->p + len > r->end)
     return -1;
-  size_t copy = len < bufsz - 1 ? len : bufsz - 1;
+  copy = len < bufsz - 1 ? len : bufsz - 1;
   memcpy(buf, r->p, copy);
   buf[copy] = 0;
   r->p += len;
   return 0;
 }
 
-int wr_rd_valtype(reader* r, val_type* out) {
-  uint8_t b;
+/*
+ * wr_rd_valtype: read one Wasm value-type byte and map it to `val_type`
+ * (reference types map to `val_i32` in wasm32).
+ */
+int wr_rd_valtype(r, out)
+reader* r;
+val_type* out;
+{
+  uint8_t b; /* raw value-type encoding byte */
   if (wr_rd_u8(r, &b))
     return -1;
   switch (b) {
@@ -176,56 +252,67 @@ int wr_rd_valtype(reader* r, val_type* out) {
   }
 }
 
-wasm_err wr_parse_type_section(wasm_module* mod, reader* r) {
-  uint32_t count;
+/* wr_parse_type_section: decode section 1 (function signatures) into `mod->types`. */
+wasm_err wr_parse_type_section(mod, r)
+wasm_module* mod;
+reader* r;
+{
+  uint32_t count; /* number of function type entries */
+  uint32_t i;     /* type entry loop index */
+  uint32_t j;     /* param/result loop index */
+  uint8_t tag;    /* must be 0x60 (func type constructor) */
+  uint32_t pc;    /* parameter count */
+  uint32_t rc;    /* result count */
   if (wr_rd_u32_leb(r, &count))
     return wasm_err_invalid;
   if (count > WASM_MAX_TYPES)
     return wasm_err_invalid;
   mod->type_count = (int)count;
-  for (uint32_t i = 0; i < count; i++) {
-    uint8_t tag;
+  for (i = 0; i < count; i++) {
     if (wr_rd_u8(r, &tag) || tag != 0x60)
       return wasm_err_invalid;
-    uint32_t pc;
     if (wr_rd_u32_leb(r, &pc))
       return wasm_err_invalid;
     if (pc > WASM_MAX_LOCALS)
       return wasm_err_invalid;
     mod->types[i].param_count = (int)pc;
-    for (uint32_t j = 0; j < pc; j++)
+    for (j = 0; j < pc; j++)
       if (wr_rd_valtype(r, &mod->types[i].params[j]))
         return wasm_err_invalid;
-    uint32_t rc;
     if (wr_rd_u32_leb(r, &rc))
       return wasm_err_invalid;
     if (rc > 8)
       return wasm_err_invalid;
     mod->types[i].result_count = (int)rc;
-    for (uint32_t j = 0; j < rc; j++)
+    for (j = 0; j < rc; j++)
       if (wr_rd_valtype(r, &mod->types[i].results[j]))
         return wasm_err_invalid;
   }
   return wasm_ok;
 }
 
-wasm_err wr_parse_import_section(wasm_module* mod, reader* r) {
-  uint32_t count;
+/* wr_parse_import_section: decode section 2 (imports) and reserve imported func slots. */
+wasm_err wr_parse_import_section(mod, r)
+wasm_module* mod;
+reader* r;
+{
+  uint32_t count; /* number of import descriptors */
+  uint32_t i;     /* import entry loop index */
+  uint8_t kind;   /* extern_kind byte */
+  uint32_t idx;   /* type index (for funcs) or descriptor index */
   if (wr_rd_u32_leb(r, &count))
     return wasm_err_invalid;
   if (count > WASM_MAX_IMPORTS)
     return wasm_err_invalid;
   mod->import_count = (int)count;
-  for (uint32_t i = 0; i < count; i++) {
+  for (i = 0; i < count; i++) {
     if (wr_rd_name(r, mod->imports[i].module, sizeof(mod->imports[i].module)))
       return wasm_err_invalid;
     if (wr_rd_name(r, mod->imports[i].name, sizeof(mod->imports[i].name)))
       return wasm_err_invalid;
-    uint8_t kind;
     if (wr_rd_u8(r, &kind))
       return wasm_err_invalid;
     mod->imports[i].kind = (extern_kind)kind;
-    uint32_t idx;
     if (wr_rd_u32_leb(r, &idx))
       return wasm_err_invalid;
     mod->imports[i].index = (int)idx;
@@ -238,14 +325,19 @@ wasm_err wr_parse_import_section(wasm_module* mod, reader* r) {
   return wasm_ok;
 }
 
-wasm_err wr_parse_function_section(wasm_module* mod, reader* r) {
-  uint32_t count;
+/* wr_parse_function_section: decode section 3 (type indices for defined functions). */
+wasm_err wr_parse_function_section(mod, r)
+wasm_module* mod;
+reader* r;
+{
+  uint32_t count; /* number of defined functions */
+  uint32_t i;     /* function loop index */
+  uint32_t tidx;  /* function type index */
   if (wr_rd_u32_leb(r, &count))
     return wasm_err_invalid;
   if (mod->import_func_count + count > WASM_MAX_FUNCS)
     return wasm_err_invalid;
-  for (uint32_t i = 0; i < count; i++) {
-    uint32_t tidx;
+  for (i = 0; i < count; i++) {
     if (wr_rd_u32_leb(r, &tidx))
       return wasm_err_invalid;
     mod->funcs[mod->import_func_count + i].type_idx = (int)tidx;
@@ -254,21 +346,26 @@ wasm_err wr_parse_function_section(wasm_module* mod, reader* r) {
   return wasm_ok;
 }
 
-wasm_err wr_parse_export_section(wasm_module* mod, reader* r) {
-  uint32_t count;
+/* wr_parse_export_section: decode section 7 (exported funcs/tables/mems/globals). */
+wasm_err wr_parse_export_section(mod, r)
+wasm_module* mod;
+reader* r;
+{
+  uint32_t count; /* number of export entries */
+  uint32_t i;     /* export loop index */
+  uint8_t kind;   /* extern_kind byte */
+  uint32_t idx;   /* exported entity index */
   if (wr_rd_u32_leb(r, &count))
     return wasm_err_invalid;
   if (count > WASM_MAX_EXPORTS)
     return wasm_err_invalid;
   mod->export_count = (int)count;
-  for (uint32_t i = 0; i < count; i++) {
+  for (i = 0; i < count; i++) {
     if (wr_rd_name(r, mod->exports[i].name, sizeof(mod->exports[i].name)))
       return wasm_err_invalid;
-    uint8_t kind;
     if (wr_rd_u8(r, &kind))
       return wasm_err_invalid;
     mod->exports[i].kind = (extern_kind)kind;
-    uint32_t idx;
     if (wr_rd_u32_leb(r, &idx))
       return wasm_err_invalid;
     mod->exports[i].index = (int)idx;
@@ -276,76 +373,82 @@ wasm_err wr_parse_export_section(wasm_module* mod, reader* r) {
   return wasm_ok;
 }
 
-wasm_err wr_parse_global_section(wasm_module* mod, reader* r) {
-  uint32_t count;
+/* wr_parse_global_section: decode section 6 (globals and constant init exprs). */
+wasm_err wr_parse_global_section(mod, r)
+wasm_module* mod;
+reader* r;
+{
+  uint32_t count; /* number of global definitions */
+  uint32_t i;     /* global loop index */
+  uint8_t mut;    /* mutability flag (0 = const, 1 = var) */
+  uint8_t op;     /* constant init opcode (i32/i64/f32/f64.const) */
+  uint8_t end;    /* terminating 0x0B end opcode */
+  int32_t v32;    /* i32.const immediate */
+  int64_t v64;    /* i64.const immediate */
+  float vf32;     /* f32.const immediate */
+  double vf64;    /* f64.const immediate */
   if (wr_rd_u32_leb(r, &count))
     return wasm_err_invalid;
   if (count > WASM_MAX_GLOBALS)
     return wasm_err_invalid;
   mod->global_count = (int)count;
-  for (uint32_t i = 0; i < count; i++) {
+  for (i = 0; i < count; i++) {
     if (wr_rd_valtype(r, &mod->globals[i].type))
       return wasm_err_invalid;
-    uint8_t mut;
     if (wr_rd_u8(r, &mut))
       return wasm_err_invalid;
     mod->globals[i].mutable = mut;
-    uint8_t op;
     if (wr_rd_u8(r, &op))
       return wasm_err_invalid;
     switch (op) {
-    case 0x41: {
-      int32_t v;
-      if (wr_rd_i32_leb(r, &v))
+    case 0x41:
+      if (wr_rd_i32_leb(r, &v32))
         return wasm_err_invalid;
-      mod->globals[i].val.i32 = v;
+      mod->globals[i].val.i32 = v32;
       break;
-    }
-    case 0x42: {
-      int64_t v;
-      if (wr_rd_i64_leb(r, &v))
+    case 0x42:
+      if (wr_rd_i64_leb(r, &v64))
         return wasm_err_invalid;
-      mod->globals[i].val.i64 = v;
+      mod->globals[i].val.i64 = v64;
       break;
-    }
-    case 0x43: {
-      float v;
-      if (wr_rd_f32(r, &v))
+    case 0x43:
+      if (wr_rd_f32(r, &vf32))
         return wasm_err_invalid;
-      mod->globals[i].val.f32 = v;
+      mod->globals[i].val.f32 = vf32;
       break;
-    }
-    case 0x44: {
-      double v;
-      if (wr_rd_f64(r, &v))
+    case 0x44:
+      if (wr_rd_f64(r, &vf64))
         return wasm_err_invalid;
-      mod->globals[i].val.f64 = v;
+      mod->globals[i].val.f64 = vf64;
       break;
-    }
     default:
       return wasm_err_invalid;
     }
-    uint8_t end;
     if (wr_rd_u8(r, &end) || end != 0x0B)
       return wasm_err_invalid;
   }
   return wasm_ok;
 }
 
-wasm_err wr_parse_memory_section(wasm_module* mod, reader* r) {
-  uint32_t count;
+/* wr_parse_memory_section: decode section 5 (linear memory limits). */
+wasm_err wr_parse_memory_section(mod, r)
+wasm_module* mod;
+reader* r;
+{
+  uint32_t count; /* number of memory descriptors */
+  uint32_t i;     /* memory loop index */
+  uint8_t flags;  /* bit 0: has_max; bit 1: shared; bit 2: memory64 */
+  uint32_t min;   /* minimum page count */
+  uint32_t max;   /* optional maximum page count (skipped) */
   if (wr_rd_u32_leb(r, &count))
     return wasm_err_invalid;
-  for (uint32_t i = 0; i < count; i++) {
-    uint8_t flags;
-    uint32_t min;
+  for (i = 0; i < count; i++) {
     if (wr_rd_u8(r, &flags))
       return wasm_err_invalid;
     if (wr_rd_u32_leb(r, &min))
       return wasm_err_invalid;
     /* bit 0: has_max; bit 1: shared (always has max); bit 2: memory64 */
     if (flags & 3) {
-      uint32_t max;
       if (wr_rd_u32_leb(r, &max))
         return wasm_err_invalid;
     }
@@ -355,22 +458,27 @@ wasm_err wr_parse_memory_section(wasm_module* mod, reader* r) {
   return wasm_ok;
 }
 
-wasm_err wr_parse_table_section(wasm_module* mod, reader* r) {
-  uint32_t count;
+/* wr_parse_table_section: decode section 4 (indirect-call table limits). */
+wasm_err wr_parse_table_section(mod, r)
+wasm_module* mod;
+reader* r;
+{
+  uint32_t count;   /* number of table descriptors */
+  uint32_t i;       /* table loop index */
+  uint8_t ref_type; /* element reference type byte */
+  uint8_t flags;    /* limits flags (bit 0 = has_max) */
+  uint32_t min;     /* minimum table length */
+  uint32_t max;     /* optional maximum table length (skipped) */
   if (wr_rd_u32_leb(r, &count))
     return wasm_err_invalid;
-  for (uint32_t i = 0; i < count; i++) {
-    uint8_t ref_type;
+  for (i = 0; i < count; i++) {
     if (wr_rd_u8(r, &ref_type))
       return wasm_err_invalid;
-    uint8_t flags;
     if (wr_rd_u8(r, &flags))
       return wasm_err_invalid;
-    uint32_t min;
     if (wr_rd_u32_leb(r, &min))
       return wasm_err_invalid;
     if (flags & 1) {
-      uint32_t max;
       if (wr_rd_u32_leb(r, &max))
         return wasm_err_invalid;
     }
@@ -380,49 +488,69 @@ wasm_err wr_parse_table_section(wasm_module* mod, reader* r) {
   return wasm_ok;
 }
 
-wasm_err wr_parse_element_section(wasm_instance* inst, wasm_module* mod,
-                                      reader* r) {
-  uint32_t count;
+/*
+ * wr_parse_element_section: decode section 9 (element segments). When `inst`
+ * is NULL, records passive/expression segment metadata into `mod->elem_segs`.
+ * When `inst` is non-NULL, populates active table entries in `inst->table`.
+ */
+wasm_err wr_parse_element_section(inst, mod, r)
+wasm_instance* inst;
+wasm_module* mod;
+reader* r;
+{
+  uint32_t count;     /* number of element segments */
+  uint32_t i;         /* segment loop index */
+  uint32_t j;         /* element loop index */
+  uint32_t flags;     /* segment encoding flags */
+  int active;         /* 1 if active (initialized at instantiation) */
+  int has_table_idx;  /* 1 if explicit table index follows flags */
+  int use_exprs;      /* 1 if elements are init exprs rather than func indices */
+  uint32_t table_idx; /* target table index (default 0) */
+  int32_t offset;     /* evaluated base offset into table */
+  uint8_t op;         /* init expr opcode */
+  uint32_t gi;        /* global index for global.get offset */
+  uint8_t end;        /* terminating 0x0B end opcode */
+  uint8_t type_byte;  /* optional elemkind / reftype byte */
+  uint32_t num_elems; /* number of elements in segment */
+  int32_t fidx;       /* decoded function index (-1 for ref.null) */
+  uint32_t fi;        /* unsigned func index immediate */
+  uint8_t ht;         /* ref.null heap type byte */
+  uint32_t ti;        /* destination index inside inst->table */
   if (wr_rd_u32_leb(r, &count))
     return wasm_err_invalid;
   if (!inst && mod)
     mod->elem_seg_count = (int)count;
-  for (uint32_t i = 0; i < count; i++) {
-    uint32_t flags;
+  for (i = 0; i < count; i++) {
     if (wr_rd_u32_leb(r, &flags))
       return wasm_err_invalid;
 
-    int active = !(flags & 1);
-    int has_table_idx = active && (flags & 2);
-    int use_exprs = (flags & 4) != 0;
+    active = !(flags & 1);
+    has_table_idx = active && (flags & 2);
+    use_exprs = (flags & 4) != 0;
 
-    uint32_t table_idx = 0;
+    table_idx = 0;
     if (has_table_idx && wr_rd_u32_leb(r, &table_idx))
       return wasm_err_invalid;
 
-    int32_t offset = 0;
+    offset = 0;
     if (active) {
-      uint8_t op;
       if (wr_rd_u8(r, &op))
         return wasm_err_invalid;
       if (op == 0x41) {
         if (wr_rd_i32_leb(r, &offset))
           return wasm_err_invalid;
       } else if (op == 0x23) {
-        uint32_t gi;
         if (wr_rd_u32_leb(r, &gi))
           return wasm_err_invalid;
         if (inst)
           offset = inst->globals[gi].val.i32;
       } else
         return wasm_err_invalid;
-      uint8_t end;
       if (wr_rd_u8(r, &end) || end != 0x0B)
         return wasm_err_invalid;
     }
 
     if (flags != 0 && flags != 4) {
-      uint8_t type_byte;
       if (wr_rd_u8(r, &type_byte))
         return wasm_err_invalid;
     }
@@ -433,41 +561,35 @@ wasm_err wr_parse_element_section(wasm_instance* inst, wasm_module* mod,
       mod->elem_segs[i].use_exprs = use_exprs;
     }
 
-    uint32_t num_elems;
     if (wr_rd_u32_leb(r, &num_elems))
       return wasm_err_invalid;
 
     if (!inst && mod && i < WASM_MAX_ELEM_SEGS)
       mod->elem_segs[i].count = num_elems;
 
-    for (uint32_t j = 0; j < num_elems; j++) {
-      int32_t fidx = -1;
+    for (j = 0; j < num_elems; j++) {
+      fidx = -1;
       if (use_exprs) {
-        uint8_t op;
         if (wr_rd_u8(r, &op))
           return wasm_err_invalid;
         if (op == 0xD2) {
-          uint32_t fi;
           if (wr_rd_u32_leb(r, &fi))
             return wasm_err_invalid;
           fidx = (int32_t)fi;
         } else if (op == 0xD0) {
-          uint8_t ht;
           if (wr_rd_u8(r, &ht))
             return wasm_err_invalid;
         } else
           return wasm_err_invalid;
-        uint8_t end;
         if (wr_rd_u8(r, &end) || end != 0x0B)
           return wasm_err_invalid;
       } else {
-        uint32_t fi;
         if (wr_rd_u32_leb(r, &fi))
           return wasm_err_invalid;
         fidx = (int32_t)fi;
       }
       if (active && inst && table_idx == 0) {
-        uint32_t ti = (uint32_t)offset + j;
+        ti = (uint32_t)offset + j;
         if (ti < (uint32_t)inst->table_size)
           inst->table[ti] = fidx;
       }
@@ -476,8 +598,12 @@ wasm_err wr_parse_element_section(wasm_instance* inst, wasm_module* mod,
   return wasm_ok;
 }
 
-wasm_err wr_parse_start_section(wasm_module* mod, reader* r) {
-  uint32_t idx;
+/* wr_parse_start_section: decode section 8 (optional start function index). */
+wasm_err wr_parse_start_section(mod, r)
+wasm_module* mod;
+reader* r;
+{
+  uint32_t idx; /* start function index */
   if (wr_rd_u32_leb(r, &idx))
     return wasm_err_invalid;
   mod->start_func = (int)idx;
@@ -485,18 +611,23 @@ wasm_err wr_parse_start_section(wasm_module* mod, reader* r) {
   return wasm_ok;
 }
 
-wasm_err wr_parse_tag_section(wasm_module* mod, reader* r) {
-  uint32_t count;
+/* wr_parse_tag_section: decode section 13 (exception-handling tag types). */
+wasm_err wr_parse_tag_section(mod, r)
+wasm_module* mod;
+reader* r;
+{
+  uint32_t count; /* number of tags */
+  uint32_t i;     /* tag loop index */
+  uint8_t attr;   /* tag attribute byte (reserved) */
+  uint32_t tidx;  /* function type index describing tag payload */
   if (wr_rd_u32_leb(r, &count))
     return wasm_err_invalid;
   if (count > WASM_MAX_TAGS)
     return wasm_err_invalid;
   mod->tag_count = (int)count;
-  for (uint32_t i = 0; i < count; i++) {
-    uint8_t attr;
+  for (i = 0; i < count; i++) {
     if (wr_rd_u8(r, &attr))
       return wasm_err_invalid;
-    uint32_t tidx;
     if (wr_rd_u32_leb(r, &tidx))
       return wasm_err_invalid;
     mod->tag_types[i] = (int)tidx;
@@ -504,31 +635,44 @@ wasm_err wr_parse_tag_section(wasm_module* mod, reader* r) {
   return wasm_ok;
 }
 
-wasm_err wr_parse_code_section(wasm_module* mod, reader* r) {
-  uint32_t count;
+/* wr_parse_code_section: decode section 10 (local decls and code slice pointers). */
+wasm_err wr_parse_code_section(mod, r)
+wasm_module* mod;
+reader* r;
+{
+  uint32_t count;            /* number of function bodies */
+  uint32_t i;                /* body loop index */
+  uint32_t body_size;        /* encoded body byte length */
+  const uint8_t* body_start; /* pointer to start of body payload */
+  uint32_t local_decl_count; /* number of (repeat, valtype) local groups */
+  int fi;                    /* global function index (after imports) */
+  func_type* ft;             /* function signature */
+  int lc;                    /* running local count */
+  int k;                     /* param copy loop index */
+  uint32_t j;                /* local-group loop index */
+  uint32_t uk;               /* local repeat loop index */
+  uint32_t n;                /* repeat count in local group */
+  val_type vt;               /* value type of local group */
+  size_t header_size;        /* byte length of local declarations header */
   if (wr_rd_u32_leb(r, &count))
     return wasm_err_invalid;
-  for (uint32_t i = 0; i < count; i++) {
-    uint32_t body_size;
+  for (i = 0; i < count; i++) {
     if (wr_rd_u32_leb(r, &body_size))
       return wasm_err_invalid;
-    const uint8_t* body_start = r->p;
-    uint32_t local_decl_count;
+    body_start = r->p;
     if (wr_rd_u32_leb(r, &local_decl_count))
       return wasm_err_invalid;
-    int fi = mod->import_func_count + (int)i;
-    func_type* ft = &mod->types[mod->funcs[fi].type_idx];
-    int lc = ft->param_count;
-    for (int k = 0; k < ft->param_count; k++)
+    fi = mod->import_func_count + (int)i;
+    ft = &mod->types[mod->funcs[fi].type_idx];
+    lc = ft->param_count;
+    for (k = 0; k < ft->param_count; k++)
       mod->funcs[fi].locals[k] = ft->params[k];
-    for (uint32_t j = 0; j < local_decl_count; j++) {
-      uint32_t n;
-      val_type vt;
+    for (j = 0; j < local_decl_count; j++) {
       if (wr_rd_u32_leb(r, &n))
         return wasm_err_invalid;
       if (wr_rd_valtype(r, &vt))
         return wasm_err_invalid;
-      for (uint32_t k = 0; k < n; k++) {
+      for (uk = 0; uk < n; uk++) {
         if (lc >= WASM_MAX_LOCALS)
           return wasm_err_invalid;
         mod->funcs[fi].locals[lc++] = vt;
@@ -536,7 +680,7 @@ wasm_err wr_parse_code_section(wasm_module* mod, reader* r) {
     }
     mod->funcs[fi].local_count = lc;
     mod->funcs[fi].code = r->p;
-    size_t header_size = (size_t)(r->p - body_start);
+    header_size = (size_t)(r->p - body_start);
     if (body_size < header_size)
       return wasm_err_invalid;
     mod->funcs[fi].code_len = body_size - header_size;
@@ -547,35 +691,49 @@ wasm_err wr_parse_code_section(wasm_module* mod, reader* r) {
   return wasm_ok;
 }
 
-wasm_err wr_parse_data_section(wasm_instance* inst, wasm_module* mod,
-                                   reader* r) {
-  uint32_t count;
+/*
+ * wr_parse_data_section: decode section 11 (data segments). When `inst` is
+ * NULL, stores slice metadata in `mod->data_segs`. When `inst` is non-NULL,
+ * copies active segments into `inst->mem.data`.
+ */
+wasm_err wr_parse_data_section(inst, mod, r)
+wasm_instance* inst;
+wasm_module* mod;
+reader* r;
+{
+  uint32_t count;      /* number of data segments */
+  uint32_t i;          /* segment loop index */
+  uint32_t flags;      /* 0=active mem0, 1=passive, 2=active explicit mem */
+  int passive;         /* 1 if passive segment */
+  uint32_t mi;         /* explicit memory index for flags==2 */
+  int32_t offset;      /* linear-memory destination offset */
+  uint8_t op;          /* offset init expr opcode */
+  uint32_t gi;         /* global index for global.get offset */
+  uint8_t end;         /* terminating 0x0B end opcode */
+  uint32_t data_len;   /* byte length of segment payload */
+  const uint8_t* data; /* pointer to segment payload bytes */
   if (wr_rd_u32_leb(r, &count))
     return wasm_err_invalid;
   if (count > WASM_MAX_DATA_SEGS)
     return wasm_err_invalid;
   if (!inst)
     mod->data_seg_count = (int)count;
-  for (uint32_t i = 0; i < count; i++) {
-    uint32_t flags;
+  for (i = 0; i < count; i++) {
     if (wr_rd_u32_leb(r, &flags))
       return wasm_err_invalid;
-    int passive = (flags == 1);
+    passive = (flags == 1);
     if (flags == 2) {
-      uint32_t mi;
       if (wr_rd_u32_leb(r, &mi))
         return wasm_err_invalid;
     }
-    int32_t offset = 0;
+    offset = 0;
     if (!passive) {
-      uint8_t op;
       if (wr_rd_u8(r, &op))
         return wasm_err_invalid;
       if (op == 0x41) {
         if (wr_rd_i32_leb(r, &offset))
           return wasm_err_invalid;
       } else if (op == 0x23) {
-        uint32_t gi;
         if (wr_rd_u32_leb(r, &gi))
           return wasm_err_invalid;
         if (inst)
@@ -583,14 +741,11 @@ wasm_err wr_parse_data_section(wasm_instance* inst, wasm_module* mod,
       } else {
         return wasm_err_invalid;
       }
-      uint8_t end;
       if (wr_rd_u8(r, &end) || end != 0x0B)
         return wasm_err_invalid;
     }
-    uint32_t data_len;
     if (wr_rd_u32_leb(r, &data_len))
       return wasm_err_invalid;
-    const uint8_t* data;
     if (wr_rd_bytes(r, data_len, &data))
       return wasm_err_invalid;
     if (!inst) {
@@ -606,19 +761,31 @@ wasm_err wr_parse_data_section(wasm_instance* inst, wasm_module* mod,
   return wasm_ok;
 }
 
-
 /*
  * wasm_module_load: validate magic/version header and parse all sections of a
  * binary Wasm module buffer into `mod`.
  */
-wasm_err wasm_module_load(wasm_module* mod, const uint8_t* bytes, size_t len) {
+wasm_err wasm_module_load(mod, bytes, len)
+wasm_module* mod;
+const uint8_t* bytes;
+size_t len;
+{
+  reader r;              /* top-level module cursor */
+  reader sr;             /* sub-reader bounded to current section */
+  uint32_t magic;        /* 4-byte Wasm magic (\0asm) */
+  uint32_t version;      /* 4-byte Wasm version (1) */
+  uint8_t id;            /* section id byte */
+  uint32_t sec_len;      /* section byte length */
+  const uint8_t* sec_end;/* end pointer of current section */
+  wasm_err err;          /* section parser error code */
+
   memset(mod, 0, sizeof(*mod));
   mod->bytes = bytes;
   mod->bytes_len = len;
   mod->start_func = -1;
 
-  reader r = {bytes, bytes + len};
-  uint32_t magic, version;
+  r.p = bytes;
+  r.end = bytes + len;
   if (r.p + 8 > r.end)
     return wasm_err_invalid;
   memcpy(&magic, r.p, 4);
@@ -629,16 +796,15 @@ wasm_err wasm_module_load(wasm_module* mod, const uint8_t* bytes, size_t len) {
     return wasm_err_invalid;
 
   while (r.p < r.end) {
-    uint8_t id;
-    uint32_t sec_len;
     if (wr_rd_u8(&r, &id) || wr_rd_u32_leb(&r, &sec_len))
       return wasm_err_invalid;
-    const uint8_t* sec_end = r.p + sec_len;
+    sec_end = r.p + sec_len;
     if (sec_end > r.end)
       return wasm_err_invalid;
-    reader sr = {r.p, sec_end};
+    sr.p = r.p;
+    sr.end = sec_end;
 
-    wasm_err err = wasm_ok;
+    err = wasm_ok;
     switch (id) {
     case sec_type:
       err = wr_parse_type_section(mod, &sr);
@@ -690,8 +856,13 @@ wasm_err wasm_module_load(wasm_module* mod, const uint8_t* bytes, size_t len) {
  * wasm_find_export: look up an exported entity by `name` and `kind`
  * (function/table/memory/global); returns its index or -1 if absent.
  */
-int wasm_find_export(wasm_module* mod, const char* name, extern_kind kind) {
-  for (int i = 0; i < mod->export_count; i++)
+int wasm_find_export(mod, name, kind)
+wasm_module* mod;
+const char* name;
+extern_kind kind;
+{
+  int i; /* export loop index */
+  for (i = 0; i < mod->export_count; i++)
     if (mod->exports[i].kind == kind && strcmp(mod->exports[i].name, name) == 0)
       return mod->exports[i].index;
   return -1;
@@ -701,9 +872,15 @@ int wasm_find_export(wasm_module* mod, const char* name, extern_kind kind) {
  * wasm_instance_add_host: register a host callback `fn` for import
  * `(module, name)` on `inst`.
  */
-void wasm_instance_add_host(wasm_instance* inst, const char* module,
-                            const char* name, host_func fn, int type_idx) {
-  host_import* hi = &inst->host_imports[inst->host_import_count++];
+void wasm_instance_add_host(inst, module, name, fn, type_idx)
+wasm_instance* inst;
+const char* module;
+const char* name;
+host_func fn;
+int type_idx;
+{
+  host_import* hi; /* next free host import slot */
+  hi = &inst->host_imports[inst->host_import_count++];
   strncpy(hi->module, module, 255);
   strncpy(hi->name, name, 255);
   hi->fn = fn;
