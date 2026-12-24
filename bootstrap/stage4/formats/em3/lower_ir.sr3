@@ -820,6 +820,48 @@ v/srTopDecl/mkEm3PowDecl
             span: zeroSrSpan
         }.
 
+: Synthesizes a fault-free narrow-integer brand constructor
+: (`__em3_chk_i8`, `__em3_chk_u16`, `__em3_chk_i16`) clamping to the
+: narrow range before wrapping in StageR 3 (which forbids `fault`).
+: @dc l8590110507
+v/srTopDecl/mkEm3ChkNarrowDecl s/fnName s/brandName srTypeKind/rawKind
+        b/isSigned i32/loI i32/hiI u32/hiU
+    immu srType/rawTy mkPrimType /rawKind.
+    immu srType/brTy srNominalTy /brandName.
+    immu srExpr/clamped
+        if /isSigned
+            srIfE
+                srBinaryE u32:2537 srValRef "v" } srI32E /loI
+                srI32E /loI
+                srIfE
+                    srBinaryE u32:2539 srValRef "v" } srI32E /hiI
+                    srI32E /hiI
+                    srValRef "v".
+        else
+            srIfE
+                srBinaryE u32:2539 srValRef "v" } srU32E /hiU
+                srU32E /hiU
+                srValRef "v".
+    immu srExpr/body srWrapE /brTy /clamped.
+    immu srParam/pv
+        structNew srParam: ty: /rawTy name: "v" span: zeroSrSpan } }.
+    srTopDecl:routine
+        structNew srRoutineDecl:
+            isPub: false
+            pubDcSyntax: false
+            isSlInternal: false
+            dcId: option/dc:none
+            returnType: /brTy
+            name: /fnName
+            params: l/srParam: /pv }
+            isSlurpy: false
+            tests: l/srTestBlock: }
+            bodyBox: l/srExpr: /body }
+            inlineBody: false
+            commentsBefore: l/srComment: }
+            span: zeroSrSpan
+        }.
+
 : Emits the synthesized `__Em3CoreError` prelude declaration list.
 : @dc l8590107631
 pub v/l/srTopDecl/emitEm3PreludeDecls
@@ -854,6 +896,30 @@ pub v/l/srTopDecl/emitEm3PreludeDecls
         mkEm3FrameSubdocDecl
         mkEm3ExactDivDecl
         mkEm3PowDecl
+        mkEm3ChkNarrowDecl
+            "__em3_chk_i8"
+            "__Em3I8"
+            srTypeKind:primI32
+            true
+            i32:-128
+            i32:127
+            u32:0
+        mkEm3ChkNarrowDecl
+            "__em3_chk_u16"
+            "__Em3U16"
+            srTypeKind:primU32
+            false
+            i32:0
+            i32:0
+            u32:65535
+        mkEm3ChkNarrowDecl
+            "__em3_chk_i16"
+            "__Em3I16"
+            srTypeKind:primI32
+            true
+            i32:-32768
+            i32:32767
+            u32:0
     }.
 
 : Maps a core EM3 error Short Dc (`Dc 1991..2003`) to its variant

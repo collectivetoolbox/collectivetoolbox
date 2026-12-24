@@ -30,7 +30,7 @@ use std/formats/stager/ast:
     srUseDecl srFieldInit srMatchArm srBlockItem srTestBlock
     srRoutineDecl srTopValueDecl srTopDecl srModule srExpr
     ekOptionNone ekOptionSome ekResultOk ekResultErr ekPropagate
-    mkPrimType mkBaseExpr
+    mkPrimType mkUnaryType mkBaseExpr
 }.
 use std/formats/em3/diag: em3Span }.
 use std/formats/em3/ast:
@@ -52,10 +52,10 @@ use std/formats/em3/ast_expr:
     em3ModItem em3Module
 }.
 use std/formats/em3/lower_ir:
-    zeroSrSpan symToS srStructTy srNominalTy srBoolE srU32E srI32E
-    srU64E srIntE srStrE srBytesE srDcE srValRef srCallE srUnaryE
-    srBinaryE srTernaryE srConvE srWrapE srUnwrapE srIfE srBlockE
-    srImmuE srLetE srSetE srRetE srWhileE srForEachE srMatchE
+    zeroSrSpan symToS srStructTy srNominalTy srTupTy srBoolE srU32E
+    srI32E srU64E srIntE srStrE srBytesE srDcE srValRef srCallE
+    srUnaryE srBinaryE srTernaryE srConvE srWrapE srUnwrapE srIfE
+    srBlockE srImmuE srLetE srSetE srRetE srWhileE srForEachE srMatchE
     srEnumVarE srNamedStructE srNamedFieldE srPosFieldE srNamedWithE
     srTupNewE srListE srNopE srBreakE srContinueE mangleEm3Type
     lowerEm3Type emitEm3PreludeDecls
@@ -69,7 +69,8 @@ use std/formats/em3/lower_monomorph:
     substEnumDecl substFnDeclSig
 }.
 use std/formats/em3/lower_ops:
-    lowerIntLit lowerRatLit lowerCoreErrDc lowerUnaryOp lowerBinaryOp
+    lowerIntLit lowerRatLit lowerCoreErrDc narrowChkHelperForSrType
+    lowerNarrowBinaryOp lowerNarrowUnaryOp lowerUnaryOp lowerBinaryOp
     lowerTernaryOp lowerStructDecl lowerEnumDecl lowerNominalDecl
 }.
 use std/formats/em3/lower_closures:
@@ -140,6 +141,153 @@ v/srType/localListElemSrTy l/em3LocalCapInfo/locals s/varName
                         case none: mkPrimType srTypeKind:primVoid.
                 case none: mkPrimType srTypeKind:primVoid.
         case none: mkPrimType srTypeKind:primVoid.
+
+: Infers the StageR 3 [`srType`] of an integer literal from its format
+: ID (`0`/`199` -> `int`).
+: @dc l8590110501
+v/srType/inferIntLitSrType em3IntLit/il
+    immu u32/fid field /il fmtId:.
+    if eq /fid u32:203 } return mkPrimType srTypeKind:primU8.
+    if eq /fid u32:204 } return srNominalTy "__Em3I8".
+    if eq /fid u32:205 } return srNominalTy "__Em3U16".
+    if eq /fid u32:206 } return srNominalTy "__Em3I16".
+    if eq /fid u32:207 } return mkPrimType srTypeKind:primU32.
+    if eq /fid u32:208 } return mkPrimType srTypeKind:primI32.
+    if eq /fid u32:209 } return mkPrimType srTypeKind:primU64.
+    if eq /fid u32:210 } return mkPrimType srTypeKind:primI64.
+    if eq /fid u32:211 } return mkPrimType srTypeKind:primU128.
+    if eq /fid u32:212 } return mkPrimType srTypeKind:primI128.
+    mkPrimType srTypeKind:primInt.
+
+: Best-effort StageR 3 [`srType`] inference for an EM3 [`em3Expr`],
+: used when `immu`/`let` omits an explicit type annotation and for
+: narrow-integer operator dispatch.
+: @dc l8590110502
+v/srType/inferExprSrType em3LowerEnv/env l/em3LocalCapInfo/locals
+        em3Expr/e
+    match field /e kind:
+        case boolLit b/_bv: mkPrimType srTypeKind:primB.
+        case intLit em3IntLit/il: inferIntLitSrType /il.
+        case ratLit em3RatLit/_rl: mkPrimType srTypeKind:primRat.
+        case strLit dcs/_sv: mkPrimType srTypeKind:primS.
+        case dcsLit dcs/_dv: mkPrimType srTypeKind:primDcs.
+        case bytesLit l/u8/_bs:
+            mkUnaryType
+                srTypeKind:list
+                mkPrimType srTypeKind:primU8.
+        case dcLit dc/_d: mkPrimType srTypeKind:primDc.
+        case nodeLit dc/_d: mkPrimType srTypeKind:primDc.
+        case valRef em3Sym/sym:
+            match lookupLocalCap /locals symToS /sym
+                case some em3LocalCapInfo/lc:
+                    match field /lc srTy:
+                        case some srType/st: /st.
+                        case none: mkPrimType srTypeKind:primVoid.
+                case none: mkPrimType srTypeKind:primVoid.
+        case closure em3ClosureData/cl:
+            srStructTy cat "__Em3Fn_" mangleClosureSig /cl.
+        case typedOp em3TypedOpData/to:
+            lowerEm3Type field /to targetType:.
+        case unary em3UnaryData/ud:
+            immu u32/sid dcShortId field /ud opDc:.
+            if eq /sid u32:2532 } return mkPrimType srTypeKind:primB.
+            if eq /sid u32:2543
+                return mkPrimType srTypeKind:primU64.
+            match get field /ud operandBox: } u64:0
+                case some em3Expr/e0:
+                    inferExprSrType /env /locals /e0.
+                case none: mkPrimType srTypeKind:primVoid.
+        case binary em3BinaryData/bd:
+            immu u32/sid dcShortId field /bd opDc:.
+            if and ge /sid u32:2533 } le /sid u32:2540
+                return mkPrimType srTypeKind:primB.
+            match get field /bd lhsBox: } u64:0
+                case some em3Expr/e0:
+                    inferExprSrType /env /locals /e0.
+                case none: mkPrimType srTypeKind:primVoid.
+        case tupleLit l/em3Expr/es:
+            let buf/srType/ts bufNew srType: len /es.
+            foreach em3Expr/x: /es
+                bufPush /ts inferExprSrType /env /locals /x.
+            srTupTy bufFreeze /ts.
+        case listLit em3ListData/ll:
+            match field /ll elemType:
+                case some em3Type/et:
+                    mkUnaryType srTypeKind:list } lowerEm3Type /et.
+                case none:
+                    match get field /ll elems: } u64:0
+                        case some em3Expr/e0:
+                            mkUnaryType
+                                srTypeKind:list
+                                inferExprSrType /env /locals /e0.
+                        case none:
+                            mkUnaryType
+                                srTypeKind:list
+                                mkPrimType srTypeKind:primVoid.
+        case call em3CallData/cd:
+            immu s/rawName
+                if field /cd calleeIsRec:
+                    "rec".
+                else
+                    symToS field /cd calleeSym:.
+            match lookupType /env /rawName
+                case some em3TypeEntry/te:
+                    if gt len field /cd typeArgs: } } u64:0
+                        return
+                            srStructTy
+                                mangleInstName /rawName
+                                    field /cd typeArgs:.
+                    if eq field /te kind: } u8:2
+                        return srNominalTy /rawName.
+                    return srStructTy /rawName.
+                case none: nop.
+            match lookupFn /env /rawName
+                case some em3FnSig/sig:
+                    return lowerEm3Type field /sig retType:.
+                case none: nop.
+            mkPrimType srTypeKind:primVoid.
+        case namedField em3NamedFieldData/nf:
+            match get field /nf baseBox: } u64:0
+                case some em3Expr/be:
+                    immu s/tn inferExprTyName /env /locals /be.
+                    immu s/fnm symToS field /nf fieldSym:.
+                    match lookupType /env stripMangledBase /tn
+                        case some em3TypeEntry/te:
+                            foreach em3FieldDecl/fl: field /te fields:
+                                immu s/fln symToS field /fl name:.
+                                if eq /fln /fnm
+                                    return lowerEm3Type field /fl ty:.
+                        case none: nop.
+                case none: nop.
+            mkPrimType srTypeKind:primVoid.
+        else mkPrimType srTypeKind:primVoid.
+
+: Best-effort receiver/closure type name inference for an [`em3Expr`].
+: @dc l8590110503
+v/s/inferExprTyName em3LowerEnv/env l/em3LocalCapInfo/locals em3Expr/e
+    match field /e kind:
+        case valRef em3Sym/sym:
+            match lookupLocalCap /locals symToS /sym
+                case some em3LocalCapInfo/lc: field /lc tyName:.
+                case none: "".
+        case closure em3ClosureData/cl:
+            cat "__Em3Fn_" mangleClosureSig /cl.
+        case call em3CallData/cd:
+            immu s/rawName
+                if field /cd calleeIsRec:
+                    "rec".
+                else
+                    symToS field /cd calleeSym:.
+            if isSome lookupType /env /rawName
+                if gt len field /cd typeArgs: } } u64:0
+                    return
+                        mangleInstName /rawName field /cd typeArgs:.
+                return /rawName.
+            match lookupFn /env /rawName
+                case some em3FnSig/sig:
+                    return em3TypeBaseName field /sig retType:.
+                case none: "".
+        else "".
 
 : Extracts the single expression from a 1-element box list.
 : @dc l8590099611
@@ -372,12 +520,27 @@ v/result/srExpr/lowerBlock em3LowerEnv/env l/em3LocalCapInfo/locals
                                 case some em3Type/bt:
                                     option/srType:some
                                         lowerEm3Type /bt.
-                                case none: option/srType:none.
+                                case none:
+                                    match
+                                        get field /bd initBox: } u64:0
+                                        case some em3Expr/ie:
+                                            option/srType:some
+                                                inferExprSrType /env
+                                                    /curLocs
+                                                    /ie.
+                                        case none: option/srType:none.
                         immu s/ltn
                             match field /bd ty:
                                 case some em3Type/bt:
                                     em3TypeBaseName /bt.
-                                case none: "".
+                                case none:
+                                    match
+                                        get field /bd initBox: } u64:0
+                                        case some em3Expr/ie:
+                                            inferExprTyName /env
+                                                /curLocs
+                                                /ie.
+                                        case none: "".
                         set /curLocs
                             concat /curLocs
                                 l/em3LocalCapInfo:
@@ -636,7 +799,11 @@ v/result/srExpr/lowerExprCtrl em3LowerEnv/env l/em3LocalCapInfo/locals
             immu srType/bt
                 match field /bd ty:
                     case some em3Type/t: lowerEm3Type /t.
-                    case none: mkPrimType srTypeKind:primVoid.
+                    case none:
+                        match get field /bd initBox: } u64:0
+                            case some em3Expr/ie:
+                                inferExprSrType /env /locals /ie.
+                            case none: mkPrimType srTypeKind:primVoid.
             immu s/bn
                 match field /bd name:
                     case some dcs/nm: sFromDcs /nm.
@@ -852,6 +1019,87 @@ v/result/srExpr/lowerStructCtor s/cname em3TypeEntry/te
     result/srExpr:ok
         srNamedStructE srStructTy /cname } bufFreeze /inits.
 
+: Finds the index in `rawArgs` of a named argument matching `pName`,
+: or `none`.
+: @dc l8590110504
+v/option/u64/findNamedArgIdx l/em3CallArg/rawArgs s/pName
+    let u64/i u64:0.
+    while lt /i len /rawArgs
+        match get /rawArgs /i
+            case some em3CallArg/ca:
+                match field /ca name:
+                    case some em3Sym/nm:
+                        immu s/sn symToS /nm.
+                        if eq /sn /pName } return option/u64:some /i.
+                    case none: nop.
+            case none: nop.
+        set /i wrapAdd /i u64:1.
+    option/u64:none.
+
+: Reorders lowered call arguments to match `params` order when named
+: arguments or default parameter values are used.
+: @dc l8590110505
+v/result/l/srExpr/reorderFnCallArgs em3LowerEnv/env
+        l/em3LocalCapInfo/locals l/em3Param/params
+        l/em3CallArg/rawArgs l/srExpr/lArgs
+    let b/needsOrder lt len /lArgs } len /params.
+    foreach em3CallArg/ca: /rawArgs
+        if isSome field /ca name: } } set /needsOrder true.
+    if not /needsOrder } return result/l/srExpr:ok /lArgs.
+    let buf/srExpr/out bufNew srExpr: len /params.
+    let u64/pi u64:0.
+    while lt /pi len /params
+        immu em3Param/p okOr? get /params /pi } error:outOfBounds.
+        immu s/pnm sFromDcs field /p name:.
+        match findNamedArgIdx /rawArgs /pnm
+            case some u64/ai:
+                immu srExpr/av
+                    okOr? get /lArgs /ai } error:outOfBounds.
+                bufPush /out /av.
+            case none:
+                if lt /pi len /lArgs
+                    immu srExpr/av
+                        okOr? get /lArgs /pi } error:outOfBounds.
+                    bufPush /out /av.
+                elif gt len field /p defaultBox: } } u64:0
+                    immu srExpr/dv
+                        lowerBox0? /env
+                            /locals
+                            field /p defaultBox:
+                            option/em3Type:some field /p ty:.
+                    bufPush /out /dv.
+                else
+                    return result/l/srExpr:err error:parseFailure.
+        set /pi wrapAdd /pi u64:1.
+    result/l/srExpr:ok bufFreeze /out.
+
+: Reorders raw call arguments to match `params` order for `&mut`
+: writeback root extraction.
+: @dc l8590110506
+v/l/em3CallArg/reorderFnRawArgs l/em3Param/params l/em3CallArg/rawArgs
+    let b/needsOrder false.
+    foreach em3CallArg/ca: /rawArgs
+        if isSome field /ca name: } } set /needsOrder true.
+    if not /needsOrder } return /rawArgs.
+    let buf/em3CallArg/out bufNew em3CallArg: len /params.
+    let u64/pi u64:0.
+    while lt /pi len /params
+        match get /params /pi
+            case some em3Param/p:
+                immu s/pnm sFromDcs field /p name:.
+                match findNamedArgIdx /rawArgs /pnm
+                    case some u64/ai:
+                        match get /rawArgs /ai
+                            case some em3CallArg/ca: bufPush /out /ca.
+                            case none: nop.
+                    case none:
+                        match get /rawArgs /pi
+                            case some em3CallArg/ca: bufPush /out /ca.
+                            case none: nop.
+            case none: nop.
+        set /pi wrapAdd /pi u64:1.
+    bufFreeze /out.
+
 : Lowers a routine, struct, brand, or `Enum::Variant` call
 : (`Dc 2293..2294`) into its StageR 3 [`srExpr`].
 : @dc l8590109616
@@ -916,18 +1164,26 @@ v/result/srExpr/lowerCallExpr em3LowerEnv/env l/em3LocalCapInfo/locals
                 return
                     result/srExpr:ok srWrapE srNominalTy /cname } /a0.
         case none: nop.
-    immu srExpr/callE srCallE /cname /lArgs.
     match lookupFn /env /rawName
         case some em3FnSig/sig:
+            immu l/srExpr/ordArgs
+                reorderFnCallArgs? /env
+                    /locals
+                    field /sig params:
+                    field /cd args:
+                    /lArgs.
+            immu l/em3CallArg/ordRaw
+                reorderFnRawArgs field /sig params: } field /cd args:.
+            immu srExpr/callE srCallE /cname /ordArgs.
             return
                 result/srExpr:ok
                     wrapMutCallWriteback
                         lowerEm3Type field /sig retType:
                         field /sig params:
-                        field /cd args:
+                        /ordRaw
                         /callE.
         case none: nop.
-    result/srExpr:ok /callE.
+    result/srExpr:ok srCallE /cname /lArgs.
 
 : Lowers any EM3 [`em3Expr`] into a fault-free StageR 3 [`srExpr`].
 : @dc l8590099618
@@ -1010,6 +1266,17 @@ pub v/result/srExpr/lowerExpr em3LowerEnv/env l/em3LocalCapInfo/locals
                     /locals
                     field /ud operandBox:
                     option/em3Type:none.
+            match get field /ud operandBox: } u64:0
+                case some em3Expr/oe0:
+                    match
+                        narrowChkHelperForSrType
+                            inferExprSrType /env /locals /oe0
+                        case some s/chk:
+                            if or eq /sid u32:2524 } eq /sid u32:2559
+                                return
+                                    lowerNarrowUnaryOp /chk /sid /op.
+                        case none: nop.
+                case none: nop.
             lowerUnaryOp /sid /op.
         case binary em3BinaryData/bd:
             immu u32/sid dcShortId field /bd opDc:.
@@ -1054,6 +1321,16 @@ pub v/result/srExpr/lowerExpr em3LowerEnv/env l/em3LocalCapInfo/locals
                     /locals
                     field /bd rhsBox:
                     option/em3Type:none.
+            match get field /bd lhsBox: } u64:0
+                case some em3Expr/le0:
+                    match
+                        narrowChkHelperForSrType
+                            inferExprSrType /env /locals /le0
+                        case some s/chk:
+                            return
+                                lowerNarrowBinaryOp /chk /sid /l /r.
+                        case none: nop.
+                case none: nop.
             lowerBinaryOp /sid /l /r.
         case ternary em3TernaryData/td:
             immu srExpr/a
@@ -1531,7 +1808,7 @@ pub v/result/srModule/lowerEm3ModuleToStageR em3LowerEnv/env
                 structNew em3FnDecl:
                     isPub: true
                     dcId: option/dc:none
-                    name: em3Sym:ident dcsFromS "main"
+                    name: em3Sym:ident dcsFromS "step"
                     generics: l/em3GenericParam: }
                     params: field /fs params:
                     isSlurpy: field /fs isSlurpy:
@@ -1542,7 +1819,7 @@ pub v/result/srModule/lowerEm3ModuleToStageR em3LowerEnv/env
                     docText: option/dcs:none
                     span: field /fs span:
                 }.
-            bufPush /items lowerFnDecl? /env /mainFd "main".
+            bufPush /items lowerFnDecl? /env /mainFd "step".
         case none: nop.
     foreach srTopDecl/gi: lowerGenericInsts? /env /modAst
         bufPush /items /gi.

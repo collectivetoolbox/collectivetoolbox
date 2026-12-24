@@ -26,10 +26,10 @@ ns std/formats/em3/lower_ops.
 use std/dctf: dcFormatId dcShortId }.
 use std/dcs: cat }.
 use std/formats/stager/ast:
-    srComment srTypeKind srType srIntLit srFieldDecl srEnumVarDecl
-    srNamedStructDecl srBrandDecl srEnumDecl srTopDecl srExpr ekInt
-    ekErrorTag ekOptionNone ekOptionSome ekPropagate mkPrimType
-    mkUnaryType mkBaseExpr
+    srComment srTypeRef srTypeKind srType srIntLit srFieldDecl
+    srEnumVarDecl srNamedStructDecl srBrandDecl srEnumDecl srTopDecl
+    srExpr ekInt ekErrorTag ekOptionNone ekOptionSome ekPropagate
+    mkPrimType mkUnaryType mkBaseExpr
 }.
 use std/formats/em3/ast:
     em3Sym em3Type em3TypeKind em3IntLit em3RatLit
@@ -156,6 +156,59 @@ pub v/result/srExpr/lowerCoreErrDc dc/errDc
                     /vn
                     l/srExpr: }.
         case none: result/srExpr:err error:parseFailure.
+
+: Returns the narrow-integer checker routine name (`"__em3_chk_i8"`,
+: `"__em3_chk_u16"`, `"__em3_chk_i16"`) if `ty` is a narrow brand, or
+: `none`.
+: @dc l8590110508
+pub v/option/s/narrowChkHelperForSrType srType/ty
+    match field /ty kind:
+        case nominalRef srTypeRef/tr:
+            match /tr
+                case ident s/nm:
+                    if eq /nm "__Em3I8"
+                        return option/s:some "__em3_chk_i8".
+                    if eq /nm "__Em3U16"
+                        return option/s:some "__em3_chk_u16".
+                    if eq /nm "__Em3I16"
+                        return option/s:some "__em3_chk_i16".
+                    option/s:none.
+                else option/s:none.
+        else option/s:none.
+
+: Lowers a binary operator on narrow-integer branded operands
+: (`__Em3I8`/`__Em3U16`/`__Em3I16`) by unwrapping, applying the
+: widened
+: `i32`/`u32` op (`wrapAdd`/`wrapSub`/`wrapMul` never overflow widened
+: `i32`/`u32` for `i8`/`i16`/`u16`), and range-checking the result.
+: @dc l8590110509
+pub v/result/srExpr/lowerNarrowBinaryOp s/chkFn u32/opSid srExpr/lhs
+        srExpr/rhs
+    immu srExpr/ul srUnwrapE /lhs.
+    immu srExpr/ur srUnwrapE /rhs.
+    if and ge /opSid u32:2535 } le /opSid u32:2540
+        return result/srExpr:ok srBinaryE /opSid /ul /ur.
+    immu u32/wSid
+        if or eq /opSid u32:2553 } eq /opSid u32:2518
+            u32:2518.
+        elif or eq /opSid u32:2554 } eq /opSid u32:2519
+            u32:2519.
+        elif or eq /opSid u32:2555 } eq /opSid u32:2520
+            u32:2520.
+        else
+            /opSid.
+    immu srExpr/raw srBinaryE /wSid /ul /ur.
+    result/srExpr:ok srCallE /chkFn l/srExpr: /raw }.
+
+: Lowers a unary operator on a narrow-integer branded operand
+: (`__Em3I8`/`__Em3U16`/`__Em3I16`).
+: @dc l8590110510
+pub v/result/srExpr/lowerNarrowUnaryOp s/chkFn u32/opSid srExpr/a
+    immu srExpr/ua srUnwrapE /a.
+    if or eq /opSid u32:2524 } eq /opSid u32:2559
+        immu srExpr/negE srBinaryE u32:2519 srI32E i32:0 } /ua.
+        return result/srExpr:ok srCallE /chkFn l/srExpr: /negE }.
+    lowerUnaryOp /opSid /ua.
 
 : Lowers an EM3 unary operator (`opSid`) over lowered operand `a`.
 : @dc l8590099680

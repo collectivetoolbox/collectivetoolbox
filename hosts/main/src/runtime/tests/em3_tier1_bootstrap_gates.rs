@@ -725,3 +725,133 @@ fn test_g10_wasm_replay_log_v4_and_pin_invariance() -> Result<()> {
         Ok(())
     })
 }
+
+#[ctb_utilities::ctb_test]
+fn test_g8_type_inference_named_args_narrow_ints_and_cli_sig() -> Result<()> {
+    let _serial_guard = GATE_TEST_LOCK
+        .lock()
+        .map_err(|e| anyhow::anyhow!("GATE_TEST_LOCK poisoned: {e}"))?;
+    ctb_wasm_substitutes::ensure_registered();
+
+    with_stager_host_bridge_forbidden_for_test(|| {
+        let pass1_dc = DcChar::from_long(PASS1_COMPILE_DCS_ID);
+        let f1685_dc = DcChar::from_format(1685);
+
+        // Exercises:
+        // - Omitted-type `immu`/`let` inference (generic struct ctor, fn call, bytes, narrow ints)
+        // - Generic function body type substitution (`Box/<T>(v: $x)` inside `wrapBox/<T>`)
+        // - Named-argument reordering on routine calls (`join(b: ..., a: ...)`)
+        // - Narrow `i8`/`u16`/`i16` checked arithmetic + comparisons
+        // - CoW `.remove` and `.removeLast` list mutators
+        let prog_em3 = concat!(
+            "@EM3Syntax(Strict 3.0)\n",
+            "ns app/em3_g8_infer_narrow;\n",
+            "struct Box/<T> {\n",
+            "    T v;\n",
+            "}\n",
+            "impl/<T> Box/<T> {\n",
+            "    fn get(Box/<T> $self): T {\n",
+            "        $self.v;\n",
+            "    }\n",
+            "}\n",
+            "fn wrapBox/<T>(T $x): Box/<T> {\n",
+            "    Box/<T>(v: $x);\n",
+            "}\n",
+            "fn join(u8[] $a, u8[] $b): u8[] {\n",
+            "    let $r = $a;\n",
+            "    (&mut r).append($b);\n",
+            "    $r;\n",
+            "}\n",
+            "pub fn step(u8[] $input): u8[] {\n",
+            "    immu $a8 = 10_i8;\n",
+            "    immu $b8 = 20_i8;\n",
+            "    immu $s8 = $a8 + $b8;\n",
+            "    immu $a16 = 100_u16;\n",
+            "    immu $b16 = 200_u16;\n",
+            "    immu $s16 = $a16 + $b16;\n",
+            "    immu $neg16 = -10_i16;\n",
+            "    immu $pos16 = 15_i16;\n",
+            "    immu $si16 = $neg16 + $pos16;\n",
+            "    immu Box/<u8[]> $wb = wrapBox/<u8[]>($input);\n",
+            "    immu $b2 = Box/<u8[]>(v: $wb.get());\n",
+            "    let $out = join(b: b\":!\", a: $b2.get());\n",
+            "    if ($s8 == 30_i8) {\n",
+            "        if ($s16 == 300_u16) {\n",
+            "            if ($si16 == 5_i16) {\n",
+            "                (&mut out).append(b\":!!\");\n",
+            "            }\n",
+            "        }\n",
+            "    }\n",
+            "    (&mut out).remove(58_u8);\n",
+            "    (&mut out).removeLast(33_u8);\n",
+            "    $out;\n",
+            "}\n",
+        );
+
+        let em3_toks = run_dcs_routine(pass1_dc, &chars_from_ascii(prog_em3))?;
+        let raw_toks: Vec<DcChar> = em3_toks.to_dc_string()?.chars().collect();
+        ensure!(
+            raw_toks.first().copied() == Some(DcChar::from_short(2243)),
+            "Gate G8: Pass 1 failed on infer/narrow/named-args module"
+        );
+        let sr3_doc = run_dcs_routine(f1685_dc, &raw_toks)?;
+        let sr3_toks: Vec<DcChar> = sr3_doc.to_dc_string()?.chars().collect();
+        ensure!(
+            sr3_toks.first().copied() == Some(DcChar::from_short(2221)),
+            "Gate G8: f1685 failed on infer/narrow/named-args module"
+        );
+        let prog_in = dcs_from_ascii("ok");
+        let out_auto = compile_and_run_lowered_stager_tokens(
+            &sr3_toks,
+            &prog_in,
+            DcWasmExecutionBackend::Auto,
+        )?;
+        let out_tiny = compile_and_run_lowered_stager_tokens(
+            &sr3_toks,
+            &prog_in,
+            DcWasmExecutionBackend::ForceTinyWasm,
+        )?;
+        // "ok" + ":!" + ":!!" -> remove all ':' -> "ok!!!" -> removeLast '!' -> "ok!!"
+        ensure!(
+            out_auto == dcs_from_ascii("ok!!"),
+            "Gate G8: unexpected infer/narrow output: {out_auto:?}"
+        );
+        ensure!(
+            out_auto == out_tiny,
+            "Gate G10: Auto vs ForceTinyWasm diverged on infer/narrow program"
+        );
+
+        // Exercises whole-file CLI signature (`Dc 2250..2251`) lowered to `pub fn main`.
+        let cli_em3 = concat!(
+            "@EM3Syntax(Strict 3.0)\n",
+            "fn(u8[] $input): u8[];\n",
+            "ns app/em3_g8_cli_sig;\n",
+            "let $out = b\"cli:\";\n",
+            "(&mut out).append($input);\n",
+            "$out;\n",
+        );
+        let cli_toks = run_dcs_routine(pass1_dc, &chars_from_ascii(cli_em3))?;
+        let cli_raw: Vec<DcChar> = cli_toks.to_dc_string()?.chars().collect();
+        ensure!(
+            cli_raw.first().copied() == Some(DcChar::from_short(2243)),
+            "Gate G8: Pass 1 failed on whole-file CLI signature module"
+        );
+        let cli_sr3 = run_dcs_routine(f1685_dc, &cli_raw)?;
+        let cli_sr3_toks: Vec<DcChar> = cli_sr3.to_dc_string()?.chars().collect();
+        ensure!(
+            cli_sr3_toks.first().copied() == Some(DcChar::from_short(2221)),
+            "Gate G8: f1685 failed on whole-file CLI signature module"
+        );
+        let cli_out = compile_and_run_lowered_stager_tokens(
+            &cli_sr3_toks,
+            &prog_in,
+            DcWasmExecutionBackend::Auto,
+        )?;
+        ensure!(
+            cli_out == dcs_from_ascii("cli:ok"),
+            "Gate G8: unexpected whole-file CLI signature output: {cli_out:?}"
+        );
+
+        Ok(())
+    })
+}
