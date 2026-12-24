@@ -16,9 +16,9 @@ Please note: this is currently a hobby project provided "as is" (see the license
 
 This is licensed primarily under AGPL-3+. Parts of the code are reused under MIT and other license terms, see individual files for details.
 
-The files in `build_support/bin/seabios_tool.rs` and `build_suppport/seabios_build.rs` are derived from SeaBIOS. Unfortunately, I don't see any "or later" note for the licensing of the scripts they're based on, so it appears that to use the combined ctoolbox source under later AGPL versions, those files would need to be discarded and replaced with new implementations, as I understand it.
+The files in `hosts/main/src/build_support/bin/seabios_tool.rs` and `hosts/main/src/build_support/seabios_builder.rs` are derived from SeaBIOS. Unfortunately, I don't see any "or later" note for the licensing of the scripts they're based on, so it appears that to use the combined ctoolbox source under later AGPL versions, those files would need to be discarded and replaced with new implementations, as I understand it.
 
-The standard ncurses terminfo database is included here under its own historically messy terms; see src/utilities/data/terminfo.
+The standard ncurses terminfo database is included here under its own historically messy terms; see `hosts/main/src/utilities/data/terminfo`.
 
 ## Dev notes
 
@@ -36,18 +36,8 @@ The standard ncurses terminfo database is included here under its own historical
 - Build with Guix: `cd ~/ctoolbox || exit 1; ./packaging/guix-build`
 - Guix debugging: `cd /tmp/guix-build-ctoolbox-0.1.0.drv-0 || exit 1; guix shell --no-grafts -f ~/ctoolbox/packaging/guix/generated/ctoolbox.scm -C -D strace`
 - Macro troubleshooting: `pushd ctoolbox || exit 1; cargo expand --lib 'io::webui::controllers::graph' | less; popd` (but this is less useful because "macro hygiene" rules mean what visually looks like the expanded code is not actually how it's interpreted)
-- Hot reload may become possible using https://docs.rs/subsecond/0.7.0-alpha.1/subsecond/
-- Installing cargo-vet: `cargo install --locked cargo-vet`
-- Importing cargo-vet rules: `cargo vet import mozilla`
-- Running cargo-vet: `cargo vet` (output looks something like `Vetting Succeeded (79 fully audited, 526 exempted)`)
-- Installing cargo-nextest (slower, but allows seeing slow tests): `cargo install cargo-nextest --locked` and then uncomment the `cargo nextest` commands in build script and comment out the `cargo test` ones
-- Installing cargo bloat: `cargo install cargo-bloat`
-- Seeing largest functions: `cd ~/ctoolbox || exit 1; cargo bloat --release -n 20`
-- Seeing largest dependencies: `cd ~/ctoolbox || exit 1; cargo bloat --release --crates -n 150`
-- Seeing largest source: `cd ~/ctoolbox/src || exit 1; shopt -s globstar; wc -l **/*`
+- Seeing largest Rust source: `cd ~/ctoolbox/hosts/main/src || exit 1; shopt -s globstar; wc -l **/*`
 - Counting lines of code (with StageL/StageR/EM3 support): `cloc --read-lang-def=.config/cloc/lang-def.txt src/` (see `.config/cloc/README.md`)
-- Install workspace-lints: `cargo install cargo-workspace-lints`
-- Check for workspace lint setup correct: `cd ~/ctoolbox || exit 1; cargo workspace-lints -v`
 - Quick build and run: `cd ~/ctoolbox || exit 1; RUST_BACKTRACE=1 ./run-linux`
 - Run a single test: `cargo test spans_attach_request_and_stream_fields -- --nocapture`
 - Removing an accidental submodule: `git rm -f --cached folder` - it does *not* delete the folder.
@@ -58,7 +48,7 @@ The standard ncurses terminfo database is included here under its own historical
   - Protecting a Docker image from `docker image prune`: `docker create --name keep-ctb-builder-2026-sept-5-build ghcr.io/collectivetoolbox/collectivetoolbox-2026-sept-5-build:latest`
   - Extract the built v86 image from the Docker container to avoid rebuilding on the host (pass the tag of the large builder image): `cd ~/ctoolbox || exit 1; ./scripts/extract-v86-images ghcr.io/collectivetoolbox/collectivetoolbox-2026-sept-5-build:latest`
   - Build small Docker container (NOT required, used for CI and dev container): `pushd ~/ctoolbox/ || exit 1; ./scripts/build-docker-image --use-built; notify-send "Docker command finished" || true`
-  - Tag small Docker container (remember to update the image hash and date to match; or pass `-t <tag>` to build-docker-image): `docker tag 091481791716 ghcr.io/collectivetoolbox/collectivetoolbox-2026-sept-5:latest`
+  - Tag small Docker container (remember to update the image hash and date to match; or pass `-t <tag>` to build-docker-image): `docker tag 091481791716 ghcr.io/collectivetoolbox/collectivetoolbox-2026-sept-5-2:latest`
 
 - Handlebars `{{ var }}` is escaped; `{{{ var }}}` is unescaped.
 
@@ -80,19 +70,19 @@ The standard ncurses terminfo database is included here under its own historical
 
 Remember to update the date to match.
 
-`cd ~/ctoolbox || exit 1; ./scripts/docker-push 2026-jul-30`
+`cd ~/ctoolbox || exit 1; ./scripts/docker-push 2026-sept-5-2`
 
 * Press Enter. It will ask for a Password.
 * Paste the classic token you copied in Step 1 and press Enter.
 * It should say Login Succeeded.
 
-Running in docker: `docker run -it ghcr.io/collectivetoolbox/collectivetoolbox-2026-jul-30-2 bash`
+Running in docker: `docker run -it ghcr.io/collectivetoolbox/collectivetoolbox-2026-sept-5-2:latest bash`
 
 ### Updating:
 
 - Updating Rust: Edit `scripts/rustup` to the versions and default that you want, and then run it.
-- Updating dependencies: `cd ~/ctoolbox || exit 1; cargo cooldown update --workspace; wget https://github.com/ua-parser/uap-core/raw/refs/heads/master/LICENSE -O src/formats/useragent/data/regexes.yaml.LICENSE || exit 1; wget https://raw.github.com/ua-parser/uap-core/master/regexes.yaml -O src/formats/useragent/data/regexes.yaml || exit 1`
-- Updating dependencies past unstable version (requires `cargo cooldown install cargo-edit`): `cd ~/ctoolbox || exit 1; cargo cooldown upgrade -i allow --dry-run` or `cd ~/ctoolbox || exit 1; cargo cooldown upgrade -i allow` to save them
+- Updating dependencies (cooldown deferred until Rust 100 provides built-in cooldown support): `cd ~/ctoolbox || exit 1; cargo update --workspace; wget https://github.com/ua-parser/uap-core/raw/refs/heads/master/LICENSE -O hosts/main/src/formats/useragent/data/regexes.yaml.LICENSE || exit 1; wget https://raw.github.com/ua-parser/uap-core/master/regexes.yaml -O hosts/main/src/formats/useragent/data/regexes.yaml || exit 1`
+- Updating dependencies past unstable version (requires `cargo install cargo-edit`): `cd ~/ctoolbox || exit 1; cargo upgrade -i allow --dry-run` or `cd ~/ctoolbox || exit 1; cargo upgrade -i allow` to save them
   - Note that this will *not* work if the "edition" is not set to the latest in Cargo.toml, so make sure the edition is up to date.
 
 ### Building:
@@ -161,7 +151,7 @@ Deployment script (`./deploy` skips lints and tests during compilation, as CI ru
   - `--no-build`: skip building completely (requires up-to-date binaries matching `HEAD`).
   - `--rotate-global-pass` / `--new-global-pass-file <PATH>`: rotate the `global` graph user password non-destructively (preserving its DEK and graphs and revoking prior sessions).
   - `--dry-run` (`--no-git-bump`): skip version bump, packaging file mutations, git commits, and git tags.
-  - `--target vm`: deploy to the local QEMU Debian sandbox VM (`127.0.0.1:2224`, implies `--dry-run`; see [docs/testing-deployment.md](docs/testing-deployment.md)).
+  - `--target vm`: deploy to the local QEMU Debian sandbox VM (`127.0.0.1:2224`, implies `--dry-run`; see [notes/testing-deployment.md](notes/testing-deployment.md)).
   - `--mock-artifacts` / `--allow-dirty`: speed up local VM deploy tests.
 
 If SSH key authentication (`ctb-deploy.key` / `--ssh-key`) is not configured, you will be prompted for SSH passwords for the deployer, server, and sudoer accounts; if `ctb-deploy.global-graph-pass` is not present, you will also be prompted for the global graph user password.
