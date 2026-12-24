@@ -149,7 +149,9 @@ pub fn apply_dc_transformation(
         return Ok((stager_doc, log));
     }
 
-    if transformation == SupportedDcTransformation::BundleStage1ForWasm {
+    if transformation
+        == SupportedDcTransformation::BootstrapBundleStage1ForWasm
+    {
         let default_res = ctb_formats_dcdata::syntax::default_syntax_resolver();
         let bundled = crate::converters::wasm::run_stage0_f1683_on_dcmstr(
             doc,
@@ -158,7 +160,9 @@ pub fn apply_dc_transformation(
         return Ok((bundled, log));
     }
 
-    if transformation == SupportedDcTransformation::BundleStageRBootstrap {
+    if transformation
+        == SupportedDcTransformation::BootstrapBundleStageRBootstrap
+    {
         let default_res = ctb_formats_dcdata::syntax::default_syntax_resolver();
         let bundled = crate::converters::wasm::run_stage1_f1684_on_dcmstr(
             doc,
@@ -182,8 +186,8 @@ pub fn apply_dc_transformation(
                 | SupportedDcTransformation::BootstrapStageL3ToWasm
                 | SupportedDcTransformation::BootstrapStageR3ToStageL3
                 | SupportedDcTransformation::BootstrapDcStringToStageR3
-                | SupportedDcTransformation::BundleStage1ForWasm
-                | SupportedDcTransformation::BundleStageRBootstrap
+                | SupportedDcTransformation::BootstrapBundleStage1ForWasm
+                | SupportedDcTransformation::BootstrapBundleStageRBootstrap
                 | SupportedDcTransformation::SemanticToText => dclist,
                 SupportedDcTransformation::UnicodeToShortDc => {
                     transform_dclist_unicode_to_short_dc(&dclist, &mut log)

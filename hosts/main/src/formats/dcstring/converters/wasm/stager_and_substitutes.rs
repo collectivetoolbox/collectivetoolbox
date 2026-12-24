@@ -1052,7 +1052,8 @@ pub(crate) fn maybe_hydrate_pure_wasm_converter_substitutes_for_resolver(
         }
 
         if let Some(f1683_gid) =
-            ctb_utilities::format_id::FormatId::BundleStage1ForWasm.dc_id()
+            ctb_utilities::format_id::FormatId::BootstrapBundleStage1ForWasm
+                .dc_id()
         {
             let f1683_sh = DcShorthand::from_global_id(f1683_gid);
             let target = SystemWasmSubstituteTarget {

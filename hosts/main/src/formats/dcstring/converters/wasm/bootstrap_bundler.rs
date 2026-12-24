@@ -224,7 +224,7 @@ fn is_stage1_bytes_seed_routine(
 
     let gid = routine_dc.to_u128();
     FormatId::BootstrapStageR3ToStageL3.dc_id() == Some(gid)
-        || FormatId::BundleStageRBootstrap.dc_id() == Some(gid)
+        || FormatId::BootstrapBundleStageRBootstrap.dc_id() == Some(gid)
         || super::quota_state::is_stage1_quota_instrumenter_routine_dc(
             routine_dc, sg,
         )
@@ -238,7 +238,7 @@ fn is_bootstrap_infrastructure_routine(
 
     let gid = routine_dc.to_u128();
     if gid == ctb_formats_dcdata::dc::DC_MINIMAL_SYSTEM_GRAPH_QUERY.to_u128()
-        || FormatId::BundleStage1ForWasm.dc_id() == Some(gid)
+        || FormatId::BootstrapBundleStage1ForWasm.dc_id() == Some(gid)
         || is_stage1_bytes_seed_routine(routine_dc, sg)
     {
         return true;
@@ -375,8 +375,9 @@ fn compile_and_cache_stage0_f1683_wasm_bytes(
         >,
     > = std::sync::OnceLock::new();
 
-    let f1683_gid =
-        format_dc_gid(ctb_utilities::format_id::FormatId::BundleStage1ForWasm)?;
+    let f1683_gid = format_dc_gid(
+        ctb_utilities::format_id::FormatId::BootstrapBundleStage1ForWasm,
+    )?;
     let f1683_sh = DcShorthand::from_global_id(f1683_gid);
     let head_res_holder;
     let (boot_sg, boot_res): (
@@ -422,7 +423,7 @@ fn compile_and_cache_stage0_f1683_wasm_bytes(
 
     let (_, wasm_tokens) = boot_sg
         .resolve_wasm_helper_shorthand(f1683_sh)?
-        .context("Missing Stage 0 f1683 (BundleStage1ForWasm) .WASM in System graph")?;
+        .context("Missing Stage 0 f1683 (BootstrapBundleStage1ForWasm) .WASM in System graph")?;
     let doc =
         expand_graph_wasm_shorthands_to_dcmstring(wasm_tokens, boot_res)?;
     let bytes =
@@ -472,11 +473,11 @@ fn run_stage0_f1683_bundler(
         resolver,
         Some(quota),
     )
-    .context("Stage 0 f1683 (BundleStage1ForWasm) execution failed")?;
+    .context("Stage 0 f1683 (BootstrapBundleStage1ForWasm) execution failed")?;
     if let Some(err_msg) =
         decode_dc_error_record_if_present(&out_doc, resolver)?
     {
-        bail!("Stage 0 f1683 (BundleStage1ForWasm) failed: {err_msg}");
+        bail!("Stage 0 f1683 (BootstrapBundleStage1ForWasm) failed: {err_msg}");
     }
     Ok(out_doc.to_dc_string()?.chars().collect())
 }
@@ -501,7 +502,7 @@ fn compile_and_cache_stage1_f1684_wasm_bytes(
         std::sync::OnceLock::new();
 
     let f1684_gid = format_dc_gid(
-        ctb_utilities::format_id::FormatId::BundleStageRBootstrap,
+        ctb_utilities::format_id::FormatId::BootstrapBundleStageRBootstrap,
     )?;
     let f1684_sh = DcShorthand::from_global_id(f1684_gid);
     let head_res_holder;
@@ -635,16 +636,16 @@ fn run_stage1_f1684_bundler(
         resolver,
         Some(quota),
     )
-    .context("Stage 1 f1684 (BundleStageRBootstrap) execution failed")?;
+    .context("Stage 1 f1684 (BootstrapBundleStageRBootstrap) execution failed")?;
     if let Some(err_msg) =
         decode_dc_error_record_if_present(&out_doc, resolver)?
     {
-        bail!("Stage 1 f1684 (BundleStageRBootstrap) failed: {err_msg}");
+        bail!("Stage 1 f1684 (BootstrapBundleStageRBootstrap) failed: {err_msg}");
     }
     Ok(out_doc.to_dc_string()?.chars().collect())
 }
 
-/// Runs the Stage 0 `.WASM` seed bundler (`FormatId::BundleStage1ForWasm`, `f1683`)
+/// Runs the Stage 0 `.WASM` seed bundler (`FormatId::BootstrapBundleStage1ForWasm`, `f1683`)
 /// directly on a StageL 3 [`DcMstr`] under `resolver`.
 ///
 /// # Errors
@@ -655,7 +656,7 @@ pub fn run_stage0_f1683_on_dcmstr(
 ) -> Result<DcMstring> {
     let sg = resolver
         .seed_graph()
-        .context("Stage 0 f1683 (BundleStage1ForWasm) requires a SeedGraphIndex on resolver")?;
+        .context("Stage 0 f1683 (BootstrapBundleStage1ForWasm) requires a SeedGraphIndex on resolver")?;
     let tokens: Vec<DcChar> = doc
         .to_dc_string_with_policy_and_resolver(
             &DcProjectionPolicy::strict(),
@@ -671,7 +672,7 @@ pub fn run_stage0_f1683_on_dcmstr(
     Ok(out)
 }
 
-/// Runs the Stage 1 bootstrap bundler (`FormatId::BundleStageRBootstrap`, `f1684`)
+/// Runs the Stage 1 bootstrap bundler (`FormatId::BootstrapBundleStageRBootstrap`, `f1684`)
 /// directly on a StageR 3 module stream or routine-entry request [`DcMstr`] under `resolver`.
 ///
 /// # Errors
@@ -682,7 +683,7 @@ pub fn run_stage1_f1684_on_dcmstr(
 ) -> Result<DcMstring> {
     let sg = resolver
         .seed_graph()
-        .context("Stage 1 f1684 (BundleStageRBootstrap) requires a SeedGraphIndex on resolver")?;
+        .context("Stage 1 f1684 (BootstrapBundleStageRBootstrap) requires a SeedGraphIndex on resolver")?;
     let tokens: Vec<DcChar> = doc
         .to_dc_string_with_policy_and_resolver(
             &DcProjectionPolicy::strict(),

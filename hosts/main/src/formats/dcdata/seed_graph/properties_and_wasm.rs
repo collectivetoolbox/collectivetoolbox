@@ -1071,7 +1071,11 @@ impl SeedGraphIndex {
         src: DcShorthand,
         dst: DcShorthand,
     ) -> Result<Option<Vec<ActiveConverterStep<'_>>>> {
-        let all_steps = self.list_all_active_converter_steps()?;
+        let all_steps: Vec<ActiveConverterStep<'_>> = self
+            .list_all_active_converter_steps()?
+            .into_iter()
+            .filter(|step| step.subject != DcShorthand::Format(1685))
+            .collect();
         if all_steps.is_empty() {
             return Ok(None);
         }

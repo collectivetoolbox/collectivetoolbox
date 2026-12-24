@@ -49,7 +49,7 @@ use std/dc:
     dcStagelBufFreeze dcStagelListType dcStartEncapsulationBinary
     dcTypeNominal dcTypeString
 }.
-use std/format: fmtU8 }.
+use std/format: fmtU8 fmtBootstrapEm3ToStageR3 }.
 use std/utilities/seq:
     noRegionId u128ShortBase dcAtOr u8sToUnicodeDcs dcListEq
     listContainsU128 isSysRegionId hasAnySysRegionToken
@@ -698,6 +698,18 @@ pub v/capBoolRes/snapshotDefinesDc1965 capClient/cliIn
         errTokens: l/dc: }
     }.
 
+: Filters out `f1685` (`BootstrapEm3ToStageR3`) from general implicit
+: document converter-chain discovery so `f1682` (`dc_to_stager3`)
+: never implicitly executes arbitrary unverified user EM3 documents
+: through the fail-closed Tier 1 bootstrap lowerer prior to Tier 2
+: `Em3ToStageR3`.
+v/l/convStep/filterOutBootstrapEm3Step l/convStep/steps
+    let buf/convStep/out bufNew convStep: len /steps.
+    foreach convStep/st: /steps
+        if ne field /st subj: } /fmtBootstrapEm3ToStageR3
+            bufPush /out /st.
+    bufFreeze /out.
+
 : Attempts to compile `body` (`srcEqIds`) to Dc-WASM via an active
 : in-graph converter chain (`-> WASM` or `-> StageR3 -> StageL3 ->
 : WASM`), returning `(matched, callRes, poolOut)`.
@@ -705,7 +717,7 @@ pub v/capBoolRes/snapshotDefinesDc1965 capClient/cliIn
 pub v/tup: b capCallRes l/convStep }/tryCompileBodyViaConverterChain
         capClient/cliIn l/dc/body l/u128/srcEqIds l/convStep/poolIn
     let capClient/cli /cliIn.
-    let l/convStep/pool /poolIn.
+    let l/convStep/pool filterOutBootstrapEm3Step /poolIn.
     let b/canHaveDirect false.
     foreach u128/eqId: /srcEqIds
         if ge /eqId /u128ShortBase } set /canHaveDirect true.
@@ -749,7 +761,7 @@ pub v/tup: b capCallRes l/convStep }/tryCompileBodyViaConverterChain
                     }
                     /pool
                 }.
-        set /pool field /allSteps steps:.
+        set /pool filterOutBootstrapEm3Step field /allSteps steps:.
         immu convListRes/chRes
             findShortestConverterChain /cli
                 /pool

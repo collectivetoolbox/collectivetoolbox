@@ -17,8 +17,8 @@ You should have received a copy of the GNU Affero General Public License along
 with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-//! Differential parity tests verifying Stage 0 `f1683` (`BundleStage1ForWasm`)
-//! and Stage 1 `f1684` (`BundleStageRBootstrap`) against the reference StageR 3
+//! Differential parity tests verifying Stage 0 `f1683` (`BootstrapBundleStage1ForWasm`)
+//! and Stage 1 `f1684` (`BootstrapBundleStageRBootstrap`) against the reference StageR 3
 //! bundler across pure Stage 1 and StageR 3 system routines.
 
 #[expect(
@@ -136,9 +136,9 @@ fn test_stage0_f1683_matches_reference_bundler_on_stage1_inputs() -> Result<()> 
             .collect();
     assert_token_slices_match("f1681_entry", &got_f1681, &expected_f1681)?;
 
-    let f1684_dc = FormatId::BundleStageRBootstrap
+    let f1684_dc = FormatId::BootstrapBundleStageRBootstrap
         .dc_char()
-        .context("Missing FormatId::BundleStageRBootstrap DcChar")?;
+        .context("Missing FormatId::BootstrapBundleStageRBootstrap DcChar")?;
     let f1684_entry = build_entry_module_for_graph_routine_dc(f1684_dc, sg)?;
     let expected_f1684 =
         bundle_dc_module_for_wasm_converter(&f1684_entry, sg, res.as_ref())?;
@@ -225,9 +225,9 @@ fn test_stage0_f1683_matches_on_full_history_seed_graph() -> Result<()> {
             .collect();
     assert_token_slices_match("hist_math_sl3", &got_math, &expected_math)?;
 
-    let f1684_dc = FormatId::BundleStageRBootstrap
+    let f1684_dc = FormatId::BootstrapBundleStageRBootstrap
         .dc_char()
-        .context("Missing FormatId::BundleStageRBootstrap DcChar")?;
+        .context("Missing FormatId::BootstrapBundleStageRBootstrap DcChar")?;
     let f1684_entry =
         build_entry_module_for_graph_routine_dc(f1684_dc, hist_sg)?;
     let expected_f1684 = bundle_dc_module_for_wasm_converter(
