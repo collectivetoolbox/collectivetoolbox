@@ -32,6 +32,7 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 use ctb_utilities::*;
 
 use std::str::FromStr;
+use std::sync::Mutex;
 
 use anyhow::{Context, Result, ensure};
 use ctb_formats_dcstring::converters::wasm::{
@@ -43,6 +44,8 @@ use ctb_formats_dcstring::syntax::{
     SyntaxRuleResolver, default_syntax_resolver,
 };
 use ctb_formats_dcstring::{DcChar, DcMstring, DcShorthand};
+
+static GATE_TEST_LOCK: Mutex<()> = Mutex::new(());
 
 const PASS1_COMPILE_DCS_ID: u128 = 8_590_107_487;
 const PASS1_FORMAT_DCS_ID: u128 = 8_590_107_488;
@@ -80,6 +83,9 @@ fn run_dcs_routine(routine_dc: DcChar, input: &[DcChar]) -> Result<DcMstring> {
 
 #[ctb_utilities::ctb_test]
 fn test_g0_g2_f1685_reconciled_and_zero_cross_node_string_leaks() -> Result<()> {
+    let _serial_guard = GATE_TEST_LOCK
+        .lock()
+        .map_err(|e| anyhow::anyhow!("GATE_TEST_LOCK poisoned: {e}"))?;
     ctb_wasm_substitutes::ensure_registered();
 
     with_stager_host_bridge_forbidden_for_test(|| {
@@ -88,13 +94,12 @@ fn test_g0_g2_f1685_reconciled_and_zero_cross_node_string_leaks() -> Result<()> 
             .seed_graph()
             .context("Missing SeedGraphIndex on default resolver")?;
         let f1685 = DcShorthand::from_str("f1685")?;
-        let target = sg
-            .discover_system_wasm_substitute_target_for_subject(f1685)?
+        let (_node_id, decomp) = sg
+            .resolve_stagel_decomposition_tokens(f1685)?
             .context("f1685 (BootstrapEm3ToStageR3) missing from System graph")?;
         ensure!(
-            target.subject == f1685,
-            "Unexpected subject for f1685 target: {:?}",
-            target.subject
+            !decomp.is_empty(),
+            "f1685 System graph decomposition must be non-empty"
         );
 
         // Gate G2: run `auditNoCrossNodeStringLeaksDcs` (l8590107445) in-graph
@@ -137,6 +142,9 @@ fn test_g0_g2_f1685_reconciled_and_zero_cross_node_string_leaks() -> Result<()> 
 #[ctb_utilities::ctb_test]
 fn test_g1_g3_g4_g9_g10_pass1_and_f1685_end_to_end_and_replay_parity()
 -> Result<()> {
+    let _serial_guard = GATE_TEST_LOCK
+        .lock()
+        .map_err(|e| anyhow::anyhow!("GATE_TEST_LOCK poisoned: {e}"))?;
     ctb_wasm_substitutes::ensure_registered();
 
     with_stager_host_bridge_forbidden_for_test(|| {
@@ -231,14 +239,14 @@ fn test_g1_g3_g4_g9_g10_pass1_and_f1685_end_to_end_and_replay_parity()
             "Gate G4: f1685 output must end with Dc 2222 (EndStagerModule)"
         );
 
-        // Gate G9: aliased `&mut $x, &mut $x` MUST fail closed in `f1685`.
+        // Gate G9: aliased `&mut x, &mut x` MUST fail closed in `f1685`.
         let alias_em3 = concat!(
             "@EM3Syntax(Strict 3.0)\n",
             "ns app/em3_g9_alias;\n",
-            "fn swap(&mut u32 $a, &mut u32 $b): void {}\n",
+            "fn swap(u32 &mut a, u32 &mut b): void {}\n",
             "pub fn bad(): void {\n",
             "    let u32 $x = 1_u32;\n",
-            "    swap(&mut $x, &mut $x);\n",
+            "    swap(&mut x, &mut x);\n",
             "}\n",
         );
         let alias_toks =
