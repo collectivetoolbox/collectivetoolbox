@@ -312,9 +312,10 @@ pure-compute caching keys
 
 is a great guarantee, if it’s mechanically enforced. Right now, there are a lot of ways a seemingly harmless optimization (to CtbList, GraphSubCtx, LEB128 encoding, or linear-memory layout) can silently shift a checkpoint ordinal or poison a cache. You’ll want automated differential fuzz/replay tests in CI that run the exact same pinned documents + replay logs under both native substitutes and unaccelerated WASM and assert byte-identical trace outputs"
 
-- Look for uses of word "ledger" and consider finding a clearer term (in effect it seems to basically just be used synonymously with "graph"; maybe it can be replaced with "graph" or omitted?)
 - docs search page reloads endlessly
 - Don't get too hung up on supporting 'tag-soup' documents in the bootstrap parsers - it's fine if those fail early/loudly on mangled input, probably. Just make sure it is expressly treated as a deliberate simplification for bootstrapping (and e.g. if such a limitation is intentionally present in a document transformation, mark the transformation Format Dc *as* a bootstrap version in its description, with plans to add an equivalent robust document transformation Format Dc that uses a future robust EM3-implemented navigator - the bootstrap transformation and the "real" transformation would get different Dcs. Like given a StageRToStageL transformation that's implemented as a bootstrap stage, it might make sense to define both a BootstrapStageRToStageL transformation that is implemented *in* StageL and doesn't depend on an eventual robust parser/navigator, *and* an as-yet-unimplemented generic StageRToStageL transformation (if not allocated a Dc, then noted in issues.md) that will work on any document you throw at it.
+
+- Look for uses of word "ledger" and consider finding a clearer term (in effect it seems to basically just be used synonymously with "graph"; maybe it can be replaced with "graph" or omitted?)
 
 - spelled comments/docblocks? spelled sections *within* otherwise spoken/word-oriented strings, comments, etc?
 - 50000 local per-function cap; 128 MiB single-step output cap - probably it should auto-split during final StageL -> WASM lowering if these limits are intrinsic to WASM or to common WASM runtimes?
@@ -332,6 +333,8 @@ is a great guarantee, if it’s mechanically enforced. Right now, there are a lo
 - In-role and except don't seem like opposites. What about not-in-role and ... set-union, maybe? as opposites for those two? What set operations are there? E.g. on l/ or maps - union, intersection, etc. Is there a way to say all natural numbers where (some criterion) holds true, excluding the intersection of two other sets, or that kind of expression? "Seeking" and "instead-of" also don't seem like opposites.
 - "oneself" is not varying on number, so it should probably be, maybe, "themself"? So that it doesn't sound too odd regardless of the number of what it's referring to.
 - Dcs for licenses - corresponding to SPDX identifiers, and able to have AND, OR, etc. operations applied to them, and able to be accompanied with "Equivalent representations" for a SPDX license header line or "Partially equivalent representations" for a full textual copyright header block?
+- Review Clippy lints and add relevant ones to EM3?
+- Document that the spec is the canonical document defining EM3
 
 - 2. **Pick one forcing-function workflow** (the one in `notes/mvp-roadmap.md` is already good: open a real document or archive in the workspace, inspect its assertions/history, make an edit, replay it, restart without losing state) and require every new change to directly unblock it.
 3. **Invest in automated parity testing** between native substitutes and unaccelerated WASM on pinned replay fixtures, including mid-step quota clamping and blocked-graph-resolution states.
