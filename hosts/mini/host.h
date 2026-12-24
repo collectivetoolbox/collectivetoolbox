@@ -38,7 +38,7 @@ struct dc_memo {
 };
 
 struct dc_host {
-    graph_t *h_grp;
+    char *h_grp;
     int h_verb;           /* --trace / -v */
     int h_inter;          /* --interactive: prompt user for host requests */
     int h_noaq;           /* disable bootstrapping 1939 active query */

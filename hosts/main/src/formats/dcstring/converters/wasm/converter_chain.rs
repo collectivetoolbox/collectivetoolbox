@@ -67,8 +67,8 @@ fn run_active_converter_step_on_dc_slice_inner(
 
     const DEFAULT_CONVERTER_MAX_INSTRUCTIONS: u64 = 4_000_000_000;
     const DEFAULT_CONVERTER_MAX_MEMORY_PAGES: usize = 32768;
-    const DEFAULT_CONVERTER_MAX_STEP_OUTPUT_BYTES: usize = 128 * 1024 * 1024;
-    const DEFAULT_CONVERTER_MAX_SESSION_OUTPUT_BYTES: usize = 256 * 1024 * 1024;
+    const DEFAULT_CONVERTER_MAX_STEP_OUTPUT_BYTES: usize = 256 * 1024 * 1024;
+    const DEFAULT_CONVERTER_MAX_SESSION_OUTPUT_BYTES: usize = 512 * 1024 * 1024;
 
     let caller_has_shared_quota = shared_quota.is_some();
     // Reason for fallback: Direct host document transformations without an enclosing

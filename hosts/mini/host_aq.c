@@ -1,6 +1,5 @@
 #include "compat.h"
 #include "dctf.h"
-#include "graph.h"
 #include "wr_be.h"
 #include "host.h"
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -21,6 +20,10 @@
  * You should have received a copy of the GNU Affero General Public License along
  * with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
+
+extern int grp_rsrc();
+extern int grp_exwm();
+
 int h_mhash(kind, a, a_len, b, b_len)
 int kind;
 char *a;
@@ -207,29 +210,29 @@ int hst_eaq(h)
 dc_host_t *h;
 {
     wr_mod_t *wr_mnew();
-    cpbuf_t bundler_src;
-    cpbuf_t compiler_src;
-    bytebuf_t bundler_wasm;
-    bytebuf_t compiler_wasm;
-    bytebuf_t stage_in[2];
+    cpbuf_t bsrc;
+    cpbuf_t csrc;
+    bytebuf_t bwasm;
+    bytebuf_t cwasm;
+    bytebuf_t stgin[2];
     bytebuf_t cur;
     bytebuf_t next;
     cpbuf_t qsrc;
-    cpbuf_t wrap_cps;
-    bytebuf_t wrap_bytes;
-    bytebuf_t bundled;
-    bytebuf_t compiled_bytes;
-    cpbuf_t compiled_cps;
+    cpbuf_t wcps;
+    bytebuf_t wbyt;
+    bytebuf_t bnd;
+    bytebuf_t cmpb;
+    cpbuf_t cmpc;
     cpbuf_t seed;
     cp_t rcp;
     cp_t t;
-    wr_mod_t *aq_mod;
-    int b_end;
-    int c_end;
-    int stage_end;
-    int r_fmts[2];
+    wr_mod_t *aqmod;
+    int bend;
+    int cend;
+    int send;
+    int rfmts[2];
     int ri;
-    int has_yield;
+    int hyld;
     int rc;
 
     if (h->h_aqok) return 0;
@@ -240,67 +243,62 @@ dc_host_t *h;
     }
     h->h_aqbld = 1;
 
-    cb_init(&bundler_src);
-    cb_init(&compiler_src);
-    bb_init(&bundler_wasm);
-    bb_init(&compiler_wasm);
-    bb_init(&stage_in[0]);
-    bb_init(&stage_in[1]);
+    cb_init(&bsrc);
+    cb_init(&csrc);
+    bb_init(&bwasm);
+    bb_init(&cwasm);
+    bb_init(&stgin[0]);
+    bb_init(&stgin[1]);
     bb_init(&cur);
     bb_init(&next);
     cb_init(&qsrc);
 
     rc = -1;
-    if (h_rfmt(h, 1683, &bundler_src) != 0) goto done;
-    if (h_rfmt(h, 1680, &compiler_src) != 0) goto done;
-    if (wa_asm(bundler_src.cdata, bundler_src.clen, &bundler_wasm,
-               &has_yield, &b_end, h->h_verb) != 0) goto done;
-    if (wa_asm(compiler_src.cdata, compiler_src.clen, &compiler_wasm,
-               &has_yield, &c_end, h->h_verb) != 0) goto done;
+    if (h_rfmt(h, 1683, &bsrc) != 0) goto done;
+    if (h_rfmt(h, 1680, &csrc) != 0) goto done;
+    if (wa_asm(bsrc.cdata, bsrc.clen, &bwasm, &hyld, &bend, h->h_verb) != 0) goto done;
+    if (wa_asm(csrc.cdata, csrc.clen, &cwasm, &hyld, &cend, h->h_verb) != 0) goto done;
 
-    r_fmts[0] = 1684;
-    r_fmts[1] = 1681;
+    rfmts[0] = 1684;
+    rfmts[1] = 1681;
     for (ri = 0; ri < 2; ri++) {
-        cb_init(&wrap_cps);
-        bb_init(&wrap_bytes);
-        bb_init(&bundled);
-        bb_init(&compiled_bytes);
-        cb_init(&compiled_cps);
+        cb_init(&wcps);
+        bb_init(&wbyt);
+        bb_init(&bnd);
+        bb_init(&cmpb);
+        cb_init(&cmpc);
 
-        cp_fmt(r_fmts[ri], &rcp);
-        h_bwrap(&rcp, &wrap_cps);
-        dt_enca(wrap_cps.cdata, wrap_cps.clen, &wrap_bytes);
+        cp_fmt(rfmts[ri], &rcp);
+        h_bwrap(&rcp, &wcps);
+        dt_enca(wcps.cdata, wcps.clen, &wbyt);
 
-        if (hst_rwb(h, "boot-bundler", bundler_wasm.data, bundler_wasm.len,
-                    b_end, wrap_bytes.data, wrap_bytes.len, &bundled) == 0) {
+        if (hst_rwb(h, "boot-bundler", bwasm.data, bwasm.len,
+                    bend, wbyt.data, wbyt.len, &bnd) == 0) {
             if (!h->h_inter) {
-                h_mins(h, 2, bundler_wasm.data, bundler_wasm.len,
-                       wrap_bytes.data, wrap_bytes.len,
-                       bundled.data, bundled.len);
+                h_mins(h, 2, bwasm.data, bwasm.len,
+                       wbyt.data, wbyt.len, bnd.data, bnd.len);
             }
-            if (hst_rwb(h, "boot-compiler", compiler_wasm.data, compiler_wasm.len,
-                        c_end, bundled.data, bundled.len, &compiled_bytes) == 0) {
+            if (hst_rwb(h, "boot-compiler", cwasm.data, cwasm.len,
+                        cend, bnd.data, bnd.len, &cmpb) == 0) {
                 if (!h->h_inter) {
-                    h_mins(h, 2, compiler_wasm.data, compiler_wasm.len,
-                           bundled.data, bundled.len,
-                           compiled_bytes.data, compiled_bytes.len);
+                    h_mins(h, 2, cwasm.data, cwasm.len,
+                           bnd.data, bnd.len, cmpb.data, cmpb.len);
                 }
-                if (dt_deca(compiled_bytes.data, compiled_bytes.len, &compiled_cps) == 0) {
-                    stage_end = 32;
-                    wa_asm(compiled_cps.cdata, compiled_cps.clen, &stage_in[ri],
-                           &has_yield, &stage_end, h->h_verb);
+                if (dt_deca(cmpb.data, cmpb.len, &cmpc) == 0) {
+                    send = 32;
+                    wa_asm(cmpc.cdata, cmpc.clen, &stgin[ri], &hyld, &send, h->h_verb);
                 }
             }
         }
 
-        cb_free(&wrap_cps);
-        bb_free(&wrap_bytes);
-        bb_free(&bundled);
-        bb_free(&compiled_bytes);
-        cb_free(&compiled_cps);
+        cb_free(&wcps);
+        bb_free(&wbyt);
+        bb_free(&bnd);
+        bb_free(&cmpb);
+        cb_free(&cmpc);
     }
 
-    if (stage_in[0].len == 0 || stage_in[1].len == 0) goto done;
+    if (stgin[0].len == 0 || stgin[1].len == 0) goto done;
 
     cb_init(&seed);
     cp_short(264, &t);  cb_push(&seed, &t);
@@ -308,41 +306,40 @@ dc_host_t *h;
     dt_enca(seed.cdata, seed.clen, &cur);
     cb_free(&seed);
 
-    if (hst_rwb(h, "q-1684", stage_in[0].data, stage_in[0].len,
+    if (hst_rwb(h, "q-1684", stgin[0].data, stgin[0].len,
                 256, cur.data, cur.len, &next) != 0) goto done;
     bb_clear(&cur); bb_app(&cur, next.data, next.len); bb_clear(&next);
-    if (hst_rwb(h, "q-1681", stage_in[1].data, stage_in[1].len,
+    if (hst_rwb(h, "q-1681", stgin[1].data, stgin[1].len,
                 256, cur.data, cur.len, &next) != 0) goto done;
     bb_clear(&cur); bb_app(&cur, next.data, next.len); bb_clear(&next);
-    if (hst_rwb(h, "q-1683", bundler_wasm.data, bundler_wasm.len,
-                b_end, cur.data, cur.len, &next) != 0) goto done;
+    if (hst_rwb(h, "q-1683", bwasm.data, bwasm.len,
+                bend, cur.data, cur.len, &next) != 0) goto done;
     bb_clear(&cur); bb_app(&cur, next.data, next.len); bb_clear(&next);
-    if (hst_rwb(h, "q-1680", compiler_wasm.data, compiler_wasm.len,
-                c_end, cur.data, cur.len, &next) != 0) goto done;
+    if (hst_rwb(h, "q-1680", cwasm.data, cwasm.len,
+                cend, cur.data, cur.len, &next) != 0) goto done;
 
     if (dt_deca(next.data, next.len, &qsrc) != 0) goto done;
-    if (wa_asm(qsrc.cdata, qsrc.clen, &h->h_aqwasm,
-               &has_yield, &b_end, h->h_verb) != 0) goto done;
+    if (wa_asm(qsrc.cdata, qsrc.clen, &h->h_aqwasm, &hyld, &bend, h->h_verb) != 0) goto done;
 
-    aq_mod = wr_mnew();
-    if (!aq_mod) goto done;
-    if (wr_load(aq_mod, h->h_aqwasm.data, h->h_aqwasm.len) != 0) {
-        wr_mdel(aq_mod);
+    aqmod = wr_mnew();
+    if (!aqmod) goto done;
+    if (wr_load(aqmod, h->h_aqwasm.data, h->h_aqwasm.len) != 0) {
+        wr_mdel(aqmod);
         goto done;
     }
     if (h->h_aqmod) wr_mdel(h->h_aqmod);
-    h->h_aqmod = aq_mod;
+    h->h_aqmod = aqmod;
 
     h->h_aqok = 1;
     rc = 0;
 
 done:
-    cb_free(&bundler_src);
-    cb_free(&compiler_src);
-    bb_free(&bundler_wasm);
-    bb_free(&compiler_wasm);
-    bb_free(&stage_in[0]);
-    bb_free(&stage_in[1]);
+    cb_free(&bsrc);
+    cb_free(&csrc);
+    bb_free(&bwasm);
+    bb_free(&cwasm);
+    bb_free(&stgin[0]);
+    bb_free(&stgin[1]);
     bb_free(&cur);
     bb_free(&next);
     cb_free(&qsrc);

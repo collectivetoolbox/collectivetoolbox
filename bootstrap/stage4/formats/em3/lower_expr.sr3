@@ -626,6 +626,54 @@ v/result/srExpr/lowerStructCtor s/cname em3TypeEntry/te
     result/srExpr:ok
         srNamedStructE srStructTy /cname } bufFreeze /inits.
 
+: Lowers a routine, struct, brand, or `Enum::Variant` call
+: (`Dc 2293..2294`) into its StageR 3 [`srExpr`].
+: @dc l8590109616
+v/result/srExpr/lowerCallExpr em3LowerEnv/env l/em3LocalCapInfo/locals
+        em3CallData/cd
+    immu b/_disj checkDisjointBorrows? field /cd args:.
+    let buf/srExpr/as bufNew srExpr: len field /cd args:.
+    foreach em3CallArg/a: field /cd args:
+        bufPush /as
+            lowerExpr? /env
+                /locals
+                field /a val:
+                option/em3Type:none.
+    immu l/srExpr/lArgs bufFreeze /as.
+    match get field /cd calleeExprBox: } u64:0
+        case some em3Expr/ce:
+            match field /ce kind:
+                case scopedRef em3ScopedRef/sr:
+                    immu s/en symToS field /sr baseSym:.
+                    immu s/vn symToS field /sr member:.
+                    return
+                        result/srExpr:ok
+                            srEnumVarE srStructTy /en } /vn /lArgs.
+                else nop.
+        case none: nop.
+    immu s/rawName
+        if field /cd calleeIsRec: } "rec" symToS field /cd calleeSym:.
+    immu s/cname
+        if gt len field /cd typeArgs: } } u64:0
+            mangleInstName /rawName field /cd typeArgs:.
+        else
+            /rawName.
+    match lookupType /env /rawName
+        case some em3TypeEntry/te:
+            if eq field /te kind: } u8:0
+                return
+                    lowerStructCtor /cname
+                        /te
+                        field /cd args:
+                        /lArgs.
+            if and eq field /te kind: } u8:2 } eq len /lArgs } u64:1
+                immu srExpr/a0
+                    okOr? get /lArgs u64:0 } error:outOfBounds.
+                return
+                    result/srExpr:ok srWrapE srNominalTy /cname } /a0.
+        case none: nop.
+    result/srExpr:ok srCallE /cname /lArgs.
+
 : Lowers any EM3 [`em3Expr`] into a fault-free StageR 3 [`srExpr`].
 : @dc l8590099618
 pub v/result/srExpr/lowerExpr em3LowerEnv/env l/em3LocalCapInfo/locals
@@ -767,61 +815,7 @@ pub v/result/srExpr/lowerExpr em3LowerEnv/env l/em3LocalCapInfo/locals
                     option/em3Type:none.
             immu u32/idx conv? u32: field /pf index:.
             result/srExpr:ok srPosFieldE /be /idx.
-        case call em3CallData/cd:
-            immu b/_disj checkDisjointBorrows? field /cd args:.
-            let buf/srExpr/as bufNew srExpr: len field /cd args:.
-            foreach em3CallArg/a: field /cd args:
-                bufPush /as
-                    lowerExpr? /env
-                        /locals
-                        field /a val:
-                        option/em3Type:none.
-            immu l/srExpr/lArgs bufFreeze /as.
-            match get field /cd calleeExprBox: } u64:0
-                case some em3Expr/ce:
-                    match field /ce kind:
-                        case scopedRef em3ScopedRef/sr:
-                            immu s/en symToS field /sr baseSym:.
-                            immu s/vn symToS field /sr member:.
-                            return
-                                result/srExpr:ok
-                                    srEnumVarE
-                                        srStructTy /en
-                                        /vn
-                                        /lArgs.
-                        else nop.
-                case none: nop.
-            immu s/rawName
-                if field /cd calleeIsRec:
-                    "rec".
-                else
-                    symToS field /cd calleeSym:.
-            immu s/cname
-                if gt len field /cd typeArgs: } } u64:0
-                    mangleInstName /rawName field /cd typeArgs:.
-                else
-                    /rawName.
-            match lookupType /env /rawName
-                case some em3TypeEntry/te:
-                    if eq field /te kind: } u8:0
-                        return
-                            lowerStructCtor /cname
-                                /te
-                                field /cd args:
-                                /lArgs.
-                    if
-                        and
-                            eq field /te kind: } u8:2
-                            eq len /lArgs } u64:1
-                        immu srExpr/a0
-                            okOr?
-                                get /lArgs u64:0
-                                error:outOfBounds.
-                        return
-                            result/srExpr:ok
-                                srWrapE srNominalTy /cname } /a0.
-                case none: nop.
-            result/srExpr:ok srCallE /cname /lArgs.
+        case call em3CallData/cd: lowerCallExpr /env /locals /cd.
         case methodCall em3MethodCallData/mc:
             lowerMethodCall /env /locals /mc.
         else lowerExprCtrl /env /locals /e /expTy.
@@ -888,6 +882,78 @@ v/result/srTopDecl/lowerFnDecl em3LowerEnv/env em3FnDecl/fd
             }.
 
 : Lowers a complete EM3 [`em3Module`] into a StageR 3 [`srModule`].
+: Lowers a non-whole-file EM3 `use` declaration into a StageR 3
+: [`srUseDecl`].
+: @dc l8590109633
+v/srUseDecl/lowerUseDeclItem em3UseDecl/ud
+    let buf/s/ps bufNew s: len field /ud pathSegs:.
+    foreach dcs/sg: field /ud pathSegs:
+        bufPush /ps sFromDcs /sg.
+    let buf/srUseItem/uis bufNew srUseItem: len field /ud items:.
+    foreach em3UseItem/ui: field /ud items:
+        immu option/s/al
+            match field /ui aliasName:
+                case some dcs/a: option/s:some sFromDcs /a.
+                case none: option/s:none.
+        bufPush /uis
+            structNew srUseItem:
+                target: srSymTarget:ident symToS field /ui item:
+                alias: /al
+                span: zeroSrSpan
+            }.
+    structNew srUseDecl:
+        path: bufFreeze /ps
+        items: bufFreeze /uis
+        commentsBefore: l/srComment: }
+        span: zeroSrSpan
+    }.
+
+: Lowers an EM3 `const` declaration into a StageR 3
+: [`srTopDecl:topValue`].
+: @dc l8590109634
+v/result/srTopDecl/lowerConstDeclItem em3LowerEnv/env em3ConstDecl/cd
+    immu srExpr/iv
+        lowerBox0? /env
+            l/em3LocalCapInfo: }
+            field /cd initBox:
+            field /cd ty:.
+    immu srType/ct
+        match field /cd ty:
+            case some em3Type/t: lowerEm3Type /t.
+            case none: mkPrimType srTypeKind:primInt.
+    result/srTopDecl:ok
+        srTopDecl:topValue
+            structNew srTopValueDecl:
+                isPub: field /cd isPub:
+                pubDcSyntax: false
+                isSlInternal: false
+                dcId: field /cd dcId:
+                ty: /ct
+                name: symToS field /cd name:
+                value: /iv
+                commentsBefore: l/srComment: }
+                span: zeroSrSpan
+            }.
+
+: Lowers a non-generic EM3 `impl` block into mangled StageR 3
+: routines `<Type>__<method>`.
+: @dc l8590109635
+v/result/l/srTopDecl/lowerImplDeclItem em3LowerEnv/env em3ImplDecl/id
+    let buf/srTopDecl/out bufNew srTopDecl: len field /id methods:.
+    if ne len field /id generics: } } u64:0
+        return result/l/srTopDecl:ok bufFreeze /out.
+    immu em3Type/tTy field /id targetType:.
+    immu s/tn
+        match field /tTy kind:
+            case namedStruct em3Sym/s: symToS /s.
+            case nominal em3Sym/s: symToS /s.
+            else "".
+    foreach em3FnDecl/md: field /id methods:
+        if eq len field /md generics: } } u64:0
+            immu s/mangled cat /tn cat "__" symToS field /md name:.
+            bufPush /out lowerFnDecl? /env /md /mangled.
+    result/l/srTopDecl:ok bufFreeze /out.
+
 : @dc l8590099620
 pub v/result/srModule/lowerEm3ModuleToStageR em3LowerEnv/env
         em3Module/modAst
@@ -907,32 +973,7 @@ pub v/result/srModule/lowerEm3ModuleToStageR em3LowerEnv/env
         match /it
             case useDecl em3UseDecl/ud:
                 if not field /ud isWholeFile:
-                    let buf/s/ps bufNew s: len field /ud pathSegs:.
-                    foreach dcs/sg: field /ud pathSegs:
-                        bufPush /ps sFromDcs /sg.
-                    let buf/srUseItem/uis
-                        bufNew srUseItem: len field /ud items:.
-                    foreach em3UseItem/ui: field /ud items:
-                        immu option/s/al
-                            match field /ui aliasName:
-                                case some dcs/a:
-                                    option/s:some sFromDcs /a.
-                                case none: option/s:none.
-                        bufPush /uis
-                            structNew srUseItem:
-                                target:
-                                    srSymTarget:ident
-                                        symToS field /ui item:
-                                alias: /al
-                                span: zeroSrSpan
-                            }.
-                    bufPush /uses
-                        structNew srUseDecl:
-                            path: bufFreeze /ps
-                            items: bufFreeze /uis
-                            commentsBefore: l/srComment: }
-                            span: zeroSrSpan
-                        }.
+                    bufPush /uses lowerUseDeclItem /ud.
             case structDecl em3StructDecl/sd:
                 if eq len field /sd generics: } } u64:0
                     bufPush /items lowerStructDecl /sd "".
@@ -944,46 +985,13 @@ pub v/result/srModule/lowerEm3ModuleToStageR em3LowerEnv/env
                     bufPush /items lowerNominalDecl /nd "".
             case constDecl em3ConstDecl/cd:
                 if gt len field /cd initBox: } } u64:0
-                    immu srExpr/iv
-                        lowerBox0? /env
-                            l/em3LocalCapInfo: }
-                            field /cd initBox:
-                            field /cd ty:.
-                    immu srType/ct
-                        match field /cd ty:
-                            case some em3Type/t: lowerEm3Type /t.
-                            case none: mkPrimType srTypeKind:primInt.
-                    bufPush /items
-                        srTopDecl:topValue
-                            structNew srTopValueDecl:
-                                isPub: field /cd isPub:
-                                pubDcSyntax: false
-                                isSlInternal: false
-                                dcId: field /cd dcId:
-                                ty: /ct
-                                name: symToS field /cd name:
-                                value: /iv
-                                commentsBefore: l/srComment: }
-                                span: zeroSrSpan
-                            }.
+                    bufPush /items lowerConstDeclItem? /env /cd.
             case fnDecl em3FnDecl/fd:
                 if eq len field /fd generics: } } u64:0
                     bufPush /items lowerFnDecl? /env /fd "".
             case implDecl em3ImplDecl/id:
-                if eq len field /id generics: } } u64:0
-                    immu em3Type/tTy field /id targetType:.
-                    immu s/tn
-                        match field /tTy kind:
-                            case namedStruct em3Sym/s: symToS /s.
-                            case nominal em3Sym/s: symToS /s.
-                            else "".
-                    foreach em3FnDecl/md: field /id methods:
-                        if eq len field /md generics: } } u64:0
-                            immu s/mangled
-                                cat /tn
-                                    cat "__" symToS field /md name:.
-                            bufPush /items
-                                lowerFnDecl? /env /md /mangled.
+                foreach srTopDecl/mt: lowerImplDeclItem? /env /id
+                    bufPush /items /mt.
             else nop.
     result/srModule:ok
         structNew srModule:

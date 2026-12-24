@@ -1,7 +1,6 @@
 #include "compat.h"
 #include "dctf.h"
 #include "graph.h"
-#include "wasm_asm.h"
 #include "host.h"
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
 /*

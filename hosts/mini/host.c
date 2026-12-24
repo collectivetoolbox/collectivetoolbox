@@ -395,6 +395,7 @@ bytebuf_t *out_bytes;
     wr_inst_t *wr_inew();
     char *wr_mptr();
     char *c_mcpy();
+    graph_t *gp;
     wr_inst_t *inst;
     char *mem;
     int step_fn;
@@ -466,7 +467,8 @@ bytebuf_t *out_bytes;
     h_w32(mem + 4, in_len);
     h_w32(mem + 8, out_ptr);
     h_w32(mem + 12, 0);
-    c_mcpy(mem + 16, h->h_grp->wm.b, 16);
+    gp = h->h_grp;
+    c_mcpy(mem + 16, gp->wm.b, 16);
 
     if (heap_idx >= 0) {
         wr_gset(inst, heap_idx, out_ptr + reserve);
