@@ -38,13 +38,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
-#ifdef _WIN32
-#include <io.h>
-#define WR_CLOSE(f) _close(f)
-#else
-#include <unistd.h>
-#define WR_CLOSE(f) close(f)
-#endif
 
 typedef union {
   uint8_t u8[16];
@@ -1971,8 +1964,6 @@ wasm_module* mod;
       (int)(mod->table_min < WASM_MAX_TABLE ? mod->table_min : WASM_MAX_TABLE);
   memset(inst->table, -1, sizeof(int32_t) * (size_t)inst->table_size);
   inst->thrown_tag = -1;
-  for (int _fi = 0; _fi < WASM_WASI_MAX_FDS; _fi++)
-    inst->wasi_fds[_fi] = (_fi < 3) ? _fi : -1;
 
   reader r = {mod->bytes, mod->bytes + mod->bytes_len};
   uint32_t magic, version;
@@ -2000,15 +1991,11 @@ wasm_module* mod;
 }
 
 /*
- * wasm_instance_free: close any open non-stdio WASI file descriptors and free
- * the linear memory buffer of `inst`.
+ * wasm_instance_free: free the linear memory buffer of `inst`.
  */
 void wasm_instance_free(inst)
 wasm_instance* inst;
 {
-  for (int _fi = 3; _fi < WASM_WASI_MAX_FDS; _fi++)
-    if (inst->wasi_fds[_fi] >= 0)
-      WR_CLOSE(inst->wasi_fds[_fi]);
   free(inst->mem.data);
   inst->mem.data = NULL;
   inst->mem.size = 0;

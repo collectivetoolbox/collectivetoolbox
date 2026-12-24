@@ -51,7 +51,7 @@
  *   wr_idel  - free wr_inst_t and inner wasm_instance
  *   wr_ayld  - register env.__ctb_capability_yield callback
  *   wr_init  - instantiate wr_mod_t into wr_inst_t
- *   wr_ifree - release instance linear memory and file descriptors
+ *   wr_ifree - release instance linear memory
  *   wr_fexp  - find exported function/global index by name
  *   wr_call  - invoke exported 0-arg function and capture i32 return value
  *   wr_msiz  - return current linear memory size in bytes
@@ -171,7 +171,7 @@ wr_mod_t *m;
     return (err == wasm_ok) ? 0 : -1;
 }
 
-/* wr_ifree: release instance linear memory and open WASI file descriptors. */
+/* wr_ifree: release instance linear memory. */
 int wr_ifree(in)
 wr_inst_t *in;
 {

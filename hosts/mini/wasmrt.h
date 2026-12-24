@@ -60,7 +60,6 @@
 #define WASM_MAX_ELEM_SEGS 64
 #define WASM_MAX_TABLE 1024
 #define WASM_MAX_TAGS 64
-#define WASM_WASI_MAX_FDS 64
 
 typedef enum {
   val_i32 = 0x7F,
@@ -220,7 +219,6 @@ struct wasm_instance {
   int thrown_tag;
   wasm_val thrown_vals[8];
   int thrown_val_count;
-  int wasi_fds[WASM_WASI_MAX_FDS]; /* host file descriptors; -1 = invalid */
 };
 
 typedef enum {
@@ -237,7 +235,7 @@ typedef enum {
  * Public wasmrt lifecycle API:
  *   wasm_module_load()       - parse binary Wasm module bytes into `mod`
  *   wasm_instance_init()     - instantiate `mod` into `inst` (allocates memory)
- *   wasm_instance_free()     - release linear memory and open WASI descriptors
+ *   wasm_instance_free()     - release linear memory
  *   wasm_instance_call()     - invoke function `func_idx` with `args[0..argc-1]`
  *   wasm_find_export()       - return export index for `(name, kind)`, or -1
  *   wasm_instance_add_host() - bind host callback `fn` to import `(module, name)`
@@ -250,8 +248,6 @@ wasm_err wasm_instance_call(wasm_instance* inst, int func_idx, wasm_val* args,
 int wasm_find_export(wasm_module* mod, const char* name, extern_kind kind);
 void wasm_instance_add_host(wasm_instance* inst, const char* module,
                             const char* name, host_func fn, int type_idx);
-void wasm_wasi_register(wasm_instance* inst);
-void wasm_runtime_register(wasm_instance* inst);
 
 
 /* Internal helpers shared between wr_parse.c and wr_exec.c. */
