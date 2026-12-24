@@ -22,153 +22,134 @@
  */
 
 /*
- * DcTF (Dc Transformation Format) and 128-bit codepoint helpers.
- * Pure pre-ANSI K&R C (compiles cleanly under both modern GCC and UNIX V5 /bin/cc).
+ * dctf.h -- 128-bit Document Character (`cp_t`), `DcTF` (`f641`), and
+ * `DcMixed3` (`DcMM`) binary-frame codec.
  *
- * Because UNIX V5 /bin/cc has no typedef, no unsigned/long, no pass/return struct
- * by value, and truncates identifiers at 8 characters:
- * - cp_t is passed and filled via pointers (cp_t *).
- * - Public names are unique in their first 8 characters.
+ * Wire Format Summary:
+ *   1. `cp_t` (128-bit unsigned Document Character ID):
+ *      Stored as 16 little-endian bytes (`b[0]` = LSB .. `b[15]` = MSB):
+ *        - `0 .. 0x10FFFF`                  : Unicode scalar values
+ *        - `1114112 + n` (`b[2] == 021`)    : Short Dc `n` (`0..65535`)
+ *        - `2228224 + n` (`b[2] == 042`)    : Format Dc `f<n>`
+ *        - `8589934592 .. 17179869183`
+ *          (`b[4]` in `{2, 3}`, `b[5..15]==0`): System-block graph entity `l<id>`
+ *
+ *   2. `DcTF` variable-width byte encoding (1..23 bytes, UTF-8 superset):
+ *        - `0x00..0x7F` : 7-bit ASCII (1 byte)
+ *        - `2..7` bytes : leading byte `11..0xxx` + `(n-1)` `10xxxxxx` bytes
+ *        - `8..23` bytes: `0xFF`, `10kkkktt` (`ncont = 6 + k`, top 2 bits `tt`),
+ *                         followed by `ncont` `10xxxxxx` continuation bytes.
+ *      Non-shortest (overlong) encodings are rejected fail-closed.
+ *
+ *   3. `DcMixed3` (`DcMM`) direct binary encapsulation:
+ *      - On-disk `.dcmm` files optionally begin with 21 bytes: `"DcMM\0"` +
+ *        16-byte format UUID (skipped by `dm_skhd`).
+ *      - Across the headerless Wasm linear-memory mailbox, binary sections are
+ *        encoded without Base64 expansion as:
+ *          `DcTF(Dc 203)` + `tag` (`0x80..0x84`, or legacy `DcMixed2` `0..4`)
+ *          + `16-byte big-endian payload_len`
+ *          + (if `(tag & 0x7F) == 2`: `16-byte big-endian meta_len` + `meta`)
+ *          + (if `(tag & 0x7F)` in `{3, 4}`: `32-byte digest`)
+ *          + `raw payload bytes [0..payload_len-1]`.
+ *
+ * Symbol Glossary (7-char unique external names):
+ *   cp_zero / cp_copy / cp_eq / cp_cmp / cp_is_zero
+ *   cp_from_int / cp_fits_int / cp_to_int
+ *   cp_f32 / cp_u32           - 4-byte little-endian u32 <-> cp_t
+ *   cp_short / cp_is_short    - Short Dc (`1114112 + n`) construct/inspect
+ *   cp_fmt   / cp_is_fmt      - Format Dc (`2228224 + n`) construct/inspect
+ *   cp_isys                   - true if cp_t is in 64-bit System block (`2^33..2^34-1`)
+ *   cp_bitlen / cp_get_bit / cp_shl6_or / cp_shr6 / cp_print / cp_pseq
+ *   bb_init / bb_free / bb_clear / bb_reserve / bb_push / bb_app
+ *   bb_au32 / bb_auleb / bb_asleb / bb_aucp / bb_ascp
+ *   cb_init / cb_free / cb_clear / cb_push / cb_app
+ *   dt_dec1 / dt_enc1 / dt_deca / dt_enca
+ *   dm_skhd                   - return 21 if buffer begins with `DcMM\0` header
+ *   dm_rlen                   - inspect raw DcMixed3/2 binary frame after Dc 203
+ *   dm_b64                    - encode raw bytes as Base64 Dcs (127..190, 195)
+ *   dm_deca                   - decode DcMixed3/2/DcTF bytes into cpbuf_t
+ *   dm_uwst                   - unwrap Dc 260..261 string literal preserving DcMixed3
+ *   dm_wrst                   - wrap DcMixed3 bytes into Dc 260 262 264 263..261
+ *   dc_rnum / dc_wnum / dc_wint / dc_wstr / dc_rstr
+ *   dc_werr                   - encode Dc 552..553 error record into bytebuf_t
+ *   dc_rpin                   - parse Dc 1965..1966 (or legacy 641) pin description
  */
 
-/*
- * struct dc_cp (cp_t):
- * 128-bit unsigned Document Character (Dc) codepoint stored little-endian
- * in 16 bytes (mask each byte with `& 0377` before arithmetic because V4/V5
- * `char` is signed).
- */
+/* 128-bit unsigned Document Character codepoint (16 little-endian bytes). */
 struct dc_cp {
     char b[16];
 };
 
-/*
- * struct dc_bb (bytebuf_t):
- * Growable raw byte array.
- *   data - heap-allocated byte buffer (C_NULL when cap == 0)
- *   len  - number of valid bytes currently stored
- *   cap  - allocated capacity in bytes
- */
+/* Growable raw byte buffer. */
 struct dc_bb {
     char *data;
     int len;
     int cap;
 };
 
-/*
- * struct dc_cb (cpbuf_t):
- * Growable array of 128-bit Dc codepoints (`cp_t`).
- *   cdata - heap-allocated codepoint array (C_NULL when ccap == 0)
- *   clen  - number of valid codepoints currently stored
- *   ccap  - allocated capacity in codepoints
- */
+/* Growable 128-bit codepoint buffer. */
 struct dc_cb {
     cp_t *cdata;
     int clen;
     int ccap;
 };
 
-/*
- * 128-bit codepoint helpers (dctf.c):
- *   cp_zero()     - zero a cp_t
- *   cp_from_int() - set cp_t from non-negative int
- *   cp_short()    - encode a Short Dc ID (same as cp_from_int)
- *   cp_fmt()      - encode a Format ID (Dc format block)
- *   cp_copy()     - copy src cp_t to dst cp_t
- *   cp_is_zero()  - return 1 if cp_t == 0
- *   cp_eq()       - return 1 if two cp_t values are equal
- *   cp_cmp()      - three-way unsigned compare (-1, 0, +1)
- *   cp_fits_int() - return 1 if cp_t fits in a signed non-negative int
- *   cp_to_int()   - extract low int value of cp_t
- *   cp_is_short() - check Short Dc range, writing ID to *out
- *   cp_is_fmt()   - check Format ID range, writing ID to *out
- *   cp_isys()     - return 1 if cp_t is in the 64-bit System block
- *   cp_bitlen()   - index of highest set bit + 1 (0 if zero)
- *   cp_get_bit()  - read bit `bit_idx` (0 or 1)
- *   cp_shl6_or()  - shift left by 6 bits and OR in 6-bit payload
- *   cp_shr6()     - shift right by 6 bits
- *   cp_print()    - write human-readable cp_t representation to stdout/stderr
- *   cp_pseq()     - print a sequence of cp_t values
- */
-int cp_zero();
-int cp_from_int();
-int cp_short();
-int cp_fmt();
-int cp_copy();
-int cp_is_zero();
-int cp_eq();
-int cp_cmp();
-int cp_fits_int();
-int cp_to_int();
-int cp_is_short();
-int cp_is_fmt();
-int cp_isys();
-int cp_bitlen();
-int cp_get_bit();
-int cp_shl6_or();
-int cp_shr6();
-int cp_print();
-int cp_pseq();
+extern int cp_zero();
+extern int cp_from_int();
+extern int cp_f32();
+extern int cp_u32();
+extern int cp_short();
+extern int cp_fmt();
+extern int cp_copy();
+extern int cp_is_zero();
+extern int cp_eq();
+extern int cp_cmp();
+extern int cp_fits_int();
+extern int cp_to_int();
+extern int cp_is_short();
+extern int cp_is_fmt();
+extern int cp_isys();
+extern int cp_bitlen();
+extern int cp_get_bit();
+extern int cp_shl6_or();
+extern int cp_shr6();
+extern int cp_print();
+extern int cp_pseq();
 
-/*
- * Dynamic byte buffer helpers (dctf.c):
- *   bb_init()    - initialize empty bytebuf_t
- *   bb_free()    - free backing memory and reset
- *   bb_clear()   - reset len to 0 keeping capacity
- *   bb_reserve() - ensure capacity for at least `need` bytes
- *   bb_push()    - append 1 byte
- *   bb_app()     - append `len` bytes from pointer
- *   bb_au32()    - append 32-bit little-endian integer
- *   bb_auleb()   - append unsigned LEB128 integer
- *   bb_asleb()   - append signed LEB128 integer
- *   bb_ascp()    - append raw 16-byte cp_t bytes
- */
-int bb_init();
-int bb_free();
-int bb_clear();
-int bb_reserve();
-int bb_push();
-int bb_app();
-int bb_au32();
-int bb_auleb();
-int bb_asleb();
-int bb_ascp();
+extern int bb_init();
+extern int bb_free();
+extern int bb_clear();
+extern int bb_reserve();
+extern int bb_push();
+extern int bb_app();
+extern int bb_au32();
+extern int bb_auleb();
+extern int bb_asleb();
+extern int bb_aucp();
+extern int bb_ascp();
 
-/*
- * Dynamic codepoint buffer helpers (dctf.c):
- *   cb_init()  - initialize empty cpbuf_t
- *   cb_free()  - free backing memory and reset
- *   cb_clear() - reset clen to 0 keeping capacity
- *   cb_push()  - append 1 cp_t
- *   cb_app()   - append `n` cp_t values
- */
-int cb_init();
-int cb_free();
-int cb_clear();
-int cb_push();
-int cb_app();
+extern int cb_init();
+extern int cb_free();
+extern int cb_clear();
+extern int cb_push();
+extern int cb_app();
 
-/*
- * DcTF (Dc Transformation Format) codec (dctf.c):
- *   dt_dec1() - decode 1 DcTF-encoded codepoint at *pos
- *   dt_enc1() - encode 1 cp_t into DcTF bytes
- *   dt_deca() - decode entire byte buffer into cpbuf_t
- *   dt_enca() - encode entire cp_t array into bytebuf_t
- */
-int dt_dec1();
-int dt_enc1();
-int dt_deca();
-int dt_enca();
+extern int dt_dec1();
+extern int dt_enc1();
+extern int dt_deca();
+extern int dt_enca();
 
-/*
- * Dc numeric and string literal helpers (dctf.c):
- *   dc_rnum() - read Dc number (Dc 6 f199 [11] digit+ Dc 7) into int
- *   dc_wnum() - write cp_t numeric literal
- *   dc_wint() - write int numeric literal
- *   dc_wstr() - write Dc string envelope (Dc 260 262 264 263 ... Dc 261)
- *   dc_rstr() - read Dc string envelope into cpbuf_t
- */
-int dc_rnum();
-int dc_wnum();
-int dc_wint();
-int dc_wstr();
-int dc_rstr();
+extern int dm_skhd();
+extern int dm_rlen();
+extern int dm_b64();
+extern int dm_deca();
+extern int dm_uwst();
+extern int dm_wrst();
+
+extern int dc_rnum();
+extern int dc_wnum();
+extern int dc_wint();
+extern int dc_wstr();
+extern int dc_rstr();
+extern int dc_werr();
+extern int dc_rpin();

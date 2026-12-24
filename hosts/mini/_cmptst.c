@@ -1,5 +1,6 @@
 #include "compat.h"
 #include "vmem.h"
+#include "dctf.h"
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
 /*
  * This file is part of Collective Toolbox, a database and document workspace and utilities.
@@ -183,6 +184,105 @@ int main()
     }
     vm_free(&vm2);
 
-    c_puts("compat+vmem ok\n");
+    /* 4. DcTF 128-bit round-trip, overlong rejection, DcMixed3 wrap/unwrap, & dc_rpin */
+    if (tst_dctf() != 0) return 1;
+
+    c_puts("compat+vmem+dctf ok\n");
+    return 0;
+}
+
+int tst_dctf()
+{
+    cp_t mx;
+    cp_t dec;
+    cp_t sys3;
+    cp_t p_out;
+    bytebuf_t bb;
+    bytebuf_t wrapped;
+    bytebuf_t unwrp;
+    cpbuf_t cb;
+    char ovl[2];
+    int i;
+    int pos;
+
+    /* 128-bit max (all 16 bytes 0377) DcTF round-trip */
+    for (i = 0; i < 16; i++) mx.b[i] = 0377;
+    bb_init(&bb);
+    if (dt_enc1(&mx, &bb) != 0 || bb.len != 23) {
+        c_eputs("FAIL: u128 max enc\n");
+        return 1;
+    }
+    pos = 0;
+    if (dt_dec1(bb.data, bb.len, &pos, &dec) != 0 || pos != 23 || !cp_eq(&mx, &dec)) {
+        c_eputs("FAIL: u128 max dec\n");
+        return 1;
+    }
+    bb_free(&bb);
+
+    /* Overlong [0xC0, 0x80] must fail-closed */
+    ovl[0] = 0300;
+    ovl[1] = 0200;
+    pos = 0;
+    if (dt_dec1(ovl, 2, &pos, &dec) == 0) {
+        c_eputs("FAIL: overlong accepted\n");
+        return 1;
+    }
+
+    /* Upper half of System block (b[4] == 3) must be recognized by cp_isys */
+    cp_zero(&sys3);
+    sys3.b[0] = 42;
+    sys3.b[4] = 3;
+    if (!cp_isys(&sys3)) {
+        c_eputs("FAIL: cp_isys b[4]==3\n");
+        return 1;
+    }
+
+    /* Build DcMixed3 payload: Dc 203 + tag 0x80 + 16B BE len=3 + "\x80\xffA" */
+    bb_init(&bb);
+    cp_short(203, &dec);
+    dt_enc1(&dec, &bb);
+    bb_push(&bb, 0200);
+    for (i = 0; i < 15; i++) bb_push(&bb, 0);
+    bb_push(&bb, 3);
+    bb_push(&bb, 0200);
+    bb_push(&bb, 0377);
+    bb_push(&bb, 'A');
+
+    bb_init(&wrapped);
+    bb_init(&unwrp);
+    if (dm_wrst(bb.data, bb.len, &wrapped) != 0) {
+        c_eputs("FAIL: dm_wrst\n");
+        return 1;
+    }
+    pos = 0;
+    if (dm_uwst(wrapped.data, wrapped.len, &pos, &unwrp) != 0 ||
+        unwrp.len != bb.len || c_mcmp(unwrp.data, bb.data, bb.len) != 0) {
+        c_eputs("FAIL: dm_uwst roundtrip\n");
+        return 1;
+    }
+    cb_init(&cb);
+    if (dm_deca(bb.data, bb.len, &cb) != 0 || cb.clen != 10) {
+        c_eputs("FAIL: dm_deca binary frame\n");
+        return 1;
+    }
+    cb_free(&cb);
+    bb_free(&unwrp);
+    bb_free(&wrapped);
+    bb_free(&bb);
+
+    /* dc_rpin: 1965 641 2239 <sys3> 1966 */
+    cb_init(&cb);
+    cp_short(1965, &dec); cb_push(&cb, &dec);
+    cp_short(641, &dec);  cb_push(&cb, &dec);
+    cp_short(2239, &dec); cb_push(&cb, &dec);
+    cb_push(&cb, &sys3);
+    cp_short(1966, &dec); cb_push(&cb, &dec);
+    pos = 0;
+    if (dc_rpin(cb.cdata, cb.clen, &pos, &p_out, 0) != 0 ||
+        pos != 5 || !cp_eq(&p_out, &sys3)) {
+        c_eputs("FAIL: dc_rpin 1965..1966\n");
+        return 1;
+    }
+    cb_free(&cb);
     return 0;
 }
