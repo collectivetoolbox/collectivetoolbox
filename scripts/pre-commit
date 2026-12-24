@@ -21,68 +21,185 @@ set -euo pipefail
 cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." || exit 1
 
 REPO_ROOT="$(git rev-parse --show-toplevel)"
+JOURNAL_REL="assets/data/graph-inbox/allocated/graph-journal.jsonl"
 
-while IFS= read -r rel_path; do
-    if [ -z "${rel_path}" ]; then
+if ! git rev-parse --verify HEAD >/dev/null 2>&1; then
+    exit 0
+fi
+
+# Fast path: when neither assets/data/graph/ nor graph-journal.jsonl has any
+# staged, unstaged, or untracked changes relative to HEAD, skip all checks.
+status_out="$(git status --porcelain -- assets/data/graph/ "${JOURNAL_REL}")"
+if [ -z "${status_out}" ]; then
+    exit 0
+fi
+
+python3 - "${REPO_ROOT}" "${JOURNAL_REL}" << 'PY'
+import json
+import os
+import subprocess
+import sys
+
+repo_root, journal_rel = sys.argv[1], sys.argv[2]
+graph_dir = os.path.join(repo_root, "assets/data/graph")
+journal_path = os.path.join(repo_root, journal_rel)
+
+
+def git_bytes(*args: str) -> bytes | None:
+    res = subprocess.run(
+        ["git", *args],
+        cwd=repo_root,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+    )
+    if res.returncode != 0:
+        return None
+    return res.stdout
+
+
+def git_lines(*args: str) -> list[str]:
+    out = git_bytes(*args)
+    if not out:
+        return []
+    return [ln for ln in out.decode("utf-8").splitlines() if ln]
+
+
+# 1. Verify every .ctbnodes file modified/deleted relative to HEAD (staged or
+#    working tree) is strictly append-only.
+changed_graph_paths = sorted(
+    {
+        p
+        for p in (
+            git_lines("diff", "--cached", "--no-renames", "--name-only", "HEAD", "--", "assets/data/graph/")
+            + git_lines("diff", "--no-renames", "--name-only", "HEAD", "--", "assets/data/graph/")
+        )
+        if p.endswith(".ctbnodes")
+    }
+)
+
+for rel_path in changed_graph_paths:
+    head_bytes = git_bytes("show", f"HEAD:{rel_path}")
+    if head_bytes is None:
+        # Newly added chunk not in HEAD.
         continue
-    fi
-    work_file="${REPO_ROOT}/${rel_path}"
-    if [ ! -f "${work_file}" ]; then
-        echo "FATAL [pre-commit]: Append-only graph chunk '${rel_path}' from HEAD is missing in the working tree!" >&2
-        exit 1
-    fi
-    head_tmp="$(mktemp)"
-    git show "HEAD:${rel_path}" > "${head_tmp}"
-    head_size="$(wc -c < "${head_tmp}" | tr -d '[:space:]')"
-    work_size="$(wc -c < "${work_file}" | tr -d '[:space:]')"
-    if [ "${work_size}" -lt "${head_size}" ]; then
-        rm "${head_tmp}"
-        echo "FATAL [pre-commit]: Append-only graph chunk '${rel_path}' shrank (${work_size} < ${head_size} bytes in HEAD)!" >&2
-        exit 1
-    fi
-    if ! cmp -n "${head_size}" -s "${head_tmp}" "${work_file}"; then
-        rm "${head_tmp}"
-        echo "FATAL [pre-commit]: Existing lines in append-only graph chunk '${rel_path}' were modified relative to HEAD!" >&2
-        exit 1
-    fi
-    rm "${head_tmp}"
-done < <(git ls-tree -r --name-only HEAD -- assets/data/graph/ | grep '\.ctbnodes$' || true)
 
-JOURNAL_PATH="${REPO_ROOT}/assets/data/graph-inbox/allocated/graph-journal.jsonl"
-if [ -f "${JOURNAL_PATH}" ]; then
-    python3 - "${REPO_ROOT}/assets/data/graph" "${JOURNAL_PATH}" << 'PY'
-import json, os, sys
-graph_dir, journal_path = sys.argv[1], sys.argv[2]
-max_node_id = 0
-ctbnodes_paths = []
-for root, dirs, files in os.walk(graph_dir):
-    dirs[:] = [d for d in dirs if d.replace("_", "").isdigit()]
-    for fname in files:
-        if fname.endswith(".ctbnodes"):
-            ctbnodes_paths.append(os.path.join(root, fname))
-for path in sorted(ctbnodes_paths):
+    index_bytes = git_bytes("show", f":{rel_path}")
+    if index_bytes is None:
+        print(
+            f"FATAL [pre-commit]: Append-only graph chunk '{rel_path}' from HEAD was removed from the git index!",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+    if len(index_bytes) < len(head_bytes):
+        print(
+            f"FATAL [pre-commit]: Staged append-only graph chunk '{rel_path}' shrank "
+            f"({len(index_bytes)} < {len(head_bytes)} bytes in HEAD)!",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+    if not index_bytes.startswith(head_bytes):
+        print(
+            f"FATAL [pre-commit]: Existing lines in staged append-only graph chunk '{rel_path}' "
+            "were modified relative to HEAD!",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+
+    work_file = os.path.join(repo_root, rel_path)
+    if not os.path.isfile(work_file):
+        print(
+            f"FATAL [pre-commit]: Append-only graph chunk '{rel_path}' from HEAD is missing in the working tree!",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+    with open(work_file, "rb") as wf:
+        work_bytes = wf.read()
+    if len(work_bytes) < len(head_bytes):
+        print(
+            f"FATAL [pre-commit]: Append-only graph chunk '{rel_path}' shrank "
+            f"({len(work_bytes)} < {len(head_bytes)} bytes in HEAD)!",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+    if not work_bytes.startswith(head_bytes):
+        print(
+            f"FATAL [pre-commit]: Existing lines in append-only graph chunk '{rel_path}' "
+            "were modified relative to HEAD!",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+
+
+# 2. Verify graph-journal.jsonl is in BATCH_COMMITTED state and matches the
+#    maximum node ID in assets/data/graph/*.ctbnodes.
+def max_id_in_file(path: str) -> int:
+    best = 0
     with open(path, "rb") as f:
         for raw in f:
             line = raw.strip()
             if line:
                 nid_s = line.split(b":", 1)[0]
-                if nid_s.startswith(b"l"):
+                if nid_s.startswith(b"l") and nid_s[1:].isdigit():
                     nid = int(nid_s[1:])
-                    if nid > max_node_id:
-                        max_node_id = nid
-with open(journal_path, "r", encoding="utf-8") as jf:
-    lines = [ln.strip() for ln in jf if ln.strip()]
-if not lines:
-    print("FATAL [pre-commit]: graph-journal.jsonl is empty!", file=sys.stderr)
-    sys.exit(1)
-last = json.loads(lines[-1])
-if last.get("state") != "BATCH_COMMITTED" or last.get("final_last_id") != max_node_id:
-    print(
-        f"FATAL [pre-commit]: graph-journal.jsonl ({last.get('state')}, final_last_id=l{last.get('final_last_id')}) "
-        f"is out of sync with assets/data/graph/*.ctbnodes (max=l{max_node_id})! "
-        "Run `ctb-lint recover-graph-journal` before committing.",
-        file=sys.stderr,
-    )
+                    if nid > best:
+                        best = nid
+    return best
+
+
+if os.path.isfile(journal_path):
+    numeric_chunks: list[tuple[int, str]] = []
+    extra_chunks: set[str] = set()
+    for root, dirs, files in os.walk(graph_dir):
+        dirs[:] = [d for d in dirs if d.replace("_", "").isdigit()]
+        for fname in files:
+            if not fname.endswith(".ctbnodes"):
+                continue
+            full = os.path.join(root, fname)
+            stem = fname[: -len(".ctbnodes")].replace("_", "")
+            if stem.isdigit():
+                numeric_chunks.append((int(stem), full))
+            else:
+                extra_chunks.add(full)
+
+    # Also inspect any modified or untracked .ctbnodes files so an out-of-order
+    # append to an older chunk cannot escape detection.
+    for rel_path in changed_graph_paths:
+        full = os.path.join(repo_root, rel_path)
+        if os.path.isfile(full):
+            extra_chunks.add(full)
+    for rel_path in git_lines("ls-files", "--others", "--exclude-standard", "--", "assets/data/graph/"):
+        if rel_path.endswith(".ctbnodes"):
+            full = os.path.join(repo_root, rel_path)
+            if os.path.isfile(full):
+                extra_chunks.add(full)
+
+    max_node_id = 0
+    for _, path in sorted(numeric_chunks, reverse=True):
+        nid = max_id_in_file(path)
+        if nid > max_node_id:
+            max_node_id = nid
+        if nid > 0:
+            break
+    for path in sorted(extra_chunks):
+        nid = max_id_in_file(path)
+        if nid > max_node_id:
+            max_node_id = nid
+
+    with open(journal_path, "r", encoding="utf-8") as jf:
+        lines = [ln.strip() for ln in jf if ln.strip()]
+    if not lines:
+        print("FATAL [pre-commit]: graph-journal.jsonl is empty!", file=sys.stderr)
+        sys.exit(1)
+    last = json.loads(lines[-1])
+    if last.get("state") != "BATCH_COMMITTED" or last.get("final_last_id") != max_node_id:
+        print(
+            f"FATAL [pre-commit]: graph-journal.jsonl ({last.get('state')}, final_last_id=l{last.get('final_last_id')}) "
+            f"is out of sync with assets/data/graph/*.ctbnodes (max=l{max_node_id})! "
+            "Run `ctb-lint recover-graph-journal` before committing.",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+elif git_bytes("cat-file", "-e", f"HEAD:{journal_rel}") is not None:
+    print(f"FATAL [pre-commit]: '{journal_rel}' from HEAD is missing in the working tree!", file=sys.stderr)
     sys.exit(1)
 PY
-fi
