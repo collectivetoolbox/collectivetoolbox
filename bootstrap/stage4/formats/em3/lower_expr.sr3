@@ -307,13 +307,52 @@ v/result/srExpr/lowerBlock em3LowerEnv/env l/em3LocalCapInfo/locals
             else bufPush /out lowerExpr? /env /curLocs /st /stExp.
         set /i wrapAdd /i u64:1.
     immu l/srExpr/dfs bufFreeze /defers.
+    if eq len /dfs } u64:0
+        return result/srExpr:ok srBlockE bufFreeze /out.
+    immu l/srExpr/rawOut bufFreeze /out.
+    immu u64/roLen len /rawOut.
+    immu option/srType/nonVoidRet
+        match /expTy
+            case some em3Type/et:
+                immu srType/st lowerEm3Type /et.
+                match field /st kind:
+                    case primVoid: option/srType:none.
+                    else option/srType:some /st.
+            case none: option/srType:none.
+    let buf/srExpr/fin
+        bufNew srExpr: wrapAdd /roLen wrapAdd len /dfs } u64:2.
+    match /nonVoidRet
+        case some srType/rt:
+            if gt /roLen u64:0
+                immu u64/lastIdx wrapSub /roLen u64:1.
+                let u64/ri u64:0.
+                while lt /ri /lastIdx
+                    match get /rawOut /ri
+                        case some srExpr/re: bufPush /fin /re.
+                        case none: nop.
+                    set /ri wrapAdd /ri u64:1.
+                match get /rawOut /lastIdx
+                    case some srExpr/le:
+                        bufPush /fin srImmuE /rt "__em3_blk_res" /le.
+                    case none: nop.
+                let u64/di len /dfs.
+                while gt /di u64:0
+                    set /di wrapSub /di u64:1.
+                    match get /dfs /di
+                        case some srExpr/de: bufPush /fin /de.
+                        case none: nop.
+                bufPush /fin srValRef "__em3_blk_res".
+                return result/srExpr:ok srBlockE bufFreeze /fin.
+        case none: nop.
+    foreach srExpr/re: /rawOut
+        bufPush /fin /re.
     let u64/di len /dfs.
     while gt /di u64:0
         set /di wrapSub /di u64:1.
         match get /dfs /di
-            case some srExpr/de: bufPush /out /de.
+            case some srExpr/de: bufPush /fin /de.
             case none: nop.
-    result/srExpr:ok srBlockE bufFreeze /out.
+    result/srExpr:ok srBlockE bufFreeze /fin.
 
 : Lowers a method/UFCS call (`Dc 2295..2296`), handling `Core B2`
 : CoW mutators (`.pop`, `.shift`, `.append`, `.prepend`).

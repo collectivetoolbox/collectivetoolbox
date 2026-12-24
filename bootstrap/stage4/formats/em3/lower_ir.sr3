@@ -235,6 +235,23 @@ pub v/srExpr/srBlockE l/srExpr/exprs
         bufPush /items srBlockItem:expr /e.
     with mkBaseExpr /ekBlock zeroSrSpan } } stmts: bufFreeze /items.
 
+: Extracts a [`srSymTarget`] from a named `struct`/`enum`/`brand`
+: [`srType`].
+: @dc l8590109752
+v/srSymTarget/srTypeToSymTarget srType/ty
+    match field /ty kind:
+        case structRef srTypeRef/r:
+            match /r
+                case ident s/nm: srSymTarget:ident /nm.
+                case dcId dc/d: srSymTarget:dcId /d.
+                else srSymTarget:ident "".
+        case nominalRef srTypeRef/r:
+            match /r
+                case ident s/nm: srSymTarget:ident /nm.
+                case dcId dc/d: srSymTarget:dcId /d.
+                else srSymTarget:ident "".
+        else srSymTarget:ident "".
+
 : Constructs a local `immu T/name val` `srExpr`.
 : @dc l8590099647
 pub v/srExpr/srImmuE srType/ty s/nm srExpr/init
@@ -244,8 +261,8 @@ pub v/srExpr/srImmuE srType/ty s/nm srExpr/init
                 mkBaseExpr /ekConst zeroSrSpan
                 types:
                 l/srType: /ty }
-            sym:
-            srSymTarget:ident /nm
+            strVal:
+            /nm
         args:
         l/srExpr: /init }.
 
@@ -258,8 +275,8 @@ pub v/srExpr/srLetE srType/ty s/nm srExpr/init
                 mkBaseExpr /ekLet zeroSrSpan
                 types:
                 l/srType: /ty }
-            sym:
-            srSymTarget:ident /nm
+            strVal:
+            /nm
         args:
         l/srExpr: /init }.
 
@@ -267,10 +284,7 @@ pub v/srExpr/srLetE srType/ty s/nm srExpr/init
 : @dc l8590099649
 pub v/srExpr/srSetE s/nm srExpr/val
     with
-        with
-            mkBaseExpr /ekSet zeroSrSpan
-            sym:
-            srSymTarget:ident /nm
+        with mkBaseExpr /ekSet zeroSrSpan } } strVal: /nm
         args:
         l/srExpr: /val }.
 
@@ -296,8 +310,8 @@ pub v/srExpr/srForEachE srType/ty s/nm srExpr/seq srExpr/body
                 mkBaseExpr /ekForEach zeroSrSpan
                 types:
                 l/srType: /ty }
-            sym:
-            srSymTarget:ident /nm
+            strVal:
+            /nm
         args:
         l/srExpr: /seq /body }.
 
@@ -323,10 +337,10 @@ pub v/srExpr/srEnumVarE srType/enumTy s/varName l/srExpr/payload
         with
             with
                 mkBaseExpr /ekEnumVariant zeroSrSpan
-                types:
-                l/srType: /enumTy }
-            sym:
-            srSymTarget:ident /varName
+                sym:
+                srTypeToSymTarget /enumTy
+            strVal:
+            /varName
         args:
         /payload.
 
@@ -336,8 +350,8 @@ pub v/srExpr/srNamedStructE srType/sty l/srFieldInit/inits
     with
         with
             mkBaseExpr /ekNamedStructNew zeroSrSpan
-            types:
-            l/srType: /sty }
+            sym:
+            srTypeToSymTarget /sty
         fields:
         /inits.
 
@@ -347,8 +361,8 @@ pub v/srExpr/srNamedFieldE srExpr/base s/fname
     with
         with
             mkBaseExpr /ekNamedField zeroSrSpan
-            sym:
-            srSymTarget:ident /fname
+            strVal:
+            /fname
         args:
         l/srExpr: /base }.
 
@@ -366,8 +380,8 @@ pub v/srExpr/srNamedWithE srExpr/base s/fname srExpr/val
     with
         with
             mkBaseExpr /ekNamedWith zeroSrSpan
-            sym:
-            srSymTarget:ident /fname
+            strVal:
+            /fname
         args:
         l/srExpr: /base /val }.
 
