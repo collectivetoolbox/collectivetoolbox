@@ -1,5 +1,6 @@
 #define DC_WASM_ASM_H 1
-/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* SPDX-License-Identifier: AGPL-3.0-or-later AND Apache-2.0 */
+/* SPDX-License-Identifier for parts from wasm-rt: Apache-2.0 */
 /*
  * This file is part of Collective Toolbox, a database and document workspace and utilities.
  * Copyright (C) 2026 Collective Toolbox Developers
@@ -17,6 +18,20 @@
  * You should have received a copy of the GNU Affero General Public License along
  * with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
+
+//  Copyright 2026 Abdi Moalim
+//
+//  Licensed under the Apache License, Version 2.0 (the "License");
+//  you may not use this file except in compliance with the License.
+//  You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+//  Unless required by applicable law or agreed to in writing, software
+//  distributed under the License is distributed on an "AS IS" BASIS,
+//  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+//  See the License for the specific language governing permissions and
+//  limitations under the License.
 
 /*
  * Minimal Dc Wasm source -> WebAssembly binary assembler.

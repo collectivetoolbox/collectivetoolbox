@@ -1,5 +1,5 @@
-#define WASMRT_IMPLEMENTATION
 #include "wasmrt.h"
+#include <stdlib.h>
 #include "compat.h"
 #include "dctf.h"
 #include "graph.h"
