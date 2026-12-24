@@ -1,0 +1,1 @@
+These files implement Stage 4 bootstrap StageR 3 standard-library modules and the Tier 1 EM3 bootstrap lowerer (moved out of `src/` so `src/` is reserved strictly for canonical `@EM3Syntax(Strict 3.0)` `.em3` modules).

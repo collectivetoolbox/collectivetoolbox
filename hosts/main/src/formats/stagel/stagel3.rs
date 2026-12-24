@@ -589,7 +589,7 @@ v/u32/useIdents u32/in u32/out u32/len u32/type u32/error
                     &mut repo_files,
                 );
                 collect_lang_files_under(
-                    &data_src.join("impls"),
+                    &data_src.join("stage4"),
                     &mut repo_files,
                 );
                 assert!(

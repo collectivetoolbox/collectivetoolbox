@@ -1038,19 +1038,32 @@ pub v/result/u64/runCheck
         );
 
         let dir = tempfile::tempdir()?;
-        let impls_sub = dir.path().join("impls/std/demo");
-        std::fs::create_dir_all(&impls_sub)?;
+        let src_sub = dir.path().join("src/demo");
+        let stage4_sub = dir.path().join("bootstrap/stage4/demo");
+        std::fs::create_dir_all(&src_sub)?;
+        std::fs::create_dir_all(&stage4_sub)?;
         std::fs::write(
-            impls_sub.join("sample.em3"),
+            src_sub.join("sample.em3"),
             "#!/usr/bin/env ctoolbox\n@EM3Syntax(Strict 3.0)\n",
         )?;
         std::fs::write(
-            impls_sub.join("active.sr3"),
+            stage4_sub.join("active.sr3"),
             "ns std/demo/active.\npub v/u32/id u32/x :: /x.\n",
         )?;
         let discovered = discover_stagel_namespace_files(dir.path())?;
         assert_eq!(discovered.len(), 1);
+        assert_eq!(discovered[0].stage, ImplStage::Stage3);
         assert_eq!(discovered[0].psr4_rel_path, "std/demo/active.sr3");
+
+        // Placing a `.sr3` or `.sl3` file inside `src/` must fail discovery!
+        std::fs::write(
+            src_sub.join("forbidden.sr3"),
+            "ns std/demo/forbidden.\npub v/u32/id u32/x :: /x.\n",
+        )?;
+        assert!(
+            discover_stagel_namespace_files(dir.path()).is_err(),
+            "StageL/StageR files inside canonical src/ must be rejected"
+        );
         Ok(())
     }
 }

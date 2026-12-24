@@ -335,6 +335,7 @@ pub fn check_workspace(workspace_root: &Path) -> Result<StagelLintReport> {
 #[derive(Debug, Default)]
 struct ParsedModuleDeps {
     rel_path: String,
+    kind: Option<LangFileKind>,
     ns_line: usize,
     namespace: Option<String>,
     uses: Vec<(usize, String)>,
@@ -377,6 +378,7 @@ fn parse_module_deps_for_lint(
 ) -> ParsedModuleDeps {
     let mut out = ParsedModuleDeps {
         rel_path: rel_path.to_owned(),
+        kind: Some(kind),
         ..ParsedModuleDeps::default()
     };
     let mut in_test_block = false;
@@ -604,6 +606,29 @@ fn find_tarjan_cycles(
     state.cycles
 }
 
+fn is_bootstrap_only_namespace(ns: &str) -> bool {
+    ns == "bootstrap"
+        || ns.starts_with("bootstrap/")
+        || ns == "std/bootstrap_bundler"
+        || ns.starts_with("std/bootstrap_bundler/")
+        || ns == "std/stager3_to_stagel3"
+        || ns.starts_with("std/stager3_to_stagel3/")
+        || ns == "std/formats/stagel"
+        || ns.starts_with("std/formats/stagel/")
+        || ns == "std/formats/stager"
+        || ns.starts_with("std/formats/stager/")
+        || matches!(
+            ns,
+            "std/runtime/wasm_quota_mem"
+                | "std/runtime/wasm_quota_types"
+                | "std/runtime/wasm_quota_v2"
+                | "std/runtime/wasm_quota_v3"
+        )
+        || ns
+            .split('/')
+            .any(|seg| seg == "bootstrap" || seg.starts_with("bootstrap_"))
+}
+
 fn validate_parsed_module_dag_and_carriers(
     parsed_mods: &[ParsedModuleDeps],
     report: &mut StagelLintReport,
@@ -614,7 +639,62 @@ fn validate_parsed_module_dag_and_carriers(
     let mut first_loc_for_key: BTreeMap<String, (String, usize)> =
         BTreeMap::new();
 
+    let mut bootstrap_defined_namespaces: BTreeSet<&str> = BTreeSet::new();
+    let mut canonical_src_em3_namespaces: BTreeSet<&str> = BTreeSet::new();
     for m in parsed_mods {
+        let is_in_src = m.rel_path.starts_with("src/");
+        let is_in_bootstrap = m.rel_path.starts_with("bootstrap/");
+        if is_in_src && m.kind != Some(LangFileKind::Em3) {
+            report.style_and_fn_violations.push(StagelLintViolation {
+                file: m.rel_path.clone(),
+                line: 1,
+                message: String::from(
+                    "canonical stdlib directory 'src/' is reserved strictly for @EM3Syntax(Strict 3.0) .em3 modules; move StageL/StageR bootstrap sources to bootstrap/stage2..stage4/",
+                ),
+            });
+        }
+        if let Some(ns) = m.namespace.as_deref() {
+            if is_in_bootstrap {
+                bootstrap_defined_namespaces.insert(ns);
+            } else if is_in_src && m.kind == Some(LangFileKind::Em3) {
+                canonical_src_em3_namespaces.insert(ns);
+            }
+        }
+    }
+
+    for m in parsed_mods {
+        let is_in_src = m.rel_path.starts_with("src/");
+        let is_in_bootstrap = m.rel_path.starts_with("bootstrap/");
+        if is_in_src {
+            for (u_line, u_ns) in &m.uses {
+                if is_bootstrap_only_namespace(u_ns)
+                    || (bootstrap_defined_namespaces.contains(u_ns.as_str())
+                        && !canonical_src_em3_namespaces
+                            .contains(u_ns.as_str()))
+                {
+                    report.style_and_fn_violations.push(StagelLintViolation {
+                        file: m.rel_path.clone(),
+                        line: *u_line,
+                        message: format!(
+                            "canonical stdlib module in 'src/' must not import bootstrap module '{u_ns}' (port '{u_ns}' to canonical @EM3Syntax(Strict 3.0) in 'src/' first; zero imports from src/*.em3 into bootstrap/* are permitted)"
+                        ),
+                    });
+                }
+            }
+        } else if !is_in_bootstrap && m.kind == Some(LangFileKind::Em3) {
+            for (u_line, u_ns) in &m.uses {
+                if is_bootstrap_only_namespace(u_ns) {
+                    report.style_and_fn_violations.push(StagelLintViolation {
+                        file: m.rel_path.clone(),
+                        line: *u_line,
+                        message: format!(
+                            "non-bootstrap EM3 module must not import bootstrap-only module '{u_ns}'"
+                        ),
+                    });
+                }
+            }
+        }
+
         let Some(ns) = m.namespace.as_deref() else {
             continue;
         };
@@ -1052,6 +1132,10 @@ mod tests {
             .parent()
             .unwrap()
             .parent()
+            .unwrap()
+            .parent()
+            .unwrap()
+            .parent()
             .unwrap();
         let rep = check_workspace(ws_root).unwrap();
         assert!(
@@ -1135,5 +1219,103 @@ mod tests {
         assert_eq!(violations[0].file, BOOTSTRAPPING_DC_REL_PATH);
         assert_eq!(violations[0].line, 2);
         assert!(violations[0].message.contains("70-char limit"));
+    }
+
+    #[test]
+    fn test_src_em3_reservation_and_bootstrap_import_ban() {
+        // 1. `.sr3` or `.sl3` inside `src/` is rejected.
+        let bad_src_sr3 = vec![parse_module_deps_for_lint(
+            "src/utilities/seq.sr3",
+            LangFileKind::StageR3,
+            "ns std/utilities/seq.\n",
+        )];
+        let mut rep1 = StagelLintReport::default();
+        validate_parsed_module_dag_and_carriers(&bad_src_sr3, &mut rep1);
+        assert_eq!(rep1.style_and_fn_violations.len(), 1);
+        assert!(
+            rep1.style_and_fn_violations[0]
+                .message
+                .contains("reserved strictly for @EM3Syntax(Strict 3.0) .em3")
+        );
+
+        // 2. `src/*.em3` importing a module that still only lives in `bootstrap/*`
+        //    (before being ported into `src/*.em3`) is rejected.
+        let src_imports_unported_bootstrap = vec![
+            parse_module_deps_for_lint(
+                "bootstrap/stage4/utilities/seq.sr3",
+                LangFileKind::StageR3,
+                "ns std/utilities/seq.\n",
+            ),
+            parse_module_deps_for_lint(
+                "src/collections/list.em3",
+                LangFileKind::Em3,
+                "@EM3Syntax(Strict 3.0)\nns std/collections/list;\nuse std/utilities/seq: dcListEq;\n",
+            ),
+        ];
+        let mut rep2 = StagelLintReport::default();
+        validate_parsed_module_dag_and_carriers(
+            &src_imports_unported_bootstrap,
+            &mut rep2,
+        );
+        assert_eq!(rep2.style_and_fn_violations.len(), 1);
+        assert!(
+            rep2.style_and_fn_violations[0]
+                .message
+                .contains("must not import bootstrap module 'std/utilities/seq'")
+        );
+
+        // 3. Once `std/utilities/seq` is ported into `src/utilities/seq.em3`,
+        //    `src/collections/list.em3` may import `std/utilities/seq`, while
+        //    importing bootstrap-only modules (`std/stager3_to_stagel3`,
+        //    `std/formats/stager`, `std/bootstrap_bundler`) remains forbidden
+        //    for BOTH `src/*.em3` and user `.em3` files.
+        let ported_and_bootstrap_only = vec![
+            parse_module_deps_for_lint(
+                "bootstrap/stage2/stager3_to_stagel3.sl3",
+                LangFileKind::StageL3,
+                "ns std/stager3_to_stagel3.\n",
+            ),
+            parse_module_deps_for_lint(
+                "bootstrap/stage4/utilities/seq.sr3",
+                LangFileKind::StageR3,
+                "ns std/utilities/seq.\n",
+            ),
+            parse_module_deps_for_lint(
+                "src/utilities/seq.em3",
+                LangFileKind::Em3,
+                "@EM3Syntax(Strict 3.0)\nns std/utilities/seq;\n",
+            ),
+            parse_module_deps_for_lint(
+                "src/collections/list.em3",
+                LangFileKind::Em3,
+                "@EM3Syntax(Strict 3.0)\nns std/collections/list;\nuse std/utilities/seq: dcListEq;\nuse std/stager3_to_stagel3: lowerRoutine;\n",
+            ),
+            parse_module_deps_for_lint(
+                "app/user_doc.em3",
+                LangFileKind::Em3,
+                "@EM3Syntax(Default 3.0)\nns app/user_doc;\nuse std/collections/list: List;\nuse std/formats/stager/lint: lintSource;\n",
+            ),
+        ];
+        let mut rep3 = StagelLintReport::default();
+        validate_parsed_module_dag_and_carriers(
+            &ported_and_bootstrap_only,
+            &mut rep3,
+        );
+        assert_eq!(
+            rep3.style_and_fn_violations.len(),
+            2,
+            "expected exactly 2 bootstrap-only import violations, got {:?}",
+            rep3.style_and_fn_violations
+        );
+        assert!(
+            rep3.style_and_fn_violations[0]
+                .message
+                .contains("std/stager3_to_stagel3")
+        );
+        assert!(
+            rep3.style_and_fn_violations[1]
+                .message
+                .contains("std/formats/stager/lint")
+        );
     }
 }

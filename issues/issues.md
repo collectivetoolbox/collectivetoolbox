@@ -315,15 +315,14 @@ is a great guarantee, if it’s mechanically enforced. Right now, there are a lo
 - docs search page reloads endlessly
 - Allocate and implement canonical `@preferred` non-`Bootstrap*` document transformation Format Dcs (`Em3ToStageR3`, `DcStringToStageR3`, `StageR3ToStageL3`, `StageL3ToWasm`, `Pending Work` once Tier 2 EM3-navigator-backed converters land), keeping `f1680`..`f1685` permanently as fail-closed `Bootstrap*` transformations.
 
-- 50000 local per-function cap; 128 MiB single-step output cap - probably it should auto-split during final StageL -> WASM lowering if these limits are intrinsic to WASM or to common WASM runtimes?
-- Organize code and bootstrap process such that:
-  - All "canonical" stdlib code is implemented in EM3 Strict
-  - All "canonical" stdlib code that is compiled using bootstrap/early-tier compilers gets *recompiled* using the completed compiler, so all safety checks have been validated for the stdlib.
-  - By "canonical" stdlib, I mean everything importable from user code that's not *explicitly* marked as "bootstrap" in the routine name or document format transformation name.
-  - Make sure all capabilities in bootstrap stage are available in the "canonical" stdlib.
-  - Keep the bootstrap stages as minimal as possible; prefer moving code into EM3 in the "canonical" stdlib when not required for bootstrapping once EM3 is working.
-  - Consider moving all StageL/StageR code currently in src/ into a separate bootstrap/stage4 folder.
-  - Consider alternate structures to what I've proposed here that provide the same assurances. (I thought about suggesting recompiling lightly-transformed StageR files using EM3 - which might not be *bad* to do to check them - but it wouldn't provide the same level of checking, because StageR doesn't try to express as much detail in the language.)
+- Address WASM `50,000` local per-function cap and `128 MiB` single-step output cap across `f1681` and `f1680` (`Pending Work`, preserving 100% `graph_to_rust`/`wasm_to_rust` compute-quota and `op_ordinal` parity):
+  1. Box/heap-allocate multi-variant StageR 3 `enum` payloads in `f1681` (`bootstrap/stage2/stager3_to_stagel3.sl3`) instead of `(1 + K)` inline struct fields.
+  2. Reuse dead expression-temporary WASM locals by `ValType` across sequential scopes in `f1680` (`bootstrap/stage1/f1680_stagel3_to_wasm.wat`, with automatic helper-function outlining fallback only if live locals still approach `50,000`).
+  3. Stream `f1680`'s `Dc 1927 "Begin WASM program"`..`Dc 1928 "End WASM program"` Token-Dc output across `YieldFrame` chunks so large modules never hit the `128 MiB` single-step mailbox cap.
+- Canonical EM3 standard library migration & two-tier self-recompilation (`Partially Implemented`: StageR 3 bootstrap sources moved out of `src/` into `bootstrap/stage4/`, `src/` reserved strictly for `@EM3Syntax(Strict 3.0)` `.em3`, and imports of `bootstrap/*` modules forbidden from both user `.em3` and canonical `src/*.em3`):
+  - `Pending Work`:
+    - Port canonical `std/*` standard-library modules bottom-up from `bootstrap/stage2..stage4/` into `@EM3Syntax(Strict 3.0)` `.em3` in `src/`, preserving existing System-block `l<id>` entity IDs (superseding `Dc 611 "Canonical decomposition"` in place) and ensuring all capabilities in the bootstrap stages are available in the canonical `src/*.em3` stdlib while keeping bootstrap stages minimal.
+    - Enforce the two-tier self-recompilation build gate once the Tier 2 EM3 compiler lands: Tier 1 compiles Tier 2, and Tier 2 recompiles and verifies 100% of `src/*.em3` (including Tier 2 itself, `A -> B -> C` fixed-point check) with full linearity, capability, contract, and exhaustiveness checking.
 - Post-bootstrap in-graph EM3 developer tooling (`Pending Work`, after EM3 bootstrapping completes): implement `check`, `lint`, `fmt`, `test`, zero-config `Tape`-based `fuzz` (promoting `std/verify` `test` blocks and auto-synthesizing `Tape` drivers from in-graph AST/type/contract Dcs), and the `rust-analyzer`-equivalent language service purely in-graph in the EM3 standard library using standard `Dc 2616 "Request host capability"` requests, with no custom Rust stdio/fs CLI wrapper.
 - Review Clippy lints and add relevant ones to EM3?
 

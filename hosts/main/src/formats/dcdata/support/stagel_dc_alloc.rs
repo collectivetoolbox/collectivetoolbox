@@ -242,19 +242,18 @@ fn collect_subdir_files_recursive(
                 );
             }
             ImplStage::Impls => {
-                // `.em3` files in `impls/` are editing-convenience source files
-                // that must never be compiled, lowered, or allocated directly to
-                // StageR 3; skip them here until EM3 Short Dcs and lossless
-                // `.em3 <-> Dc` round-tripping exist.
-                if ext == "em3" {
-                    continue;
-                }
+                // `src/` is reserved strictly for canonical `@EM3Syntax(Strict 3.0)`
+                // `.em3` modules (`.wat`, `.sl3`, and `.sr3` bootstrap sources belong
+                // in `bootstrap/stage1..stage4/`). `.em3` files are editing-convenience
+                // source files that are tokenized to EM3 Dcs rather than compiled directly
+                // as StageR 3 here.
                 ensure!(
-                    ext == "sl3" || ext == "sr3",
-                    "Unsupported file extension '.{ext}' in {}: expected .sl3 or .sr3 namespace modules in {}/",
+                    ext == "em3",
+                    "Unsupported file extension '.{ext}' in {}: canonical stdlib directory {}/ is reserved strictly for @EM3Syntax(Strict 3.0) .em3 modules (move StageL/StageR bootstrap sources to bootstrap/stage2..stage4/)",
                     path.display(),
                     stage.dir_name()
                 );
+                continue;
             }
         }
 
@@ -1155,28 +1154,28 @@ mod tests {
                 ),
             ),
             mk_file(
-                ImplStage::Impls,
+                ImplStage::Stage3,
                 "demo/brancha.sr3",
                 &format!(
                     "{big_comment}ns demo/brancha.\nuse demo/base: inc2 }}.\n: @dc l8590900004\npub v/u32/runA u32/v\n    inc2 /v.\n"
                 ),
             ),
             mk_file(
-                ImplStage::Impls,
+                ImplStage::Stage3,
                 "demo/branchb.sr3",
                 &format!(
                     "{big_comment}ns demo/branchb.\nuse demo/base: inc }}.\n: @dc l8590900005\npub v/u32/runB u32/v\n    inc /v.\n"
                 ),
             ),
             mk_file(
-                ImplStage::Impls,
+                ImplStage::Stage3,
                 "demo/indepc.sr3",
                 &format!(
                     "{big_comment}ns demo/indepc.\n: @dc l8590900006\npub v/u64/doubleC u64/n\n    wrapAdd /n /n.\n"
                 ),
             ),
             mk_file(
-                ImplStage::Impls,
+                ImplStage::Stage3,
                 "demo/indepd.sr3",
                 &format!(
                     "{big_comment}ns demo/indepd.\nuse demo/indepc: doubleC }}.\n: @dc l8590900007\npub v/u64/quadD u64/n\n    doubleC doubleC /n.\n"
