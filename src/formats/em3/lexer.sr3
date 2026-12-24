@@ -71,9 +71,50 @@ v/lexCur/skipOptionalShebang dcs/src
     else
         startLexCur.
 
+: Scans `@pin(...)` starting at `startCur` (`'@'`), permitted strictly
+: before `@EM3Syntax(...)` and before any code token.
+v/tokStepRes/scanPinHeader dcs/src lexCur/startCur b/sawSyntaxHeader
+        b/sawCodeToken
+    immu u64/p0 field /startCur pos:.
+    immu identStep/tag scanIdentBytes /src wrapAdd /p0 u64:1.
+    if
+        or
+            not eqIgnoreAsciiCase field /tag name: } b"pin"
+            or /sawSyntaxHeader /sawCodeToken
+        return
+            errStep /src
+                /startCur
+                field /tag nextPos:
+                em3DiagKind:invalidHeader.
+    if ne peekU /src field /tag nextPos: } } u128:40
+        return
+            errStep /src
+                /startCur
+                field /tag nextPos:
+                em3DiagKind:invalidHeader.
+    immu u64/bodyStart wrapAdd field /tag nextPos: } u64:1.
+    let u64/scan /bodyStart.
+    immu u64/n len /src.
+    let b/closed false.
+    let u64/closePos /bodyStart.
+    while and not /closed } lt /scan /n
+        if eq peekU /src /scan } u128:41
+            set /closed true.
+            set /closePos /scan.
+            set /scan wrapAdd /scan u64:1.
+        else
+            set /scan wrapAdd /scan u64:1.
+    if not /closed
+        return errStep /src /startCur /scan em3DiagKind:invalidHeader.
+    immu dcs/inner
+        match slice /src /bodyStart /closePos
+            case some dcs/s: /s.
+            case none: conv dcs: l/dc: }.
+    okStep /src /startCur /scan tokKind:pinHeader /inner.
+
 : Scans `@EM3Syntax(...)` starting at `startCur` (`'@'`), validating
-: known profile names (`Default`, `Strict`, `Literate`, `Shell`,
-: `Template`, `Speakable`).
+: known profile names (`Flexible`, `Strict`, `Literate`, `Shell`,
+: `Template`, `Speakable`, `SpeakableOnly`).
 : @dc l8590008441
 v/tokStepRes/scanSyntaxHeader dcs/src lexCur/startCur
     immu u64/p0 field /startCur pos:.
@@ -97,8 +138,8 @@ v/tokStepRes/scanSyntaxHeader dcs/src lexCur/startCur
                 wrapAdd field /tag nextPos: } u64:1.
     immu identStep/prof scanIdentBytes /src field /inParen pos:.
     immu option/em3Profile/profOpt
-        if eqIgnoreAsciiCase field /prof name: } b"Default"
-            option/em3Profile:some em3Profile:default30.
+        if eqIgnoreAsciiCase field /prof name: } b"Flexible"
+            option/em3Profile:some em3Profile:flexible30.
         elif eqIgnoreAsciiCase field /prof name: } b"Strict"
             option/em3Profile:some em3Profile:strict30.
         elif eqIgnoreAsciiCase field /prof name: } b"Literate"
@@ -109,6 +150,8 @@ v/tokStepRes/scanSyntaxHeader dcs/src lexCur/startCur
             option/em3Profile:some em3Profile:template30.
         elif eqIgnoreAsciiCase field /prof name: } b"Speakable"
             option/em3Profile:some em3Profile:speakable30.
+        elif eqIgnoreAsciiCase field /prof name: } b"SpeakableOnly"
+            option/em3Profile:some em3Profile:speakableOnly30.
         else
             option/em3Profile:none.
     let u64/scan field /prof nextPos:.
@@ -226,7 +269,8 @@ v/tokStepRes/scanIdentOrPrefixed dcs/src lexCur/startCur
 : Dispatches non-identifier, non-digit tokens starting at `startCur`.
 : @dc l8590008444
 v/tokStepRes/scanNonWordToken dcs/src lexCur/startCur b/spBefore
-        b/atLineStart b/prevTightIdent
+        b/atLineStart b/prevTightIdent b/sawSyntaxHeader
+        b/sawCodeToken
     immu u64/p0 field /startCur pos:.
     immu u64/p1 wrapAdd /p0 u64:1.
     immu u64/p2 wrapAdd /p0 u64:2.
@@ -258,6 +302,15 @@ v/tokStepRes/scanNonWordToken dcs/src lexCur/startCur b/spBefore
             immu identStep/hTag scanIdentBytes /src /p1.
             if eqIgnoreAsciiCase field /hTag name: } b"EM3Syntax"
                 return scanSyntaxHeader /src /startCur.
+            elif
+                and
+                    eqIgnoreAsciiCase field /hTag name: } b"pin"
+                    eq peekU /src field /hTag nextPos: } } u128:40
+                return
+                    scanPinHeader /src
+                        /startCur
+                        /sawSyntaxHeader
+                        /sawCodeToken.
             else
                 return scanIdentOrPrefixed /src /startCur.
     if and eq /u0 u128:63 } eq /u1 u128:62
@@ -313,7 +366,8 @@ v/b/isTightIdentPredecessor tokKind/tk b/spAfter
 : Scans one non-newline token at `tokStart` in `lexEm3Dcs`.
 : @dc l8590008447
 v/tokStepRes/scanOneTokenAt dcs/src lexCur/tokStart dc/ch b/spBefore
-        b/atLineStart b/prevTightIdent
+        b/atLineStart b/prevTightIdent b/sawSyntaxHeader
+        b/sawCodeToken
     if isIdentStartDc /ch
         scanIdentOrPrefixed /src /tokStart.
     elif isAsciiDigitDc /ch
@@ -327,7 +381,9 @@ v/tokStepRes/scanOneTokenAt dcs/src lexCur/tokStart dc/ch b/spBefore
             /tokStart
             /spBefore
             /atLineStart
-            /prevTightIdent.
+            /prevTightIdent
+            /sawSyntaxHeader
+            /sawCodeToken.
 
 : Builds an `em3LexRes:err` for an out-of-place `//!` inner docblock.
 : @dc l8590008448
@@ -386,6 +442,8 @@ pub v/em3LexRes/lexEm3Dcs dcs/src
                             /spBefore
                             /atLineStart
                             /prevTightIdent
+                            /sawSyntaxHeader
+                            /sawCodeToken
                         case err em3Diag/d: return em3LexRes:err /d.
                         case ok tokStep/ts:
                             immu tokKind/tk field /ts kind:.
@@ -399,6 +457,7 @@ pub v/em3LexRes/lexEm3Dcs dcs/src
                             match /tk
                                 case syntaxHeader em3Profile/p:
                                     set /sawSyntaxHeader true.
+                                case pinHeader dcs/_ph: nop.
                                 case comment commentPayload/cp: nop.
                                 else set /sawCodeToken true.
                             immu b/spAfter
@@ -429,8 +488,13 @@ pub v/u64/countLexedTokens s/src
         out u64:10
         in "////! Illegal before header"
         out u64:0
-        in "@@EM3Syntax(Default 3.0)/n////! Valid doc"
+        in "@@EM3Syntax(Flexible 3.0)/n////! Valid doc"
         out u64:3
+        in
+            concat
+                "@@pin(@@l123@@)/n@@EM3Syntax(SpeakableOn"
+                "ly 3.0)/n////! Valid doc"
+        out u64:5
         in "Foo|Bar $x = a . b;"
         out u64:9
     match lexEm3 /src

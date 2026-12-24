@@ -81,4 +81,19 @@ v/b/checkLexEm3ProfilesAndDctf
                 match field /d kind:
                     case invalidEncoding: true.
                     else false.
-    and /strictOk and /lateDocRejected /badDctfRejected.
+    immu b/flexPinOk
+        match
+            lexEm3
+                concat
+                    "@@pin(@@l123@@)/n@@EM3Syntax(Flexible 3.0)/n"
+                    "////! Doc/nfn id(u32 $x): u32 { $x; }"
+            case ok l/em3Token/ts: gt len /ts } u64:5.
+            case err em3Diag/_d: false.
+    immu b/defaultRejected
+        match lexEm3 "@@EM3Syntax(Default 3.0)/n"
+            case ok l/em3Token/_ts: false.
+            case err em3Diag/_d: true.
+    and /strictOk
+        and /flexPinOk
+            and /defaultRejected
+                and /lateDocRejected /badDctfRejected.

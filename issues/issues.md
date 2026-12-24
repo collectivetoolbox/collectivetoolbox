@@ -325,7 +325,6 @@ is a great guarantee, if it’s mechanically enforced. Right now, there are a lo
   - Consider moving all StageL/StageR code currently in src/ into a separate bootstrap/stage4 folder.
   - Consider alternate structures to what I've proposed here that provide the same assurances. (I thought about suggesting recompiling lightly-transformed StageR files using EM3 - which might not be *bad* to do to check them - but it wouldn't provide the same level of checking, because StageR doesn't try to express as much detail in the language.)
 - Post-bootstrap in-graph EM3 developer tooling (`Pending Work`, after EM3 bootstrapping completes): implement `check`, `lint`, `fmt`, `test`, zero-config `Tape`-based `fuzz` (promoting `std/verify` `test` blocks and auto-synthesizing `Tape` drivers from in-graph AST/type/contract Dcs), and the `rust-analyzer`-equivalent language service purely in-graph in the EM3 standard library using standard `Dc 2616 "Request host capability"` requests, with no custom Rust stdio/fs CLI wrapper.
-- Check if any changes are needed to EM3 implementation for the recent changes to the spec.
 - Dcs for licenses - corresponding to SPDX identifiers, and able to have AND, OR, etc. operations applied to them, and able to be accompanied with "Equivalent representations" for a SPDX license header line or "Partially equivalent representations" for a full textual copyright header block?
 - Review Clippy lints and add relevant ones to EM3?
 

@@ -280,8 +280,57 @@ pub v/tokStepRes/scanDcScalarLiteral dcs/src lexCur/startCur
                     cur: advanceCurTo /src /startCur /i
                 }.
 
-: Returns `true` when `pos` in a `"..."` literal begins a `$` or `{$`
-: interpolation.
+: Scans `{!! expr !!}` or `{! expr }` starting at `openBracePos`
+: (`'{'`), returning `option/sliceStep`.
+v/option/sliceStep/scanRawBraceInterp dcs/src u64/openBracePos
+    immu u64/p2 wrapAdd /openBracePos u64:2.
+    immu b/isDoubleBang
+        match get /src /p2
+            case some dc/c2: eq u128FromDc /c2 } u128:33.
+            case none: false.
+    if not /isDoubleBang } return scanBalancedBraceExpr /src /p2.
+    immu u64/bodyStart wrapAdd /openBracePos u64:3.
+    immu u64/n len /src.
+    let u64/i /bodyStart.
+    let u32/depth u32:1.
+    while lt /i /n
+        immu dc/ch get? /src /i.
+        immu u128/u0 u128FromDc /ch.
+        if eq /u0 u128:92
+            set /i wrapAdd /i u64:2.
+        elif
+            and
+                eq /depth u32:1
+                and
+                    eq /u0 u128:33
+                    and
+                        match get /src wrapAdd /i u64:1
+                            case some dc/c1:
+                                eq u128FromDc /c1 } u128:33.
+                            case none: false.
+                        match get /src wrapAdd /i u64:2
+                            case some dc/c2:
+                                eq u128FromDc /c2 } u128:125.
+                            case none: false.
+            return
+                option/sliceStep:some
+                    structNew sliceStep:
+                        inner: slice? /src /bodyStart /i
+                        nextPos: wrapAdd /i u64:3
+                    }.
+        elif eq /u0 u128:123
+            set /depth wrapAdd /depth u32:1.
+            set /i wrapAdd /i u64:1.
+        elif eq /u0 u128:125
+            set /depth wrapSub /depth u32:1.
+            if eq /depth u32:0 } return option/sliceStep:none.
+            set /i wrapAdd /i u64:1.
+        else
+            set /i wrapAdd /i u64:1.
+    option/sliceStep:none.
+
+: Returns `true` when `pos` in a `"..."` literal begins a `$`, `{$`,
+: `{!!`, or `{!` interpolation.
 : @dc l8590008485
 v/b/isQuoteInterpStart dcs/src u64/pos
     match get /src /pos
@@ -300,7 +349,10 @@ v/b/isQuoteInterpStart dcs/src u64/pos
             elif eq /u u128:123
                 match /nxOpt
                     case none: false.
-                    case some dc/nx: eq u128FromDc /nx } u128:36.
+                    case some dc/nx:
+                        or
+                            eq u128FromDc /nx } u128:36
+                            eq u128FromDc /nx } u128:33.
             else
                 false.
 
@@ -386,6 +438,28 @@ v/interpStepRes/scanQuoteInterpPiece dcs/src lexCur/startCur u64/pos
             case some dc/c: /c.
             case none: dc:0.
     if eq u128FromDc /ch } u128:123
+        immu b/isBang
+            match get /src wrapAdd /pos u64:1
+                case some dc/c1: eq u128FromDc /c1 } u128:33.
+                case none: false.
+        if /isBang
+            match scanRawBraceInterp /src /pos
+                case none:
+                    return
+                        interpStepRes:err
+                            diagToPos /src
+                                /startCur
+                                /pos
+                                em3DiagKind:unclosedDelimiter.
+                case some sliceStep/rb:
+                    return
+                        interpStepRes:ok
+                            structNew interpStep:
+                                piece:
+                                    interpPiece:rawExprSrc
+                                        field /rb inner:
+                                nextPos: field /rb nextPos:
+                            }.
         match scanBalancedBraceExpr /src wrapAdd /pos u64:1
             case none:
                 interpStepRes:err
@@ -501,7 +575,9 @@ v/litRunRes/scanTemplateLitRun dcs/src lexCur/startCur u64/pos
         if
             or
                 and eq /u0 u128:60 } eq /u1 u128:63
-                and eq /u0 u128:123 } eq /u1 u128:123
+                or
+                    and eq /u0 u128:123 } eq /u1 u128:123
+                    and eq /u0 u128:123 } eq /u1 u128:33
             set /stop true.
         elif eq /u0 u128:64
             match decodeAtShorthand /src /i
@@ -578,6 +654,19 @@ pub v/tokStepRes/scanTemplateOrRawBlock dcs/src lexCur/startCur
                             bufPush /pieces
                                 interpPiece:exprSrc field /ms inner:.
                             set /i field /ms nextPos:.
+                elif and eq /u0 u128:123 } eq /u1 u128:33
+                    match scanRawBraceInterp /src /i
+                        case none:
+                            return
+                                tokErrAt /src
+                                    /startCur
+                                    /i
+                                    em3DiagKind:unclosedDelimiter.
+                        case some sliceStep/rb:
+                            bufPush /pieces
+                                interpPiece:rawExprSrc
+                                    field /rb inner:.
+                            set /i field /rb nextPos:.
                 else
                     match scanTemplateLitRun /src /startCur /i
                         case err em3Diag/d: return tokStepRes:err /d.

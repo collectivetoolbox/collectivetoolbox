@@ -29,7 +29,7 @@ use std/formats/em3/diag: em3Span em3Diag }.
 : @dc l8590008362
 pub enum em3Profile:
     : @dc l8590079438
-    :default30.
+    :flexible30.
     : @dc l8590079439
     :strict30.
     : @dc l8590079440
@@ -40,6 +40,7 @@ pub enum em3Profile:
     :template30.
     : @dc l8590079443
     :speakable30.
+    :speakableOnly30.
 
 : Segment within an interpolated string (`"..."`, `dcs"..."`),
 : template
@@ -52,6 +53,7 @@ pub enum interpPiece:
     l/u8/varRef.
     : @dc l8590079446
     dcs/exprSrc.
+    dcs/rawExprSrc.
 
 : Arbitrary-precision integer literal payload (`fmtId = 0` when
 : unsuffixed, otherwise Format ID such as `207` for `u32`).
@@ -88,6 +90,7 @@ pub enum tokKind:
     commentPayload/comment.
     : @dc l8590079459
     em3Profile/syntaxHeader.
+    dcs/pinHeader.
     : @dc l8590079460
     l/u8/ident.
     : @dc l8590079461
