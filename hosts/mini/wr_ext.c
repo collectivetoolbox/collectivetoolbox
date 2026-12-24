@@ -45,20 +45,29 @@
  * Split out of wr_exec.c so each translation unit stays concise (<2,000 lines).
  */
 
-static void push(exec_frame* f, wasm_val v) {
+/* push: push value `v` onto operand stack of execution frame `f`. */
+static void push(f, v)
+exec_frame* f;
+wasm_val v;
+{
   f->stack[f->sp++] = v;
 }
 
-static wasm_val pop(exec_frame* f) {
+/* pop: pop and return the top value from operand stack of frame `f`. */
+static wasm_val pop(f)
+exec_frame* f;
+{
   return f->stack[--f->sp];
 }
 
 /*
- * wr_skip_imm / wr_scan_to_end_or_else / wr_scan_n_ends / wr_scan_to_catch /
- * wr_block_type_info: bytecode immediate-skipping and structured-control-flow
- * scanner helpers used by wr_exec.c.
+ * wr_skip_imm: advance bytecode reader `r` past the immediate operand(s) of
+ * opcode `op`. Returns 0 on success, -1 on truncated or malformed immediate.
  */
-int wr_skip_imm(reader* r, uint8_t op) {
+int wr_skip_imm(r, op)
+reader* r;
+uint8_t op;
+{
   uint32_t u;
   int32_t i;
   int64_t l;
@@ -201,7 +210,15 @@ int wr_skip_imm(reader* r, uint8_t op) {
   }
 }
 
-int wr_scan_to_end_or_else(reader* r, int* found_else) {
+/*
+ * wr_scan_to_end_or_else: scan forward from the inside of a structured block
+ * to its matching `else` (0x05) or `end` (0x0B). Sets `*found_else` to 1 if
+ * `else` was found, 0 if `end`. Returns 0 on success, -1 on EOF.
+ */
+int wr_scan_to_end_or_else(r, found_else)
+reader* r;
+int* found_else;
+{
   int depth = 1;
   while (r->p < r->end) {
     uint8_t op;
@@ -230,7 +247,14 @@ int wr_scan_to_end_or_else(reader* r, int* found_else) {
   return -1;
 }
 
-int wr_scan_n_ends(reader* r, int n) {
+/*
+ * wr_scan_n_ends: scan forward past `n` unmatched `end` (0x0B) opcodes,
+ * respecting nested block/loop/if/try constructs. Returns 0 on success.
+ */
+int wr_scan_n_ends(r, n)
+reader* r;
+int n;
+{
   int depth = n;
   while (r->p < r->end && depth > 0) {
     uint8_t op;
@@ -254,7 +278,14 @@ int wr_scan_n_ends(reader* r, int n) {
 /* Scan forward through a try body to find catch/catch_all/delegate/end at depth 1.
    Returns: 0=end, 1=catch (tag in *tag_out), 2=catch_all, 3=delegate, -1=error.
    On return, r->p points to the start of the catch/delegate body or past the end opcode. */
-int wr_scan_to_catch(reader* r, uint32_t* tag_out) {
+/*
+ * wr_scan_to_catch: scan forward through a `try` body for a matching `catch`
+ * (0x07), `catch_all` (0x19), `delegate` (0x18), or `end` (0x0B) at depth 1.
+ */
+int wr_scan_to_catch(r, tag_out)
+reader* r;
+uint32_t* tag_out;
+{
   int depth = 1;
   while (r->p < r->end) {
     uint8_t op;
@@ -292,7 +323,17 @@ int wr_scan_to_catch(reader* r, uint32_t* tag_out) {
   return -1;
 }
 
-void wr_block_type_info(wasm_module* mod, int32_t bt, int* pc, int* rc) {
+/*
+ * wr_block_type_info: decode Wasm block-type immediate `bt` into parameter
+ * count `*pc` and result count `*rc` (-64 = empty block, negative = single
+ * value type, non-negative = type section index).
+ */
+void wr_block_type_info(mod, bt, pc, rc)
+wasm_module* mod;
+int32_t bt;
+int* pc;
+int* rc;
+{
   if (bt < 0) {
     *pc = 0;
     *rc = (bt == -64) ? 0 : 1;
@@ -310,7 +351,11 @@ void wr_block_type_info(wasm_module* mod, int32_t bt, int* pc, int* rc) {
  * wr_exec_fc: execute a 0xFC-prefixed instruction (saturating float-to-int
  * truncation, bulk memory copy/fill/init/drop, and table ops).
  */
-wasm_err wr_exec_fc(wasm_instance* inst, reader* r, exec_frame* frame_ptr) {
+wasm_err wr_exec_fc(inst, r, frame_ptr)
+wasm_instance* inst;
+reader* r;
+exec_frame* frame_ptr;
+{
   exec_frame* _fp = frame_ptr;
   #define frame (*_fp)
       uint32_t sub;
@@ -571,7 +616,11 @@ wasm_err wr_exec_fc(wasm_instance* inst, reader* r, exec_frame* frame_ptr) {
  * wr_exec_fe: execute a 0xFE-prefixed atomic instruction (implemented as
  * single-threaded non-atomic equivalents).
  */
-wasm_err wr_exec_fe(wasm_instance* inst, reader* r, exec_frame* frame_ptr) {
+wasm_err wr_exec_fe(inst, r, frame_ptr)
+wasm_instance* inst;
+reader* r;
+exec_frame* frame_ptr;
+{
   exec_frame* _fp = frame_ptr;
   #define frame (*_fp)
   do {

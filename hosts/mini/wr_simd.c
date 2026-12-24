@@ -66,12 +66,33 @@ typedef union {
 #define SATS16(x) ((x) > 32767 ? 32767 : ((x) < -32768 ? -32768 : (int16_t)(x)))
 #define SATU16(x) ((x) > 65535 ? 65535 : ((x) < 0 ? 0 : (uint16_t)(x)))
 
-static void wr_spush(exec_frame* f, wasm_val v) { f->stack[f->sp++] = v; }
-static wasm_val wr_spop(exec_frame* f) { return f->stack[--f->sp]; }
+/* wr_spush: push SIMD/scalar value `v` onto operand stack of frame `f`. */
+static void wr_spush(f, v)
+exec_frame* f;
+wasm_val v;
+{
+  f->stack[f->sp++] = v;
+}
+
+/* wr_spop: pop and return the top value from operand stack of frame `f`. */
+static wasm_val wr_spop(f)
+exec_frame* f;
+{
+  return f->stack[--f->sp];
+}
 #define push wr_spush
 #define pop wr_spop
 
-wasm_err wr_exec_simd(wasm_instance* inst, reader* r, exec_frame* frame) {
+/*
+ * wr_exec_simd: execute a 0xFD-prefixed WebAssembly SIMD (v128) instruction
+ * against `inst`, reading the sub-opcode and immediates from `r` and
+ * manipulating operands on `frame`.
+ */
+wasm_err wr_exec_simd(inst, r, frame)
+wasm_instance* inst;
+reader* r;
+exec_frame* frame;
+{
       uint32_t sub;
       if (wr_rd_u32_leb(r, &sub))
         return wasm_err_trap;

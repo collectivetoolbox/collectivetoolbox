@@ -74,35 +74,54 @@ typedef union {
 #define SATU16(x) ((x) > 65535 ? 65535 : ((x) < 0 ? 0 : (uint16_t)(x)))
 
 
-static void push(exec_frame* f, wasm_val v) {
+/* push: push value `v` onto operand stack of execution frame `f`. */
+static void push(f, v)
+exec_frame* f;
+wasm_val v;
+{
   f->stack[f->sp++] = v;
 }
 
-static wasm_val pop(exec_frame* f) {
+/* pop: pop and return the top value from operand stack of frame `f`. */
+static wasm_val pop(f)
+exec_frame* f;
+{
   return f->stack[--f->sp];
 }
 
-static wasm_val peek(exec_frame* f) {
+/* peek: return the top value on operand stack of frame `f` without popping. */
+static wasm_val peek(f)
+exec_frame* f;
+{
   return f->stack[f->sp - 1];
 }
 
 typedef struct {
   uint8_t label_type;
   int sp;
-  int arity; // values to carry on br (param_count for loop, result_count for block/if)
-  int end_arity; // values produced at end (result_count for all)
+  int arity; /* values to carry on br (param_count for loop, result_count for block/if) */
+  int end_arity; /* values produced at end (result_count for all) */
   const uint8_t* cont;
 } block_entry;
 
 #define MAX_BLOCKS 256
 
+static wasm_err exec_func();
 
-static wasm_err exec_func(wasm_instance* inst, int func_idx, wasm_val* args,
-                          int argc, wasm_val* results, int resultc);
-
-static wasm_err exec_code_inner(wasm_instance* inst, func_def* fn, func_type* ft,
-                                wasm_val* args, int argc, wasm_val* results,
-                                int resultc, exec_frame* frame_ptr) {
+/*
+ * exec_code_inner: main bytecode interpreter loop for function `fn` (type `ft`)
+ * executing on `inst` with pre-allocated stack/local frame `frame_ptr`.
+ */
+static wasm_err exec_code_inner(inst, fn, ft, args, argc, results, resultc, frame_ptr)
+wasm_instance* inst;
+func_def* fn;
+func_type* ft;
+wasm_val* args;
+int argc;
+wasm_val* results;
+int resultc;
+exec_frame* frame_ptr;
+{
   exec_frame* _fp = frame_ptr;
   #define frame (*_fp)
   frame.sp = 0;
@@ -1851,9 +1870,20 @@ done:
 
 static exec_frame* g_frame_pool[1024];
 static int g_frame_pool_sp = 0;
-static wasm_err exec_code(wasm_instance* inst, func_def* fn, func_type* ft,
-                          wasm_val* args, int argc, wasm_val* results,
-                          int resultc) {
+
+/*
+ * exec_code: borrow an `exec_frame` from `g_frame_pool` (or malloc if empty),
+ * run `exec_code_inner`, and return the frame to the pool.
+ */
+static wasm_err exec_code(inst, fn, ft, args, argc, results, resultc)
+wasm_instance* inst;
+func_def* fn;
+func_type* ft;
+wasm_val* args;
+int argc;
+wasm_val* results;
+int resultc;
+{
   exec_frame* f;
   if (g_frame_pool_sp > 0) {
     f = g_frame_pool[--g_frame_pool_sp];
@@ -1871,8 +1901,18 @@ static wasm_err exec_code(wasm_instance* inst, func_def* fn, func_type* ft,
   return err;
 }
 
-static wasm_err exec_func(wasm_instance* inst, int func_idx, wasm_val* args,
-                          int argc, wasm_val* results, int resultc) {
+/*
+ * exec_func: dispatch a call to function index `func_idx` on `inst` (either
+ * calling a registered host import or invoking `exec_code` for a defined func).
+ */
+static wasm_err exec_func(inst, func_idx, args, argc, results, resultc)
+wasm_instance* inst;
+int func_idx;
+wasm_val* args;
+int argc;
+wasm_val* results;
+int resultc;
+{
   if (func_idx < inst->mod->import_func_count) {
     import_def* imp = NULL;
     int ii = 0;
@@ -1904,7 +1944,15 @@ static wasm_err exec_func(wasm_instance* inst, int func_idx, wasm_val* args,
   return exec_code(inst, fn, ft, args, argc, results, resultc);
 }
 
-wasm_err wasm_instance_init(wasm_instance* inst, wasm_module* mod) {
+/*
+ * wasm_instance_init: instantiate parsed module `mod` into `inst`, preserving
+ * previously registered host imports, allocating linear memory, applying
+ * active data/element segments, and running the optional start function.
+ */
+wasm_err wasm_instance_init(inst, mod)
+wasm_instance* inst;
+wasm_module* mod;
+{
   host_import saved[WASM_MAX_IMPORTS];
   int saved_count = inst->host_import_count;
   if (saved_count)
@@ -1951,7 +1999,13 @@ wasm_err wasm_instance_init(wasm_instance* inst, wasm_module* mod) {
   return wasm_ok;
 }
 
-void wasm_instance_free(wasm_instance* inst) {
+/*
+ * wasm_instance_free: close any open non-stdio WASI file descriptors and free
+ * the linear memory buffer of `inst`.
+ */
+void wasm_instance_free(inst)
+wasm_instance* inst;
+{
   for (int _fi = 3; _fi < WASM_WASI_MAX_FDS; _fi++)
     if (inst->wasi_fds[_fi] >= 0)
       WR_CLOSE(inst->wasi_fds[_fi]);
@@ -1960,8 +2014,18 @@ void wasm_instance_free(wasm_instance* inst) {
   inst->mem.size = 0;
 }
 
-wasm_err wasm_instance_call(wasm_instance* inst, int func_idx, wasm_val* args,
-                            int argc, wasm_val* results, int resultc) {
+/*
+ * wasm_instance_call: public entry point to invoke function `func_idx` on
+ * `inst` with `args[0..argc-1]`, storing outputs in `results[0..resultc-1]`.
+ */
+wasm_err wasm_instance_call(inst, func_idx, args, argc, results, resultc)
+wasm_instance* inst;
+int func_idx;
+wasm_val* args;
+int argc;
+wasm_val* results;
+int resultc;
+{
   return exec_func(inst, func_idx, args, argc, results, resultc);
 }
 

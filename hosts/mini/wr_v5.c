@@ -49,58 +49,76 @@
 /*
  * Minimal portable K&R C WebAssembly backend for wr_be.h.
  * Sized for 16-bit PDP-11 targets (UNIX V4/V5 /bin/cc); also compiles on GCC.
+ *
+ * External symbol naming (7-char PDP-11 /bin/ld uniqueness):
+ *   wv_rdu8()  - read unsigned byte from buffer
+ *   wv_rulb()  - read unsigned LEB128 integer
+ *   wv_rslb()  - read signed LEB128 integer
+ *   wv_rnam()  - read length-prefixed UTF-8 name
+ *   wv_ri32()  - read 4-byte little-endian integer (16-bit safe)
+ *   wv_skip()  - skip immediate operand(s) for opcode
+ *   wv_send()  - scan forward to matching else/end
+ *   wv_exec()  - minimal K&R Wasm bytecode interpreter
+ *   wr_*       - wr_be.h backend entry points
  */
 
+/* struct wv_typ: function signature arity (parameter & result counts). */
 struct wv_typ {
-    int wt_npar;
-    int wt_nres;
+    int wt_npar; /* parameter count */
+    int wt_nres; /* result count */
 };
 
+/* struct wv_exp: parsed export entry mapping name -> (kind, index). */
 struct wv_exp {
-    char we_name[WV_MNAM];
-    int we_kind;
-    int we_idx;
+    char we_name[WV_MNAM]; /* NUL-terminated export name */
+    int we_kind;           /* WR_KFUNC (0) or WR_KGLOB (3) */
+    int we_idx;            /* function or global index */
 };
 
+/* struct wv_fnc: metadata for one defined Wasm function body. */
 struct wv_fnc {
-    int wf_tidx;
-    int wf_nloc;
-    int wf_bpos;
-    int wf_blen;
+    int wf_tidx; /* index into wm_typ[] */
+    int wf_nloc; /* total local count (params + declared locals) */
+    int wf_bpos; /* byte offset of body start inside wm_buf */
+    int wf_blen; /* byte length of body */
 };
 
+/* struct wv_dat: active data segment slice to copy into linear memory. */
 struct wv_dat {
-    int wd_off;
-    int wd_pos;
-    int wd_len;
+    int wd_off; /* destination offset in linear memory */
+    int wd_pos; /* source byte offset inside wm_buf */
+    int wd_len; /* byte length of segment data */
 };
 
+/* struct wv_mod: parsed Wasm module state stored behind wr_mod_t.wm_impl. */
 struct wv_mod {
-    char *wm_buf;
-    int wm_len;
-    int wm_ntyp;
+    char *wm_buf;                /* pointer to caller-provided Wasm binary */
+    int wm_len;                  /* byte length of wm_buf */
+    int wm_ntyp;                 /* number of parsed types */
     struct wv_typ wm_typ[WV_MTYP];
-    int wm_nimpf;
-    int wm_nfnc;
+    int wm_nimpf;                /* number of imported functions */
+    int wm_nfnc;                 /* total functions (imported + defined) */
     struct wv_fnc wm_fnc[WV_MFNC];
-    int wm_nglb;
-    int wm_ginit[WV_MGLB];
-    int wm_nexp;
+    int wm_nglb;                 /* number of parsed globals */
+    int wm_ginit[WV_MGLB];       /* initial values of globals */
+    int wm_nexp;                 /* number of parsed exports */
     struct wv_exp wm_exp[WV_MEXP];
-    int wm_ndat;
+    int wm_ndat;                 /* number of parsed data segments */
     struct wv_dat wm_dat[WV_MDAT];
-    int wm_minp;
+    int wm_minp;                 /* minimum declared memory pages */
 };
 
+/* struct wv_ins: live Wasm instance state stored behind wr_inst_t.wi_impl. */
 struct wv_ins {
-    struct wv_mod *wv_mptr;
-    char *wv_mem;
-    int wv_msz;
-    int wv_glb[WV_MGLB];
-    int (*wv_yld)();
-    wr_inst_t *wv_pub;
+    struct wv_mod *wv_mptr; /* owning parsed module */
+    char *wv_mem;           /* heap-allocated linear memory buffer */
+    int wv_msz;             /* current linear memory size in bytes */
+    int wv_glb[WV_MGLB];    /* mutable global values */
+    int (*wv_yld)();        /* host yield callback for import 0 */
+    wr_inst_t *wv_pub;      /* back-pointer to public wr_inst_t handle */
 };
 
+/* wv_rdu8: read one unsigned byte from `buf[0..len-1]` at `*pos` into `*out`. */
 int wv_rdu8(buf, len, pos, out)
 char *buf;
 int len;
