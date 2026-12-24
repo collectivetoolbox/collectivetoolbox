@@ -580,6 +580,7 @@ v/result/srExpr/lowerExprCtrl em3LowerEnv/env l/em3LocalCapInfo/locals
 
 : Infers the `T` type header for a `result/T:ok` or `result/T:err`
 : constructor from explicit `okType` or expected `result/<T, E>` type.
+: @dc l8590109533
 v/srType/inferResOkType option/em3Type/okOpt option/em3Type/expTy
     match /okOpt
         case some em3Type/t: lowerEm3Type /t.
@@ -598,6 +599,7 @@ v/srType/inferResOkType option/em3Type/okOpt option/em3Type/expTy
 
 : Lowers struct constructor arguments (named or positional) into
 : StageR 3 `srFieldInit` list.
+: @dc l8590109534
 v/result/srExpr/lowerStructCtor s/cname em3TypeEntry/te
         l/em3CallArg/rawArgs l/srExpr/lArgs
     let buf/srFieldInit/inits bufNew srFieldInit: len /lArgs.

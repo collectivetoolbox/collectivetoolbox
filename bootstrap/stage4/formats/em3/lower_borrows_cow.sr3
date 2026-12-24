@@ -145,6 +145,7 @@ pub v/srExpr/lowerCowPrepend s/varName srExpr/other
 
 : Lowers a CoW `.push(elem)` / `.insert(elem)` (`Dc 2627`) on root
 : variable `varName` via `concat /varName l/T: /elem }`.
+: @dc l8590109531
 pub v/srExpr/lowerCowPush s/varName srType/elemTy srExpr/elem
     srSetE /varName
         srBinaryE u32:2546
@@ -153,6 +154,7 @@ pub v/srExpr/lowerCowPush s/varName srType/elemTy srExpr/elem
 
 : Lowers a CoW `.unshift(elem)` (`Dc 2630`) on root variable
 : `varName` via `concat l/T: /elem } /varName`.
+: @dc l8590109532
 pub v/srExpr/lowerCowUnshift s/varName srType/elemTy srExpr/elem
     srSetE /varName
         srBinaryE u32:2546

@@ -488,6 +488,7 @@ pub v/s/mangleEm3Type em3Type/ty
 
 : Returns `true` iff `bx` is a 1-element box containing core `error`
 : (`Dc 2676`).
+: @dc l8590109535
 v/b/isCoreErrorBox l/em3Type/bx
     match get /bx u64:0
         case none: false.
