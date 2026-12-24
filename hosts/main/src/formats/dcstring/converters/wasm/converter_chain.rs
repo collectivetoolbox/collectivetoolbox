@@ -219,7 +219,49 @@ fn run_active_converter_step_on_dc_slice_inner(
                 )
             })
         }
-        ActiveConverterBody::StageL(_) => {
+        ActiveConverterBody::StageL(tokens) => {
+            let stripped_body =
+                ctb_formats_dcdata::stagel3::dc_tokens::strip_comment_frames(
+                    tokens,
+                );
+            let is_dcs_routine = (stripped_body.first()
+                == Some(&ctb_formats_dcdata::dc::DC_BEGIN_ROUTINE)
+                && stripped_body.get(1..4)
+                    == Some(&[
+                        ctb_formats_dcdata::dc::DC_TYPE_STRING,
+                        ctb_formats_dcdata::dc::DC_ROUTINE_PARAM,
+                        ctb_formats_dcdata::dc::DC_TYPE_STRING,
+                    ]))
+                || (stripped_body.first()
+                    == Some(&ctb_formats_dcdata::dc::DC_BEGIN_ROUTINE_DECL)
+                    && {
+                        let ret_idx = if stripped_body.get(2)
+                            == Some(&ctb_formats_dcdata::dc::DC_TYPED_VALUE_REF)
+                        {
+                            4usize
+                        } else {
+                            3usize
+                        };
+                        stripped_body.get(ret_idx)
+                            == Some(&ctb_formats_dcdata::dc::DC_TYPE_STRING)
+                    });
+            if is_dcs_routine {
+                let converter_dc =
+                    DcChar::from_u128(step.subject.to_global_id()?);
+                return super::stager_and_substitutes::run_graph_stager_dcs_routine_with_quota(
+                    converter_dc,
+                    converter_input,
+                    resolver,
+                    shared_quota,
+                )?
+                .with_context(|| {
+                    format!(
+                        "Cannot execute StageR (dcs -> dcs) converter {} ({} -> {}): missing active decomposition in System graph snapshot",
+                        step.subject, step.src, step.dst
+                    )
+                });
+            }
+
             if !caller_has_shared_quota
                 && let Ok(subject_gid) = step.subject.to_global_id()
             {

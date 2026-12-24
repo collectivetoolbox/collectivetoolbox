@@ -1,5 +1,7 @@
-#ifndef DC_GRAPH_H
-#define DC_GRAPH_H
+#define DC_GRAPH_H 1
+#define graph_node_t struct dc_gnod
+#define occ_entry_t struct dc_occ
+#define graph_t struct dc_grp
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
 /*
  * This file is part of Collective Toolbox, a database and document workspace and utilities.
@@ -19,59 +21,60 @@
  * with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+/*
+ * Collective Toolbox (.ctbnbdl v3/v4) graph reader and raw query engine.
+ * Pure pre-ANSI K&R C (requires compat.h and dctf.h included before this file).
+ * Public names are unique in their first 8 characters.
+ */
 
-/* Collective Toolbox (.ctbnbdl v3) graph reader and raw query engine. */
-
-#include "dctf.h"
-
-typedef struct {
+struct dc_gnod {
     cp_t id;
     cp_t *body;
-    size_t body_len;
-    unsigned char bloom[8]; /* 64-bit occurrence filter for fast 1961 search */
-    int inactive;
-} graph_node_t;
+    int blen;
+    char bloom[8]; /* 64-bit occurrence filter for fast 1961 search */
+    int inact;
+};
 
-typedef struct occ_entry {
+struct dc_occ {
     cp_t ch;
-    unsigned long hash;
-    size_t *node_idxs;
-    size_t len;
-    size_t cap;
-    struct occ_entry *next;
-} occ_entry_t;
+    int hhi;
+    int hlo;
+    int *nidxs;
+    int olen;
+    int ocap;
+    struct dc_occ *onext;
+};
 
-typedef struct {
+struct dc_grp {
     graph_node_t *nodes;
-    size_t count;
-    size_t cap;
-    cp_t watermark;
-    int has_watermark;
+    int count;
+    int cap;
+    cp_t wm;
+    int has_wm;
     int sorted;
-    occ_entry_t **occ_buckets;
-    size_t occ_nbuckets;
-} graph_t;
+    occ_entry_t **obucks;
+    int onbucks;
+};
 
-int graph_init();
-int graph_free();
-int graph_load_file();
-int graph_finalize(); /* sort by ID and compute inactive set */
+extern int grp_init();
+extern int grp_free();
+extern int grp_load();
+extern int grp_fin();   /* sort by ID and compute inactive set */
 
-/* Look up node by exact ID (returns NULL if missing or after pin). */
-graph_node_t *graph_find();
+/* Look up node by exact ID (pointer-returning: declare at function scope for V4).
+ *   graph_node_t *grp_find();
+ */
 
 /* Resolve source value node for subject S (trying properties 611, 571, 614). */
-int graph_resolve_source();
+extern int grp_rsrc();
 
 /* Expand Wasm source node recursively (splicing System IDs, rejecting cycles). */
-int graph_expand_wasm();
+extern int grp_exwm();
 
-/* Expand an inline Wasm source sequence recursively (splicing System IDs, rejecting cycles). */
-int graph_expand_wasm_seq();
+/* Expand an inline Wasm source sequence recursively (splicing System IDs). */
+extern int grp_exws();
 
 /* Handle raw graph request starting with 1961 (with optional 1938 641 P prefix).
  * Returns 0 on success with response written to `resp`, -1 if not handled/error.
  */
-int graph_handle_raw_query();
-
-#endif
+extern int grp_qry();

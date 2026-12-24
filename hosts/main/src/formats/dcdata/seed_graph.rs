@@ -152,7 +152,7 @@ pub struct ActiveConverterStep<'a> {
 /// Version tag mixed into offline native substitute bundle fingerprints whenever
 /// [`discover_graph_wasm_substitute_snapshots`] or
 /// [`SeedGraphIndex::discover_system_wasm_substitute_targets`] selection rules change.
-pub const SYSTEM_WASM_SUBSTITUTE_DISCOVERY_VERSION: u32 = 6;
+pub const SYSTEM_WASM_SUBSTITUTE_DISCOVERY_VERSION: u32 = 7;
 
 /// Classification of an auto-discovered runnable graph node or Dc eligible for
 /// Guix-style native safe-Rust substitute compilation.

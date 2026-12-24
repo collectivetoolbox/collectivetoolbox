@@ -1,5 +1,6 @@
-#ifndef DC_HOST_H
-#define DC_HOST_H
+#define DC_HOST_H 1
+#define memo_entry_t struct dc_memo
+#define dc_host_t struct dc_host
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
 /*
  * This file is part of Collective Toolbox, a database and document workspace and utilities.
@@ -19,70 +20,55 @@
  * with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+/*
+ * Dc document execution host built on vendored wasmrt.
+ * Pure pre-ANSI K&R C header (requires compat.h, dctf.h, graph.h, wasm_asm.h).
+ */
 
-/* Dc document execution host built on vendored wasmrt. */
+struct dc_memo {
+    char mk_kind; /* 1 = 1939-query, 2 = 1940-sub */
+    int mk_hash;
+    char *mk_a;
+    int mk_alen;
+    char *mk_b;
+    int mk_blen;
+    char *mk_val;
+    int mk_vlen;
+    struct dc_memo *mk_next;
+};
 
-#include "dctf.h"
-#include "graph.h"
+struct dc_host {
+    graph_t *h_grp;
+    int h_verb;           /* --trace / -v */
+    int h_inter;          /* --interactive: prompt user for host requests */
+    int h_noaq;           /* disable bootstrapping 1939 active query */
+    int h_mdep;           /* max nested module execution depth */
+    int h_mstp;           /* safety cap on step() calls per module */
 
-typedef struct memo_entry {
-    unsigned char kind; /* 1 = 1939-query, 2 = 1940-sub */
-    unsigned long hash;
-    unsigned char *a;
-    size_t a_len;
-    unsigned char *b;
-    size_t b_len;
-    unsigned char *val;
-    size_t val_len;
-    struct memo_entry *next;
-} memo_entry_t;
+    int h_hasda;
+    bytebuf_t h_dans;
 
-typedef struct {
-    graph_t *graph;
-    int verbose;          /* --trace / -v */
-    int interactive;      /* --interactive: prompt user for host requests */
-    int no_active_query;  /* disable bootstrapping 1939 active query */
-    int max_depth;        /* max nested module execution depth */
-    int max_steps;        /* safety cap on step() calls per module */
+    char *h_dkern;
+    char *h_ddoc;
 
-    /* Optional CLI answer to return for unknown/custom host requests */
-    int has_default_answer;
-    bytebuf_t default_answer;
+    bytebuf_t h_aqwasm;
+    char *h_aqmod;
+    int h_aqok;
+    int h_aqfail;
+    int h_aqbld;
+    int h_depth;
+    int h_tstep;
+    int h_tyld;
 
-    /* Optional path to dump assembled kernel Wasm binary */
-    char *dump_kernel_wasm;
-    char *dump_doc_wasm;
+    memo_entry_t **h_mbuck;
+    int h_mnbuck;
+    int h_mhit;
+    int h_mmiss;
+};
 
-    /* Cached 1939 active query program Wasm binary and parsed module */
-    bytebuf_t active_query_wasm;
-    void *active_query_mod;
-    int active_query_ready;
-    int active_query_failed;
-    int building_active_query;
-    int depth;
-    unsigned long total_steps;
-    unsigned long total_yields;
-
-    /* Memoization cache for immutable 1939-query and 1940-sub calls */
-    memo_entry_t **memo_buckets;
-    size_t memo_nbuckets;
-    unsigned long memo_hits;
-    unsigned long memo_misses;
-} dc_host_t;
-
-int host_init();
-int host_free(dc_host_t *h);
-
-/* Assemble and execute a Dc Wasm source module with given input bytes. */
-int host_run_wasm_source();
-
-/* Execute an already-assembled Wasm binary module with given input bytes. */
-int host_run_wasm_binary();
-
-/* Bootstrap the 1939 active query program from f1683, f1680, f1684, f1681. */
-int host_ensure_active_query(dc_host_t *h);
-
-/* Run kernel (1936) on a document (raw DcTF bytes), returning the greeting/output. */
-int host_run_document();
-
-#endif
+extern int hst_init();
+extern int hst_free();
+extern int hst_rws();
+extern int hst_rwb();
+extern int hst_eaq();
+extern int hst_rdoc();

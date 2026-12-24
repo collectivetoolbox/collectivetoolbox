@@ -1,20 +1,3 @@
-The Collective Toolbox software is provided under the GNU Affero General Public License, version
-3, or any later version.
-
-Third-party software and resources are incorporated, adapted, and/or used by Collective Toolbox software and services under other license terms. See the
-<a href="https://collectivetoolbox.com/src.tar.gz" class="link-download">source
-code</a> for license details.
-
-ADDITIONAL TERMS (per AGPL-3 Sections 7c, 7d, and 7e):
-As described in the [Trademark Policy](https://collectivetoolbox.com/docs/TRADEMARKS.md), if you modify the
-logic, source code, or default configuration of this Program, your modified
-version must be marked in a reasonable way as different from the original
-version, must not state, suggest, or imply that it is supplied or endorsed by
-Collective Toolbox, and it must not bear the official Collective Toolbox marks; except as explicitly allowed by the Trademark Policy or by prior written
-permission.
-
-
-
 # GNU AFFERO GENERAL PUBLIC LICENSE
 
 Version 3, 19 November 2007

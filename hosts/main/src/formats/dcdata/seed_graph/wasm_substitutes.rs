@@ -133,37 +133,83 @@ impl SeedGraphIndex {
             Err(err) => return Err(err),
         };
         for step in converter_steps {
-            if !seen_subjects.insert(step.subject) {
-                continue;
-            }
+            let step_gid = step.subject.to_global_id()?;
             let kind = match step.body {
                 ActiveConverterBody::Wasm(_) => {
+                    if !seen_subjects.insert(step.subject) {
+                        continue;
+                    }
                     SystemWasmSubstituteTargetKind::WasmConverter {
                         src: step.src,
                         dst: step.dst,
                     }
                 }
                 ActiveConverterBody::StageL(tokens) => {
-                    let stripped =
-                        crate::stagel3::dc_tokens::strip_comment_frames(
-                            &tokens,
-                        );
-                    let is_stager =
-                        stripped.first().copied().is_some_and(|t| {
-                            self.token_fills_canonical_or_equiv_role(
-                                t.to_u128(),
-                                crate::syntax::DcRole::BeginStagerModule,
-                            )
-                        });
-                    if is_stager {
-                        SystemWasmSubstituteTargetKind::StageRConverter {
-                            src: step.src,
-                            dst: step.dst,
+                    if !seen_subjects.insert(step.subject) {
+                        continue;
+                    }
+                    if !include_stagel_subject_gid(step_gid) {
+                        continue;
+                    }
+                    let inspected = match inspect_standalone_graph_routine(
+                        self,
+                        step.subject,
+                    ) {
+                        Ok(v) => v,
+                        Err(err) if !strict => {
+                            warn_fmt!(
+                                "Skipping historical StageL/StageR converter {} at {:?}: {err:#}",
+                                step.subject,
+                                self.system_block_most_recent_node_id
+                            );
+                            continue;
                         }
-                    } else {
-                        SystemWasmSubstituteTargetKind::StageLConverter {
-                            src: step.src,
-                            dst: step.dst,
+                        Err(err) => return Err(err),
+                    };
+                    match inspected {
+                        Some(StandaloneGraphRoutineKind::StageLDcs) => {
+                            SystemWasmSubstituteTargetKind::StageLRoutineDcs
+                        }
+                        Some(StandaloneGraphRoutineKind::StageRDcs) => {
+                            SystemWasmSubstituteTargetKind::StageRRoutineDcs
+                        }
+                        Some(StandaloneGraphRoutineKind::StageRBytes) => {
+                            SystemWasmSubstituteTargetKind::StageRConverter {
+                                src: step.src,
+                                dst: step.dst,
+                            }
+                        }
+                        Some(StandaloneGraphRoutineKind::StageLBytes) => {
+                            SystemWasmSubstituteTargetKind::StageLConverter {
+                                src: step.src,
+                                dst: step.dst,
+                            }
+                        }
+                        None => {
+                            let stripped =
+                                crate::stagel3::dc_tokens::strip_comment_frames(
+                                    &tokens,
+                                );
+                            let is_stager = stripped
+                                .first()
+                                .copied()
+                                .is_some_and(|t| {
+                                    self.token_fills_canonical_or_equiv_role(
+                                        t.to_u128(),
+                                        crate::syntax::DcRole::BeginStagerModule,
+                                    )
+                                });
+                            if is_stager {
+                                SystemWasmSubstituteTargetKind::StageRConverter {
+                                    src: step.src,
+                                    dst: step.dst,
+                                }
+                            } else {
+                                SystemWasmSubstituteTargetKind::StageLConverter {
+                                    src: step.src,
+                                    dst: step.dst,
+                                }
+                            }
                         }
                     }
                 }
@@ -172,7 +218,7 @@ impl SeedGraphIndex {
                 .resolve_active_decomposition_defining_node_id(step.subject);
             targets.push(SystemWasmSubstituteTarget {
                 subject: step.subject,
-                global_id: step.subject.to_global_id()?,
+                global_id: step_gid,
                 defining_node_id,
                 kind,
             });
@@ -1500,6 +1546,7 @@ mod tests {
                 DcShorthand::Format(1682),
                 DcShorthand::Format(1683),
                 DcShorthand::Format(1684),
+                DcShorthand::Format(1685),
             ]
         );
         assert!(
@@ -1545,6 +1592,10 @@ mod tests {
             targets[5].kind,
             SystemWasmSubstituteTargetKind::StageLConverter { .. }
         ));
+        assert_eq!(
+            targets[9].kind,
+            SystemWasmSubstituteTargetKind::StageRRoutineDcs
+        );
 
         // Verify arbitrary-node-slice discovery captures both superseded historical revisions and raw .WASM value nodes.
         let base = SYSTEM_REGION_START;

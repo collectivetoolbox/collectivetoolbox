@@ -1,5 +1,4 @@
-#ifndef DC_WASM_ASM_H
-#define DC_WASM_ASM_H
+#define DC_WASM_ASM_H 1
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
 /*
  * This file is part of Collective Toolbox, a database and document workspace and utilities.
@@ -19,19 +18,16 @@
  * with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-
-/* Minimal Dc Wasm source -> WebAssembly binary assembler.
+/*
+ * Minimal Dc Wasm source -> WebAssembly binary assembler.
  * Intercepts __ctb_capability_yield() by replacing it with an import
  * env::__ctb_capability_yield () -> ().
+ * Pure pre-ANSI K&R C (requires compat.h and dctf.h included before this file).
  */
-
-#include "dctf.h"
 
 /* Assemble Dc Wasm source codepoints into Wasm binary bytes in `out`.
  * Sets *out_has_yield = 1 if __ctb_capability_yield was found and imported.
  * Sets *out_data_end to the end byte offset of packed active data segments.
  * Returns 0 on success, -1 on error.
  */
-int dc_assemble_wasm();
-
-#endif
+extern int wa_asm();
