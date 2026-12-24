@@ -967,6 +967,19 @@ v/pExprRes/parsePowExpr l/sTok/toks u64/pos
                     pos: field /rhs pos:
                 }.
 
+: Returns `true` iff `e` is a brace-terminated block or control-flow
+: expression that must not greedily attach a following `(...)` as a
+: postfix call (e.g. `if ($c) { ... }\n(&mut dst).append(...)`).
+: @dc l8590110472
+v/b/isBlockTermExpr em3Expr/e
+    match field /e kind:
+        case block l/em3Expr/_ss: true.
+        case ifExpr em3IfData/_id: true.
+        case matchExpr em3MatchData/_md: true.
+        case loopExpr em3LoopData/_ld: true.
+        case tryExpr em3TryData/_td: true.
+        else false.
+
 : Level 2–3: postfix calls, fields, methods/CoW/UFCS, indexing,
 : slicing, and `?` propagation.
 : @dc l8590099720
@@ -985,22 +998,25 @@ v/pExprRes/parsePostfixExpr l/sTok/toks u64/pos
                 set /cur wrapProp /cur field /cur span:.
                 set /p wrapAdd /p u64:1.
             case lParen:
-                match parseCallArgs /toks wrapAdd /p u64:1
-                    case err em3Diag/d: return pExprRes:err /d.
-                    case ok pArgsStep/as:
-                        set /cur
-                            mkEm3Expr
-                                em3ExprKind:call
-                                    structNew em3CallData:
-                                        calleeExprBox:
-                                            l/em3Expr: /cur }
-                                        calleeSym: em3Sym:absent
-                                        calleeIsRec: false
-                                        typeArgs: l/em3Type: }
-                                        args: field /as args:
-                                    }
-                                field /cur span:.
-                        set /p field /as pos:.
+                if isBlockTermExpr /cur
+                    set /go false.
+                else
+                    match parseCallArgs /toks wrapAdd /p u64:1
+                        case err em3Diag/d: return pExprRes:err /d.
+                        case ok pArgsStep/as:
+                            set /cur
+                                mkEm3Expr
+                                    em3ExprKind:call
+                                        structNew em3CallData:
+                                            calleeExprBox:
+                                                l/em3Expr: /cur }
+                                            calleeSym: em3Sym:absent
+                                            calleeIsRec: false
+                                            typeArgs: l/em3Type: }
+                                            args: field /as args:
+                                        }
+                                    field /cur span:.
+                            set /p field /as pos:.
             case lBracket:
                 match parseIndexOrSlice /toks /cur wrapAdd /p u64:1
                     case err em3Diag/d: return pExprRes:err /d.

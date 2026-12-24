@@ -26,16 +26,19 @@
 ns std/formats/em3/lower_borrows_cow.
 use std/dctf: dcShortId }.
 use std/dcs: cat }.
-use std/formats/stager/ast: srType srTypeKind srExpr }.
+use std/formats/stager/ast:
+    srType srTypeKind srMatchArm srBlockItem srExpr ekReturn ekBlock
+    ekIf ekWhile ekForEach ekMatch mkPrimType mkUnaryType
+}.
 use std/formats/em3/ast: em3Sym em3Sigil em3Type }.
 use std/formats/em3/ast_expr:
     em3Param em3CallArg em3UnaryData em3NamedFieldData em3PosFieldData
     em3Expr em3ExprKind
 }.
 use std/formats/em3/lower_ir:
-    symToS srTupTy srU64E srValRef srUnaryE srBinaryE srTernaryE
-    srImmuE srLetE srSetE srBlockE srPosFieldE srTupNewE srListE
-    srNopE lowerEm3Type
+    symToS srTupTy srBoolE srU64E srValRef srUnaryE srBinaryE
+    srTernaryE srIfE srImmuE srLetE srSetE srRetE srForEachE srBlockE
+    srPosFieldE srTupNewE srListE srNopE lowerEm3Type
 }.
 
 : Extracts the root local variable name from a place expression
@@ -163,6 +166,116 @@ pub v/srExpr/lowerCowUnshift s/varName srType/elemTy srExpr/elem
             srListE /elemTy l/srExpr: /elem }
             srValRef /varName.
 
+: Lowers CoW `.remove(&elem)` (`mode=0`), `.removeFirst(&elem)`
+: (`mode=1`), and `.removeLast(&elem)` (`mode=2`) on root `varName`.
+: @dc l8590110079
+pub v/srExpr/lowerCowRemove s/varName srType/elemTy srExpr/target
+        u8/mode
+    immu srType/listTy mkUnaryType srTypeKind:list } /elemTy.
+    immu srExpr/elRef srValRef "__em3_el".
+    immu srExpr/pushEl
+        srSetE
+            "__em3_rb"
+            srBinaryE u32:2546
+                srValRef "__em3_rb"
+                srListE /elemTy l/srExpr: /elRef }.
+    if eq /mode u8:0
+        immu srExpr/loop0
+            srForEachE /elemTy
+                "__em3_el"
+                srValRef /varName
+                srIfE
+                    srBinaryE u32:2536
+                        srValRef "__em3_el"
+                        srValRef "__em3_tg"
+                    /pushEl
+                    srNopE.
+        return
+            srBlockE
+                l/srExpr:
+                    srImmuE /elemTy "__em3_tg" /target
+                    srLetE /listTy
+                        "__em3_rb"
+                        srListE /elemTy l/srExpr: }
+                    /loop0
+                    srSetE /varName srValRef "__em3_rb"
+                }.
+    if eq /mode u8:1
+        immu srExpr/loop1
+            srForEachE /elemTy
+                "__em3_el"
+                srValRef /varName
+                srIfE
+                    srBinaryE u32:2533
+                        srUnaryE u32:2532 srValRef "__em3_rm"
+                        srBinaryE u32:2535
+                            srValRef "__em3_el"
+                            srValRef "__em3_tg"
+                    srSetE "__em3_rm" srBoolE true
+                    /pushEl.
+        immu srType/boolTy mkPrimType srTypeKind:primB.
+        return
+            srBlockE
+                l/srExpr:
+                    srImmuE /elemTy "__em3_tg" /target
+                    srLetE /listTy
+                        "__em3_rb"
+                        srListE /elemTy l/srExpr: }
+                    srLetE /boolTy "__em3_rm" srBoolE false
+                    /loop1
+                    srSetE /varName srValRef "__em3_rb"
+                }.
+    immu srType/u64Ty mkPrimType srTypeKind:primU64.
+    immu srExpr/findLast
+        srForEachE /elemTy
+            "__em3_el"
+            srValRef /varName
+            srBlockE
+                l/srExpr:
+                    srIfE
+                        srBinaryE u32:2535
+                            srValRef "__em3_el"
+                            srValRef "__em3_tg"
+                        srSetE "__em3_li" srValRef "__em3_ci"
+                        srNopE
+                    srSetE
+                        "__em3_ci"
+                        srBinaryE u32:2518
+                            srValRef "__em3_ci"
+                            srU64E u64:1
+                }.
+    immu srExpr/rebuildLast
+        srForEachE /elemTy
+            "__em3_el"
+            srValRef /varName
+            srBlockE
+                l/srExpr:
+                    srIfE
+                        srBinaryE u32:2536
+                            srValRef "__em3_ri"
+                            srValRef "__em3_li"
+                        /pushEl
+                        srNopE
+                    srSetE
+                        "__em3_ri"
+                        srBinaryE u32:2518
+                            srValRef "__em3_ri"
+                            srU64E u64:1
+                }.
+    srBlockE
+        l/srExpr:
+            srImmuE /elemTy "__em3_tg" /target
+            srLetE /u64Ty "__em3_ci" srU64E u64:0
+            srLetE /u64Ty
+                "__em3_li"
+                srUnaryE u32:2543 srValRef /varName
+            /findLast
+            srLetE /listTy "__em3_rb" srListE /elemTy l/srExpr: }
+            srLetE /u64Ty "__em3_ri" srU64E u64:0
+            /rebuildLast
+            srSetE /varName srValRef "__em3_rb"
+        }.
+
 : Returns `true` iff `p` is a `&mut` (`em3Sigil:mutRef`) parameter.
 : @dc l8590109798
 pub v/b/isMutParam em3Param/p
@@ -193,6 +306,66 @@ pub v/srType/mutFnRetType srType/baseRet l/em3Param/params
             case none: nop.
     srTupTy /all.
 
+: Rewrites early `return` statements inside a `&mut`-parameter routine
+: so they include the updated `&mut` values in the returned
+: value/tuple.
+: @dc l8590110080
+v/srExpr/rewriteMutRetExpr srExpr/e b/isVoid l/s/mutNames
+    immu u8/k field /e kind:.
+    if eq /k /ekReturn
+        if /isVoid
+            if eq len /mutNames } u64:1
+                match get /mutNames u64:0
+                    case some s/m0:
+                        immu srExpr/mr srValRef /m0.
+                        return srRetE l/srExpr: /mr }.
+                    case none: return /e.
+            let buf/srExpr/evs bufNew srExpr: len /mutNames.
+            foreach s/mn: /mutNames
+                bufPush /evs srValRef /mn.
+            immu srExpr/tv srTupNewE bufFreeze /evs.
+            return srRetE l/srExpr: /tv }.
+        let buf/srExpr/evs
+            bufNew srExpr: wrapAdd len /mutNames } u64:1.
+        match get field /e args: } u64:0
+            case some srExpr/rv: bufPush /evs /rv.
+            case none: nop.
+        foreach s/mn: /mutNames
+            bufPush /evs srValRef /mn.
+        immu srExpr/tv srTupNewE bufFreeze /evs.
+        return srRetE l/srExpr: /tv }.
+    if eq /k /ekBlock
+        let buf/srBlockItem/ns
+            bufNew srBlockItem: len field /e stmts:.
+        foreach srBlockItem/bi: field /e stmts:
+            match /bi
+                case expr srExpr/se:
+                    bufPush /ns
+                        srBlockItem:expr
+                            rewriteMutRetExpr /se /isVoid /mutNames.
+                else bufPush /ns /bi.
+        return with /e stmts: bufFreeze /ns.
+    if or eq /k /ekIf } or eq /k /ekWhile } eq /k /ekForEach
+        let buf/srExpr/na bufNew srExpr: len field /e args:.
+        foreach srExpr/a: field /e args:
+            bufPush /na rewriteMutRetExpr /a /isVoid /mutNames.
+        return with /e args: bufFreeze /na.
+    if eq /k /ekMatch
+        let buf/srExpr/na bufNew srExpr: len field /e args:.
+        foreach srExpr/a: field /e args:
+            bufPush /na rewriteMutRetExpr /a /isVoid /mutNames.
+        let buf/srMatchArm/arms bufNew srMatchArm: len field /e arms:.
+        foreach srMatchArm/arm: field /e arms:
+            bufPush /arms
+                with /arm body:
+                    rewriteMutRetExpr
+                        field /arm body:
+                        /isVoid
+                        /mutNames.
+        immu srExpr/e1 with /e args: bufFreeze /na.
+        return with /e1 arms: bufFreeze /arms.
+    /e.
+
 : Wraps a routine body with `let T/p /__in_p` bindings for `&mut`
 : parameters and trailing value/tuple write-back return.
 : @dc l8590109801
@@ -211,8 +384,10 @@ pub v/srExpr/wrapMutFnBody srType/baseRet l/em3Param/params
                     srValRef cat "__in_" /pnm.
     immu l/s/ms bufFreeze /mnames.
     if eq len /ms } u64:0 } return /body.
-    if isVoidSrType /baseRet
-        bufPush /stmts /body.
+    immu b/isV isVoidSrType /baseRet.
+    immu srExpr/rwBody rewriteMutRetExpr /body /isV /ms.
+    if /isV
+        bufPush /stmts /rwBody.
         if eq len /ms } u64:1
             match get /ms u64:0
                 case some s/m0: bufPush /stmts srValRef /m0.
@@ -223,7 +398,7 @@ pub v/srExpr/wrapMutFnBody srType/baseRet l/em3Param/params
                 bufPush /evs srValRef /mn.
             bufPush /stmts srTupNewE bufFreeze /evs.
         return srBlockE bufFreeze /stmts.
-    bufPush /stmts srImmuE /baseRet "__em3_wb_r" /body.
+    bufPush /stmts srImmuE /baseRet "__em3_wb_r" /rwBody.
     let buf/srExpr/evs bufNew srExpr: wrapAdd len /ms } u64:1.
     bufPush /evs srValRef "__em3_wb_r".
     foreach s/mn: /ms

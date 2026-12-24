@@ -24,16 +24,19 @@
 : (`std/formats/em3/lower_monomorph`).
 ns std/formats/em3/lower_monomorph.
 use std/dcs: cat }.
+use std/formats/em3/diag: em3Span }.
 use std/formats/em3/ast:
     em3Sym em3Type em3TypeKind em3BinaryTypeData em3FixedArrayData
     em3FnTypeParam em3FnTypeData em3GenericAppData em3GenericParam
     mkEm3Type
 }.
 use std/formats/em3/ast_expr:
-    em3Param em3CallArg em3CallData em3MethodCallData em3UnaryData
-    em3BinaryData em3NamedFieldData em3BindData em3IfData em3FnDecl
-    em3FieldDecl em3StructDecl em3VariantDecl em3EnumDecl em3Expr
-    em3ExprKind em3ModItem em3Module
+    em3Param em3CallArg em3CallData em3MethodCallData em3ListData
+    em3OptSomeData em3ResultCtorData em3UnaryData em3BinaryData
+    em3TypedOpData em3NamedFieldData em3PosFieldData em3AssignData
+    em3BindData em3IfData em3FnDecl em3FieldDecl em3StructDecl
+    em3VariantDecl em3EnumDecl em3Expr em3ExprKind em3ModItem
+    em3Module
 }.
 use std/formats/em3/lower_ir: symToS mangleEm3Type }.
 use std/formats/em3/lower_env: em3LowerEnv em3TypeEntry lookupType }.
@@ -398,7 +401,204 @@ pub v/result/em3EnumDecl/substEnumDecl em3LowerEnv/env em3EnumDecl/ed
             variants:
             bufFreeze /vs.
 
-: Specializes a generic [`em3FnDecl`] signature under `typeArgs`.
+: Substitutes an optional [`em3Type`] under `subs`.
+: @dc l8590110098
+v/result/option/em3Type/substOptType em3LowerEnv/env
+        l/em3TypeSubst/subs option/em3Type/opt
+    match /opt
+        case none: result/option/em3Type:ok option/em3Type:none.
+        case some em3Type/t:
+            immu em3Type/st substAndExpandType? /env /subs /t u32:0.
+            result/option/em3Type:ok option/em3Type:some /st.
+
+: Substitutes a 0-or-1-element boxed `l/em3Expr` under `subs`.
+: @dc l8590110099
+v/result/l/em3Expr/substExprBox em3LowerEnv/env l/em3TypeSubst/subs
+        l/em3Expr/bx u32/nd
+    let buf/em3Expr/out bufNew em3Expr: len /bx.
+    foreach em3Expr/e: /bx
+        bufPush /out substExprTypes? /env /subs /e /nd.
+    result/l/em3Expr:ok bufFreeze /out.
+
+: Substitutes call arguments under `subs`.
+: @dc l8590110100
+v/result/l/em3CallArg/substCallArgs em3LowerEnv/env
+        l/em3TypeSubst/subs l/em3CallArg/args u32/nd
+    let buf/em3CallArg/out bufNew em3CallArg: len /args.
+    foreach em3CallArg/a: /args
+        immu em3Expr/nv
+            substExprTypes? /env /subs field /a val: } /nd.
+        bufPush /out with /a val: /nv.
+    result/l/em3CallArg:ok bufFreeze /out.
+
+: Helper substituting generic type parameters in control/op
+: [`em3Expr`]s.
+: @dc l8590110419
+v/result/em3Expr/substExprTypesMore em3LowerEnv/env
+        l/em3TypeSubst/subs em3Expr/e u32/nd
+    immu em3Span/sp field /e span:.
+    match field /e kind:
+        case ifExpr em3IfData/id:
+            immu l/em3Expr/nc
+                substExprBox? /env /subs field /id condBox: } /nd.
+            immu l/em3Expr/nt
+                substExprBox? /env /subs field /id thenBox: } /nd.
+            immu l/em3Expr/nl
+                substExprBox? /env /subs field /id elseBox: } /nd.
+            result/em3Expr:ok
+                structNew em3Expr:
+                    kind:
+                        em3ExprKind:ifExpr
+                            with
+                                with
+                                    with /id condBox: /nc
+                                    thenBox:
+                                    /nt
+                                elseBox:
+                                /nl
+                    span: /sp
+                }.
+        case retExpr l/em3Expr/rb:
+            immu l/em3Expr/nr substExprBox? /env /subs /rb /nd.
+            result/em3Expr:ok
+                structNew em3Expr:
+                    kind: em3ExprKind:retExpr /nr
+                    span: /sp
+                }.
+        case unary em3UnaryData/ud:
+            immu l/em3Expr/no
+                substExprBox? /env /subs field /ud operandBox: } /nd.
+            result/em3Expr:ok
+                structNew em3Expr:
+                    kind: em3ExprKind:unary with /ud operandBox: /no
+                    span: /sp
+                }.
+        case binary em3BinaryData/bd:
+            immu l/em3Expr/nl
+                substExprBox? /env /subs field /bd lhsBox: } /nd.
+            immu l/em3Expr/nr
+                substExprBox? /env /subs field /bd rhsBox: } /nd.
+            result/em3Expr:ok
+                structNew em3Expr:
+                    kind:
+                        em3ExprKind:binary
+                            with with /bd lhsBox: /nl } rhsBox: /nr
+                    span: /sp
+                }.
+        case namedField em3NamedFieldData/nf:
+            immu l/em3Expr/nb
+                substExprBox? /env /subs field /nf baseBox: } /nd.
+            immu l/em3Expr/nv
+                substExprBox? /env /subs field /nf valBox: } /nd.
+            result/em3Expr:ok
+                structNew em3Expr:
+                    kind:
+                        em3ExprKind:namedField
+                            with with /nf baseBox: /nb } valBox: /nv
+                    span: /sp
+                }.
+        case assign em3AssignData/ad:
+            immu l/em3Expr/np
+                substExprBox? /env /subs field /ad placeBox: } /nd.
+            immu l/em3Expr/nr
+                substExprBox? /env /subs field /ad rhsBox: } /nd.
+            result/em3Expr:ok
+                structNew em3Expr:
+                    kind:
+                        em3ExprKind:assign
+                            with with /ad placeBox: /np } rhsBox: /nr
+                    span: /sp
+                }.
+        else result/em3Expr:ok /e.
+
+: Recursively substitutes generic type parameters inside an
+: [`em3Expr`].
+: @dc l8590110101
+pub v/result/em3Expr/substExprTypes em3LowerEnv/env
+        l/em3TypeSubst/subs em3Expr/e u32/depth
+    if gt /depth u32:64 } return result/em3Expr:err error:overflow.
+    immu u32/nd wrapAdd /depth u32:1.
+    immu em3Span/sp field /e span:.
+    match field /e kind:
+        case bind em3BindData/bd:
+            immu option/em3Type/nt
+                substOptType? /env /subs field /bd ty:.
+            immu l/em3Expr/ni
+                substExprBox? /env /subs field /bd initBox: } /nd.
+            result/em3Expr:ok
+                structNew em3Expr:
+                    kind:
+                        em3ExprKind:bind
+                            with with /bd ty: /nt } initBox: /ni
+                    span: /sp
+                }.
+        case block l/em3Expr/ss:
+            immu l/em3Expr/ns substExprBox? /env /subs /ss /nd.
+            result/em3Expr:ok
+                structNew em3Expr:
+                    kind: em3ExprKind:block /ns
+                    span: /sp
+                }.
+        case call em3CallData/cd:
+            let buf/em3Type/tas
+                bufNew em3Type: len field /cd typeArgs:.
+            foreach em3Type/ta: field /cd typeArgs:
+                bufPush /tas substAndExpandType? /env /subs /ta u32:0.
+            immu l/em3CallArg/nas
+                substCallArgs? /env /subs field /cd args: } /nd.
+            immu l/em3Expr/ncb
+                substExprBox? /env
+                    /subs
+                    field /cd calleeExprBox:
+                    /nd.
+            result/em3Expr:ok
+                structNew em3Expr:
+                    kind:
+                        em3ExprKind:call
+                            with
+                                with
+                                    with /cd calleeExprBox:
+                                        /ncb
+                                    typeArgs:
+                                    bufFreeze /tas
+                                args:
+                                /nas
+                    span: /sp
+                }.
+        case methodCall em3MethodCallData/mc:
+            immu l/em3Expr/nrv
+                substExprBox? /env /subs field /mc recvBox: } /nd.
+            immu l/em3CallArg/nas
+                substCallArgs? /env /subs field /mc args: } /nd.
+            result/em3Expr:ok
+                structNew em3Expr:
+                    kind:
+                        em3ExprKind:methodCall
+                            with with /mc recvBox: /nrv } args: /nas
+                    span: /sp
+                }.
+        case typedOp em3TypedOpData/to:
+            immu l/em3Expr/ne
+                substExprBox? /env /subs field /to exprBox: } /nd.
+            immu em3Type/nt
+                substAndExpandType? /env
+                    /subs
+                    field /to targetType:
+                    u32:0.
+            result/em3Expr:ok
+                structNew em3Expr:
+                    kind:
+                        em3ExprKind:typedOp
+                            with
+                                with /to exprBox: /ne
+                                targetType:
+                                /nt
+                    span: /sp
+                }.
+        else substExprTypesMore /env /subs /e /nd.
+
+: Specializes a generic [`em3FnDecl`] signature and body under
+: `typeArgs`.
 : @dc l8590109942
 pub v/result/em3FnDecl/substFnDeclSig em3LowerEnv/env em3FnDecl/fd
         l/em3Type/typeArgs
@@ -411,11 +611,16 @@ pub v/result/em3FnDecl/substFnDeclSig em3LowerEnv/env em3FnDecl/fd
         bufPush /ps with /p ty: /nt.
     immu em3Type/nr
         substAndExpandType? /env /subs field /fd retType: } u32:0.
+    immu l/em3Expr/nb
+        substExprBox? /env /subs field /fd bodyBox: } u32:0.
     result/em3FnDecl:ok
         with
             with
-                with /fd generics: l/em3GenericParam: }
-                params:
-                bufFreeze /ps
-            retType:
-            /nr.
+                with
+                    with /fd generics: l/em3GenericParam: }
+                    params:
+                    bufFreeze /ps
+                retType:
+                /nr
+            bodyBox:
+            /nb.

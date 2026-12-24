@@ -60,8 +60,8 @@ pub v/result/srExpr/lowerIntLit em3IntLit/il option/em3Type/expTy
                 case some em3Type/et:
                     match field /et kind:
                         case primDc dc/ef: dcFormatId /ef.
-                        else u32:213.
-                case none: u32:213.
+                        else u32:199.
+                case none: u32:199.
     if eq /fid u32:203
         immu u8/u conv? u8: /v.
         return

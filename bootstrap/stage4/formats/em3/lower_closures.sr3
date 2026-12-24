@@ -25,17 +25,20 @@
 ns std/formats/em3/lower_closures.
 use std/dcs: cat }.
 use std/formats/stager/ast:
-    srComment srType srParam srEnumVarDecl srMatchArm srEnumDecl
-    srRoutineDecl srTopDecl srTestBlock srExpr
+    srComment srType srParam srFieldDecl srEnumVarDecl srMatchArm
+    srNamedStructDecl srEnumDecl srRoutineDecl srTopDecl srTestBlock
+    srExpr
 }.
-use std/formats/em3/ast: em3Sym em3Sigil }.
+use std/formats/em3/ast: em3Sym em3Sigil em3Type }.
 use std/formats/em3/ast_expr:
     em3Param em3CallArg em3CallData em3MethodCallData em3UnaryData
     em3BinaryData em3NamedFieldData em3AssignData em3BindData
-    em3IfData em3ClosureData em3Expr em3ExprKind
+    em3IfData em3ClosureData em3FnDecl em3Expr em3ExprKind em3ModItem
+    em3Module
 }.
 use std/formats/em3/lower_ir:
     zeroSrSpan symToS srStructTy srValRef srCallE srMatchE
+    mangleEm3Type lowerEm3Type
 }.
 
 : One local binding visibility entry used to enforce snapshot-only
@@ -201,6 +204,280 @@ pub v/result/b/verifySnapshotOnlyCaptures
                         /e.
             result/b:ok true.
         else result/b:ok true.
+
+: Computes the canonical signature key `Fn_<P0>_..._r_<Ret>` for a
+: closure literal.
+: @dc l8590110081
+pub v/s/mangleClosureSig em3ClosureData/cl
+    let s/acc "Fn".
+    foreach em3Param/p: field /cl params:
+        set /acc cat /acc cat "_" mangleEm3Type field /p ty:.
+    cat /acc cat "_r_" mangleEm3Type field /cl retType:.
+
+: Collects deduplicated free captured immutable locals referenced
+: inside
+: `body`.
+: @dc l8590110082
+pub v/l/em3LocalCapInfo/collectFreeCaptures
+        l/em3LocalCapInfo/outerLocals l/s/boundParams em3Expr/body
+        l/em3LocalCapInfo/acc
+    let l/em3LocalCapInfo/out /acc.
+    match field /body kind:
+        case valRef em3Sym/sym:
+            immu s/nm symToS /sym.
+            if sContains /boundParams /nm } return /out.
+            if isSome lookupLocalCap /out /nm } } return /out.
+            match lookupLocalCap /outerLocals /nm
+                case some em3LocalCapInfo/lc:
+                    return concat /out l/em3LocalCapInfo: /lc }.
+                case none: return /out.
+        case unary em3UnaryData/ud:
+            foreach em3Expr/e: field /ud operandBox:
+                set /out
+                    collectFreeCaptures /outerLocals
+                        /boundParams
+                        /e
+                        /out.
+        case binary em3BinaryData/bd:
+            foreach em3Expr/e: field /bd lhsBox:
+                set /out
+                    collectFreeCaptures /outerLocals
+                        /boundParams
+                        /e
+                        /out.
+            foreach em3Expr/e: field /bd rhsBox:
+                set /out
+                    collectFreeCaptures /outerLocals
+                        /boundParams
+                        /e
+                        /out.
+        case call em3CallData/cd:
+            foreach em3Expr/e: field /cd calleeExprBox:
+                set /out
+                    collectFreeCaptures /outerLocals
+                        /boundParams
+                        /e
+                        /out.
+            foreach em3CallArg/a: field /cd args:
+                set /out
+                    collectFreeCaptures /outerLocals
+                        /boundParams
+                        field /a val:
+                        /out.
+        case methodCall em3MethodCallData/mc:
+            foreach em3Expr/e: field /mc recvBox:
+                set /out
+                    collectFreeCaptures /outerLocals
+                        /boundParams
+                        /e
+                        /out.
+            foreach em3CallArg/a: field /mc args:
+                set /out
+                    collectFreeCaptures /outerLocals
+                        /boundParams
+                        field /a val:
+                        /out.
+        case namedField em3NamedFieldData/nf:
+            foreach em3Expr/e: field /nf baseBox:
+                set /out
+                    collectFreeCaptures /outerLocals
+                        /boundParams
+                        /e
+                        /out.
+            foreach em3Expr/e: field /nf valBox:
+                set /out
+                    collectFreeCaptures /outerLocals
+                        /boundParams
+                        /e
+                        /out.
+        case ifExpr em3IfData/id:
+            foreach em3Expr/e: field /id condBox:
+                set /out
+                    collectFreeCaptures /outerLocals
+                        /boundParams
+                        /e
+                        /out.
+            foreach em3Expr/e: field /id thenBox:
+                set /out
+                    collectFreeCaptures /outerLocals
+                        /boundParams
+                        /e
+                        /out.
+            foreach em3Expr/e: field /id elseBox:
+                set /out
+                    collectFreeCaptures /outerLocals
+                        /boundParams
+                        /e
+                        /out.
+        case block l/em3Expr/ss:
+            let l/s/curBp /boundParams.
+            foreach em3Expr/st: /ss
+                match field /st kind:
+                    case bind em3BindData/bd:
+                        foreach em3Expr/ie: field /bd initBox:
+                            set /out
+                                collectFreeCaptures /outerLocals
+                                    /curBp
+                                    /ie
+                                    /out.
+                        match field /bd name:
+                            case some dcs/bn:
+                                immu s/sbn sFromDcs /bn.
+                                set /curBp concat /curBp l/s: /sbn }.
+                            case none: nop.
+                    else
+                        set /out
+                            collectFreeCaptures /outerLocals
+                                /curBp
+                                /st
+                                /out.
+        case retExpr l/em3Expr/rb:
+            foreach em3Expr/e: /rb
+                set /out
+                    collectFreeCaptures /outerLocals
+                        /boundParams
+                        /e
+                        /out.
+        else nop.
+    /out.
+
+: Computes a deterministic variant name `C_<sig>__<p0>_...__<c0>_...`
+: for a closure literal.
+: @dc l8590110083
+pub v/s/mangleClosureVar em3ClosureData/cl l/em3LocalCapInfo/caps
+    let s/acc cat "C_" mangleClosureSig /cl.
+    foreach em3Param/p: field /cl params:
+        set /acc cat /acc cat "_" sFromDcs field /p name:.
+    foreach em3LocalCapInfo/c: /caps
+        set /acc cat /acc cat "__" field /c name:.
+    /acc.
+
+: One collected closure literal site in a module.
+: @dc l8590110076
+pub struct em3ClosureSite:
+    : @dc l8590110084
+    s/sigName.
+    : @dc l8590110085
+    s/varName.
+    : @dc l8590110086
+    em3ClosureData/cl.
+    : @dc l8590110088
+    l/em3LocalCapInfo/caps.
+
+: Collects closure literal sites inside an [`em3Expr`] given outer
+: locals.
+: @dc l8590110089
+pub v/l/em3ClosureSite/collectExprClosures l/em3LocalCapInfo/locals
+        em3Expr/e l/em3ClosureSite/acc
+    let l/em3ClosureSite/out /acc.
+    match field /e kind:
+        case closure em3ClosureData/cl:
+            let buf/s/bp bufNew s: len field /cl params:.
+            foreach em3Param/p: field /cl params:
+                bufPush /bp sFromDcs field /p name:.
+            immu l/s/bps bufFreeze /bp.
+            immu l/em3LocalCapInfo/caps
+                match get field /cl bodyBox: } u64:0
+                    case some em3Expr/cb:
+                        collectFreeCaptures /locals
+                            /bps
+                            /cb
+                            l/em3LocalCapInfo: }.
+                    case none: l/em3LocalCapInfo: }.
+            immu s/sig mangleClosureSig /cl.
+            immu s/vn mangleClosureVar /cl /caps.
+            let b/seen false.
+            foreach em3ClosureSite/cs: /out
+                if eq field /cs varName: } /vn } set /seen true.
+            if not /seen
+                set /out
+                    concat /out
+                        l/em3ClosureSite:
+                            structNew em3ClosureSite:
+                                sigName: /sig
+                                varName: /vn
+                                cl: /cl
+                                caps: /caps
+                            }
+                        }.
+        case block l/em3Expr/ss:
+            let l/em3LocalCapInfo/cur /locals.
+            foreach em3Expr/st: /ss
+                match field /st kind:
+                    case bind em3BindData/bd:
+                        foreach em3Expr/ie: field /bd initBox:
+                            set /out
+                                collectExprClosures /cur /ie /out.
+                        match field /bd name:
+                            case some dcs/bn:
+                                immu option/srType/stTy
+                                    match field /bd ty:
+                                        case some em3Type/t:
+                                            option/srType:some
+                                                lowerEm3Type /t.
+                                        case none: option/srType:none.
+                                set /cur
+                                    concat /cur
+                                        l/em3LocalCapInfo:
+                                            structNew em3LocalCapInfo:
+                                                name: sFromDcs /bn
+                                                isMut:
+                                                    field /bd isMut:
+                                                isBorrow: false
+                                                srTy: /stTy
+                                                tyName: ""
+                                            }
+                                        }.
+                            case none: nop.
+                    else set /out collectExprClosures /cur /st /out.
+        case ifExpr em3IfData/id:
+            foreach em3Expr/x: field /id condBox:
+                set /out collectExprClosures /locals /x /out.
+            foreach em3Expr/x: field /id thenBox:
+                set /out collectExprClosures /locals /x /out.
+            foreach em3Expr/x: field /id elseBox:
+                set /out collectExprClosures /locals /x /out.
+        case call em3CallData/cd:
+            foreach em3CallArg/a: field /cd args:
+                set /out
+                    collectExprClosures /locals field /a val: } /out.
+        case retExpr l/em3Expr/rb:
+            foreach em3Expr/x: /rb
+                set /out collectExprClosures /locals /x /out.
+        else nop.
+    /out.
+
+: Synthesizes the environment `struct __Em3Env_<varName>` for a
+: capturing
+: closure.
+: @dc l8590110090
+pub v/srTopDecl/emitClosureEnvStruct s/varName l/em3LocalCapInfo/caps
+    let buf/srFieldDecl/fs bufNew srFieldDecl: len /caps.
+    foreach em3LocalCapInfo/c: /caps
+        immu srType/ct
+            match field /c srTy:
+                case some srType/t: /t.
+                case none: srStructTy "void".
+        bufPush /fs
+            structNew srFieldDecl:
+                ty: /ct
+                dcId: option/dc:none
+                name: field /c name:
+                commentsBefore: l/srComment: }
+                span: zeroSrSpan
+            }.
+    srTopDecl:namedStruct
+        structNew srNamedStructDecl:
+            isPub: false
+            pubDcSyntax: false
+            isSlInternal: false
+            dcId: option/dc:none
+            name: cat "__Em3Env_" /varName
+            fields: bufFreeze /fs
+            inlineBody: false
+            commentsBefore: l/srComment: }
+            span: zeroSrSpan
+        }.
 
 : One defunctionalized closure variant in a per-signature StageR
 : `enum __Em3Fn_<sig>` + tail-call dispatcher.

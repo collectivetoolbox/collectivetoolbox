@@ -218,7 +218,7 @@ v/l/dc/putPrimType dc/d
     immu u32/fid dcFormatId /d.
     if ne /fid u32:4294967295
         if eq /fid u32:484
-            bufExtend /out putAsc b"bool".
+            bufExtend /out putAsc b"s".
         elif eq /fid u32:203
             bufExtend /out putAsc b"u8".
         elif eq /fid u32:204
@@ -244,7 +244,7 @@ v/l/dc/putPrimType dc/d
         elif eq /fid u32:345
             bufExtend /out putAsc b"rat".
         elif eq /fid u32:1424
-            bufExtend /out putAsc b"s".
+            bufExtend /out putAsc b"bool".
         elif eq /fid u32:1425
             bufExtend /out putAsc b"void".
         elif eq /fid u32:1426

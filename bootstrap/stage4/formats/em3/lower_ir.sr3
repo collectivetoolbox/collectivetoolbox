@@ -120,7 +120,10 @@ pub v/srExpr/srIntE int/v
 : Constructs a Dcts `s` string literal `srExpr`.
 : @dc l8590099633
 pub v/srExpr/srStrE s/v
-    with mkBaseExpr /ekDctsString zeroSrSpan } } strVal: /v.
+    with
+        mkBaseExpr /ekDctsString zeroSrSpan
+        dcsVal:
+        conv l/dc: dcsFromS /v.
 
 : Constructs a `b"..."` bytes literal `srExpr`.
 : @dc l8590099634
@@ -130,7 +133,7 @@ pub v/srExpr/srBytesE l/u8/v
 : Constructs a `dc:<shorthand>` literal `srExpr`.
 : @dc l8590099635
 pub v/srExpr/srDcE dc/v
-    with mkBaseExpr /ekDcLit zeroSrSpan } } optDc: option/dc:some /v.
+    with mkBaseExpr /ekDcLit zeroSrSpan } } dcsVal: l/dc: /v }.
 
 : Constructs a variable reference `/name` `srExpr`.
 : @dc l8590099636
@@ -437,7 +440,7 @@ pub v/s/mangleEm3Type em3Type/ty
     match field /ty kind:
         case primDc dc/f:
             immu u32/fid dcFormatId /f.
-            if eq /fid u32:182 } return "b".
+            if eq /fid u32:1424 } return "b".
             if eq /fid u32:203 } return "u8".
             if eq /fid u32:204 } return "i8".
             if eq /fid u32:205 } return "u16".
@@ -448,13 +451,13 @@ pub v/s/mangleEm3Type em3Type/ty
             if eq /fid u32:210 } return "i64".
             if eq /fid u32:211 } return "u128".
             if eq /fid u32:212 } return "i128".
-            if eq /fid u32:213 } return "int".
+            if eq /fid u32:199 } return "int".
             if eq /fid u32:345 } return "rat".
+            if eq /fid u32:484 } return "s".
             if eq /fid u32:1425 } return "void".
             if eq /fid u32:1426 } return "never".
-            if eq /fid u32:265 } return "dcs".
             immu u32/sid dcShortId /f.
-            if eq /sid u32:275 } return "s".
+            if eq /sid u32:275 } return "dcs".
             if eq /sid u32:276 } return "dc".
             if eq /sid u32:2676 } return "err".
             if eq /sid u32:2684 } return "node".
@@ -517,7 +520,7 @@ pub v/srType/lowerEm3Type em3Type/ty
     match field /ty kind:
         case primDc dc/f:
             immu u32/fid dcFormatId /f.
-            if eq /fid u32:182 } return mkPrimType srTypeKind:primB.
+            if eq /fid u32:1424 } return mkPrimType srTypeKind:primB.
             if eq /fid u32:203 } return mkPrimType srTypeKind:primU8.
             if eq /fid u32:204 } return srNominalTy "__Em3I8".
             if eq /fid u32:205 } return srNominalTy "__Em3U16".
@@ -530,15 +533,15 @@ pub v/srType/lowerEm3Type em3Type/ty
                 return mkPrimType srTypeKind:primU128.
             if eq /fid u32:212
                 return mkPrimType srTypeKind:primI128.
-            if eq /fid u32:213 } return mkPrimType srTypeKind:primInt.
+            if eq /fid u32:199 } return mkPrimType srTypeKind:primInt.
             if eq /fid u32:345 } return mkPrimType srTypeKind:primRat.
+            if eq /fid u32:484 } return mkPrimType srTypeKind:primS.
             if eq /fid u32:1425
                 return mkPrimType srTypeKind:primVoid.
             if eq /fid u32:1426
                 return mkPrimType srTypeKind:primNever.
-            if eq /fid u32:265 } return mkPrimType srTypeKind:primDcs.
             immu u32/sid dcShortId /f.
-            if eq /sid u32:275 } return mkPrimType srTypeKind:primS.
+            if eq /sid u32:275 } return mkPrimType srTypeKind:primDcs.
             if eq /sid u32:276 } return mkPrimType srTypeKind:primDc.
             if eq /sid u32:2676
                 return mkPrimType srTypeKind:primError.
@@ -609,6 +612,214 @@ v/l/s/em3CoreErrNames
         "capabilityDenied"
     }.
 
+: Synthesizes `v/dcs/__em3_frame_subdoc dcs/inner` wrapping `inner` in
+: `Dc 1989`..`Dc 1990`.
+: @dc l8590110095
+v/srTopDecl/mkEm3FrameSubdocDecl
+    immu srType/dcsTy mkPrimType srTypeKind:primDcs.
+    immu srType/dcTy mkPrimType srTypeKind:primDc.
+    immu srType/lDcTy mkUnaryType srTypeKind:list } /dcTy.
+    immu srExpr/d1989 srDcE dcShort u32:1989.
+    immu srExpr/d1990 srDcE dcShort u32:1990.
+    immu srExpr/openL srListE /dcTy l/srExpr: /d1989 }.
+    immu srExpr/closeL srListE /dcTy l/srExpr: /d1990 }.
+    immu srExpr/mid srConvE /lDcTy srValRef "inner".
+    immu srExpr/catAll
+        srBinaryE u32:2546 srBinaryE u32:2546 /openL /mid } /closeL.
+    immu srExpr/resBody srConvE /dcsTy /catAll.
+    srTopDecl:routine
+        structNew srRoutineDecl:
+            isPub: false
+            pubDcSyntax: false
+            isSlInternal: false
+            dcId: option/dc:none
+            returnType: /dcsTy
+            name: "__em3_frame_subdoc"
+            params:
+                l/srParam:
+                    structNew srParam:
+                        ty: /dcsTy
+                        name: "inner"
+                        span: zeroSrSpan
+                    }
+                }
+            isSlurpy: false
+            tests: l/srTestBlock: }
+            bodyBox: l/srExpr: /resBody }
+            inlineBody: false
+            commentsBefore: l/srComment: }
+            span: zeroSrSpan
+        }.
+
+: Synthesizes `v/result/int/__em3_exact_div int/a int/b` failing with
+: `divisionByZero` or `invalidDomain` on remainder != 0.
+: @dc l8590110096
+v/srTopDecl/mkEm3ExactDivDecl
+    immu srType/intTy mkPrimType srTypeKind:primInt.
+    immu srType/resTy mkUnaryType srTypeKind:result } /intTy.
+    immu srExpr/errDiv0
+        with
+            with
+                mkBaseExpr /ekResultErr zeroSrSpan
+                types:
+                l/srType: /intTy }
+            args:
+            l/srExpr:
+                with
+                    mkBaseExpr /ekErrorTag zeroSrSpan
+                    strVal:
+                    "divisionByZero"
+            }.
+    immu srExpr/errInex
+        with
+            with
+                mkBaseExpr /ekResultErr zeroSrSpan
+                types:
+                l/srType: /intTy }
+            args:
+            l/srExpr:
+                with
+                    mkBaseExpr /ekErrorTag zeroSrSpan
+                    strVal:
+                    "outOfBounds"
+            }.
+    immu srExpr/divCall
+        srBinaryE u32:2556 srValRef "a" } srValRef "b".
+    immu srExpr/okQ
+        with
+            with
+                mkBaseExpr /ekResultOk zeroSrSpan
+                types:
+                l/srType: /intTy }
+            args:
+            l/srExpr:
+                with
+                    mkBaseExpr /ekPropagate zeroSrSpan
+                    args:
+                    l/srExpr: /divCall }
+            }.
+    immu srExpr/modCall
+        srBinaryE u32:2557 srValRef "a" } srValRef "b".
+    immu srExpr/remCheck
+        srIfE
+            srBinaryE u32:2536
+                with
+                    mkBaseExpr /ekPropagate zeroSrSpan
+                    args:
+                    l/srExpr: /modCall }
+                srIntE int:0
+            /errInex
+            /okQ.
+    immu srExpr/body
+        srIfE
+            srBinaryE u32:2535 srValRef "b" } srIntE int:0
+            /errDiv0
+            /remCheck.
+    immu srParam/pa
+        structNew srParam: ty: /intTy name: "a" span: zeroSrSpan } }.
+    immu srParam/pb
+        structNew srParam: ty: /intTy name: "b" span: zeroSrSpan } }.
+    srTopDecl:routine
+        structNew srRoutineDecl:
+            isPub: false
+            pubDcSyntax: false
+            isSlInternal: false
+            dcId: option/dc:none
+            returnType: /resTy
+            name: "__em3_exact_div"
+            params: l/srParam: /pa /pb }
+            isSlurpy: false
+            tests: l/srTestBlock: }
+            bodyBox: l/srExpr: /body }
+            inlineBody: false
+            commentsBefore: l/srComment: }
+            span: zeroSrSpan
+        }.
+
+: Synthesizes `v/result/int/__em3_pow int/base int/exp` using binary
+: exponentiation (`exp < 0` -> `error:invalidDomain`).
+: @dc l8590110097
+v/srTopDecl/mkEm3PowDecl
+    immu srType/intTy mkPrimType srTypeKind:primInt.
+    immu srType/resTy mkUnaryType srTypeKind:result } /intTy.
+    immu srExpr/errNeg
+        with
+            with
+                mkBaseExpr /ekResultErr zeroSrSpan
+                types:
+                l/srType: /intTy }
+            args:
+            l/srExpr:
+                with
+                    mkBaseExpr /ekErrorTag zeroSrSpan
+                    strVal:
+                    "outOfBounds"
+            }.
+    immu srExpr/loopBody
+        srBlockE
+            l/srExpr:
+                srSetE
+                    "acc"
+                    srBinaryE u32:2555
+                        srValRef "acc"
+                        srValRef "base"
+                srSetE
+                    "e"
+                    srBinaryE u32:2554 srValRef "e" } srIntE int:1
+            }.
+    immu srExpr/accRef srValRef "acc".
+    immu srExpr/okAcc
+        with
+            with
+                mkBaseExpr /ekResultOk zeroSrSpan
+                types:
+                l/srType: /intTy }
+            args:
+            l/srExpr: /accRef }.
+    immu srExpr/posBody
+        srBlockE
+            l/srExpr:
+                srLetE /intTy "acc" srIntE int:1
+                srLetE /intTy "e" srValRef "exp"
+                srWhileE
+                    srBinaryE u32:2539 srValRef "e" } srIntE int:0
+                    /loopBody
+                /okAcc
+            }.
+    immu srExpr/body
+        srIfE
+            srBinaryE u32:2537 srValRef "exp" } srIntE int:0
+            /errNeg
+            /posBody.
+    immu srParam/pbase
+        structNew srParam:
+            ty: /intTy
+            name: "base"
+            span: zeroSrSpan
+        }.
+    immu srParam/pexp
+        structNew srParam:
+            ty: /intTy
+            name: "exp"
+            span: zeroSrSpan
+        }.
+    srTopDecl:routine
+        structNew srRoutineDecl:
+            isPub: false
+            pubDcSyntax: false
+            isSlInternal: false
+            dcId: option/dc:none
+            returnType: /resTy
+            name: "__em3_pow"
+            params: l/srParam: /pbase /pexp }
+            isSlurpy: false
+            tests: l/srTestBlock: }
+            bodyBox: l/srExpr: /body }
+            inlineBody: false
+            commentsBefore: l/srComment: }
+            span: zeroSrSpan
+        }.
+
 : Emits the synthesized `__Em3CoreError` prelude declaration list.
 : @dc l8590107631
 pub v/l/srTopDecl/emitEm3PreludeDecls
@@ -640,6 +851,9 @@ pub v/l/srTopDecl/emitEm3PreludeDecls
         mkEm3Brand "__Em3U16" srTypeKind:primU32
         mkEm3Brand "__Em3I16" srTypeKind:primI32
         /errDecl
+        mkEm3FrameSubdocDecl
+        mkEm3ExactDivDecl
+        mkEm3PowDecl
     }.
 
 : Maps a core EM3 error Short Dc (`Dc 1991..2003`) to its variant

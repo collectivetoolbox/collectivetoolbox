@@ -50,7 +50,7 @@ use ctb_formats_dcstring::syntax::{
     SyntaxRuleResolver, default_syntax_resolver,
 };
 use ctb_formats_dcstring::{DcChar, DcMstring, DcShorthand};
-use ctb_runtime::ExecutionContext;
+use ctb_runtime::{ExecutionContext, WasmReplayLog};
 
 static GATE_TEST_LOCK: Mutex<()> = Mutex::new(());
 
@@ -497,6 +497,229 @@ fn test_g6_g8_core_a2_b1_b2_b3_generics_mut_writeback_impl_defer() -> Result<()>
         ensure!(
             out_auto == out_tiny,
             "Gate G10: Auto vs ForceTinyWasm diverged on Core B1/B2/B3 program"
+        );
+
+        Ok(())
+    })
+}
+
+#[ctb_utilities::ctb_test]
+fn test_g7_g8_core_b3_closures_remove_and_early_return_mut() -> Result<()> {
+    let _serial_guard = GATE_TEST_LOCK
+        .lock()
+        .map_err(|e| anyhow::anyhow!("GATE_TEST_LOCK poisoned: {e}"))?;
+    ctb_wasm_substitutes::ensure_registered();
+
+    with_stager_host_bridge_forbidden_for_test(|| {
+        let pass1_dc = DcChar::from_long(PASS1_COMPILE_DCS_ID);
+        let f1685_dc = DcChar::from_format(1685);
+
+        // Exercises:
+        // - Core B1: generic `impl/<T> Box/<T>` method (`$b.get()`)
+        // - Core B2: early `return;` inside `&mut` parameter routine
+        // - Core B3: first-class snapshot closure capturing `immu` local + indirect `$f(...)` call
+        // - Core A2: CoW `.removeFirst` list mutator
+        let prog_em3 = concat!(
+            "@EM3Syntax(Strict 3.0)\n",
+            "ns app/em3_g7_g8_closures;\n",
+            "struct Box/<T> {\n",
+            "    T v;\n",
+            "}\n",
+            "impl/<T> Box/<T> {\n",
+            "    fn get(Box/<T> $self): T {\n",
+            "        $self.v;\n",
+            "    }\n",
+            "}\n",
+            "fn maybeAppend(u8[] &mut dst, u8[] $s, bool $doIt): void {\n",
+            "    if (!$doIt) {\n",
+            "        return;\n",
+            "    }\n",
+            "    (&mut dst).append($s);\n",
+            "}\n",
+            "pub fn step(u8[] $input): u8[] {\n",
+            "    immu Box/<u8[]> $b = Box/<u8[]>(v: $input);\n",
+            "    immu u8[] $pfx = b\"cl:\";\n",
+            "    immu fn(u8[]): u8[] $f = (u8[] $x): u8[] => {\n",
+            "        let u8[] $r = $pfx;\n",
+            "        (&mut r).append($x);\n",
+            "        $r;\n",
+            "    };\n",
+            "    let u8[] $out = $f($b.get());\n",
+            "    maybeAppend(&mut out, b\"NO\", false);\n",
+            "    maybeAppend(&mut out, b\"!\", true);\n",
+            "    (&mut out).removeFirst(58_u8);\n",
+            "    $out;\n",
+            "}\n",
+        );
+
+        let em3_toks = run_dcs_routine(pass1_dc, &chars_from_ascii(prog_em3))?;
+        let raw_toks: Vec<DcChar> = em3_toks.to_dc_string()?.chars().collect();
+        ensure!(
+            raw_toks.first().copied() == Some(DcChar::from_short(2243)),
+            "Gate G7/G8: Pass 1 failed on Core B3 closure/generic-impl module"
+        );
+
+        let sr3_doc = run_dcs_routine(f1685_dc, &raw_toks)?;
+        let sr3_toks: Vec<DcChar> = sr3_doc.to_dc_string()?.chars().collect();
+        ensure!(
+            sr3_toks.first().copied() == Some(DcChar::from_short(2221)),
+            "Gate G7/G8: f1685 failed on Core B3 closure/generic-impl module"
+        );
+
+        let prog_in = dcs_from_ascii("ok");
+        let out_auto = compile_and_run_lowered_stager_tokens(
+            &sr3_toks,
+            &prog_in,
+            DcWasmExecutionBackend::Auto,
+        )?;
+        let out_tiny = compile_and_run_lowered_stager_tokens(
+            &sr3_toks,
+            &prog_in,
+            DcWasmExecutionBackend::ForceTinyWasm,
+        )?;
+        // "cl:" + "ok" + "!" with first ':' (ASCII 58) removed -> "clok!"
+        ensure!(
+            out_auto == dcs_from_ascii("clok!"),
+            "Gate G7/G8: unexpected runtime output: {out_auto:?}"
+        );
+        ensure!(
+            out_auto == out_tiny,
+            "Gate G10: Auto vs ForceTinyWasm diverged on Core B3 closure program"
+        );
+
+        Ok(())
+    })
+}
+
+#[ctb_utilities::ctb_test]
+fn test_g10_wasm_replay_log_v4_and_pin_invariance() -> Result<()> {
+    let _serial_guard = GATE_TEST_LOCK
+        .lock()
+        .map_err(|e| anyhow::anyhow!("GATE_TEST_LOCK poisoned: {e}"))?;
+    ctb_wasm_substitutes::ensure_registered();
+
+    with_stager_host_bridge_forbidden_for_test(|| {
+        let resolver = default_syntax_resolver();
+        let sg = resolver
+            .seed_graph()
+            .context("Missing SeedGraphIndex on default resolver")?;
+        let watermark = sg
+            .raw_watermark_at(None)
+            .context("Missing System graph watermark")?;
+        let pass1_dc = DcChar::from_long(PASS1_COMPILE_DCS_ID);
+        let f1685_dc = DcChar::from_format(1685);
+
+        let pinned_em3 = format!(
+            "@pin(641: l{watermark})\n\
+             @EM3Syntax(Strict 3.0)\n\
+             ns app/em3_g10_pin;\n\
+             pub fn step(u8[] $input): u8[] {{\n\
+                 let u8[] $out = b\"pin:\";\n\
+                 (&mut out).append($input);\n\
+                 $out;\n\
+             }}\n"
+        );
+        let em3_toks =
+            run_dcs_routine(pass1_dc, &chars_from_ascii(&pinned_em3))?;
+        let raw_toks: Vec<DcChar> = em3_toks.to_dc_string()?.chars().collect();
+        ensure!(
+            raw_toks.first().copied() == Some(DcChar::from_short(1965)),
+            "Gate G10: Pass 1 must preserve leading @pin (Dc 1965)"
+        );
+
+        let sr3_doc = run_dcs_routine(f1685_dc, &raw_toks)?;
+        let sr3_toks: Vec<DcChar> = sr3_doc.to_dc_string()?.chars().collect();
+        ensure!(
+            sr3_toks.first().copied() == Some(DcChar::from_short(1965)),
+            "Gate G10: f1685 must preserve leading @pin (Dc 1965)"
+        );
+        // Strip leading Dc 1965..1966 pin frame before feeding StageR 3 module
+        // to Dc 2608, then run & record WasmReplayLog v4 (Dc 1943..1944).
+        let mod_start = sr3_toks
+            .iter()
+            .position(|c| *c == DcChar::from_short(2221))
+            .context("Missing Dc 2221 after leading @pin frame")?;
+        let mod_toks = &sr3_toks[mod_start..];
+        let mut call = Vec::with_capacity(mod_toks.len() + 8);
+        call.push(DC_CONVERT_DC_STRING_TO_WASM);
+        call.push(DC_BEGIN_LITERAL);
+        call.push(DC_BEGIN_TYPE_DEF);
+        call.push(DC_TYPE_STRING);
+        call.push(DC_END_TYPE_DEF);
+        for &tok in mod_toks {
+            if tok == DC_ESCAPE
+                || tok == DC_BEGIN_LITERAL
+                || tok == DC_END_LITERAL
+            {
+                call.push(DC_ESCAPE);
+            }
+            call.push(tok);
+        }
+        call.push(DC_END_LITERAL);
+        let wasm_doc =
+            run_graph_stager_dc_2608_with_quota(&call, resolver.as_ref(), None)?
+                .context("Dc 2608 returned None for pinned EM3 module")?;
+        let wasm_bytes =
+            dcmstring_to_wasm_with_resolver(&wasm_doc, resolver.as_ref())?;
+
+        let prog_in = dcs_from_ascii("ok");
+        let mut live_session =
+            DcWasmSession::from_wasm_bytes_with_limits_and_backend(
+                &wasm_bytes,
+                &prog_in,
+                Some(watermark),
+                DcWasmResourceLimits::default(),
+                DcWasmExecutionBackend::ForceTinyWasm,
+            )?;
+        let mut live_ctx = ExecutionContext::new(false);
+        let live_trace = live_ctx
+            .execute_wasm_session_default_with_resolver_and_trace(
+                &mut live_session,
+                &prog_in,
+                resolver.as_ref(),
+            )?;
+        ensure!(
+            live_trace.result.output == dcs_from_ascii("pin:ok"),
+            "Gate G10: unexpected live output: {:?}",
+            live_trace.result.output
+        );
+
+        let replay_log = WasmReplayLog::from_execution(
+            &prog_in,
+            Some(watermark),
+            DcWasmResourceLimits::default().max_instructions_per_step,
+            &live_trace,
+        )?;
+        let log_dc = replay_log.to_dc_document()?;
+        let log_chars: Vec<DcChar> = log_dc.to_dc_string()?.chars().collect();
+        ensure!(
+            log_chars.first().copied() == Some(DcChar::from_short(1943))
+                && log_chars.last().copied() == Some(DcChar::from_short(1944)),
+            "Gate G10: WasmReplayLog must encode as Dc 1943..1944"
+        );
+        let decoded_log = WasmReplayLog::from_dc_document(&log_dc)?;
+        ensure!(
+            decoded_log == replay_log,
+            "Gate G10: WasmReplayLog Dc round-trip mismatch"
+        );
+
+        let mut replay_session =
+            DcWasmSession::from_wasm_bytes_with_limits_and_backend(
+                &wasm_bytes,
+                &prog_in,
+                Some(watermark),
+                DcWasmResourceLimits::default(),
+                DcWasmExecutionBackend::ForceTinyWasm,
+            )?;
+        let mut replay_ctx = ExecutionContext::new(false);
+        let replayed_trace = replay_ctx.replay_wasm_session_trace(
+            &mut replay_session,
+            &prog_in,
+            &live_trace,
+        )?;
+        ensure!(
+            replayed_trace.result.output == live_trace.result.output,
+            "Gate G10: replayed output diverged from live output"
         );
 
         Ok(())
