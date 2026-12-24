@@ -39,7 +39,9 @@ use std/formats/em3/lower_ir:
 }.
 
 : One local binding visibility entry used to enforce snapshot-only
-: closure capture rules (`isMut` or `isBorrow` MUST NOT be captured).
+: closure capture rules (`isMut` or `isBorrow` MUST NOT be captured),
+: plus lowered type metadata for CoW `.push`/`.unshift` and `impl`
+: method resolution.
 : @dc l8590098813
 pub struct em3LocalCapInfo:
     : @dc l8590099561
@@ -48,6 +50,8 @@ pub struct em3LocalCapInfo:
     b/isMut.
     : @dc l8590099563
     b/isBorrow.
+    option/srType/srTy.
+    s/tyName.
 
 : Returns `true` iff `name` is in `list`.
 : @dc l8590099564
@@ -58,7 +62,7 @@ v/b/sContains l/s/list s/name
 
 : Looks up local capture metadata for `name`.
 : @dc l8590099565
-v/option/em3LocalCapInfo/lookupLocalCap l/em3LocalCapInfo/locals s/nm
+pub v/option/em3LocalCapInfo/lookupLocalCap l/em3LocalCapInfo/locals s/nm
     foreach em3LocalCapInfo/lc: /locals
         if eq field /lc name: } /nm
             return option/em3LocalCapInfo:some /lc.

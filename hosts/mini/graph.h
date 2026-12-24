@@ -59,7 +59,7 @@ struct dc_grp {
 extern int grp_init();
 extern int grp_free();
 extern int grp_load();
-extern int grp_fin();   /* sort by ID and compute inactive set */
+extern int grp_done();   /* sort by ID and compute inactive set */
 
 /* Look up node by exact ID (pointer-returning: declare at function scope for V4).
  *   graph_node_t *grp_find();
@@ -69,10 +69,10 @@ extern int grp_fin();   /* sort by ID and compute inactive set */
 extern int grp_rsrc();
 
 /* Expand Wasm source node recursively (splicing System IDs, rejecting cycles). */
-extern int grp_exwm();
+extern int grp_xwm();
 
 /* Expand an inline Wasm source sequence recursively (splicing System IDs). */
-extern int grp_exws();
+extern int grp_xws();
 
 /* Handle raw graph request starting with 1961 (with optional 1938 641 P prefix).
  * Returns 0 on success with response written to `resp`, -1 if not handled/error.

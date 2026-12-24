@@ -183,6 +183,14 @@ graph_t *g;
     return 0;
 }
 
+int grp_gwm(g, out)
+graph_t *g;
+cp_t *out;
+{
+    cp_copy(out, &g->wm);
+    return 0;
+}
+
 int grp_init(g)
 graph_t *g;
 {
@@ -662,7 +670,7 @@ cp_t *id;
     return -1;
 }
 
-int grp_fin(g)
+int grp_done(g)
 graph_t *g;
 {
     int i;
@@ -802,7 +810,7 @@ cp_t *stack;
 int depth;
 int top;
 {
-    int grp_exwr();
+    int grp_xwr();
     int start;
     int end;
     int i;
@@ -830,8 +838,8 @@ int top;
                 i++;
                 if (cb_push(out, &src[i]) != 0) return -1;
             }
-        } else if (cp_is_sys(c) && (nd = grp_find(g, c, pin)) != C_NULL) {
-            if (grp_exwr(g, c, pin, out, stack, depth, 0) != 0) return -1;
+        } else if (cp_isys(c) && (nd = grp_find(g, c, pin)) != C_NULL) {
+            if (grp_xwr(g, c, pin, out, stack, depth, 0) != 0) return -1;
         } else {
             if (cb_push(out, c) != 0) return -1;
         }
@@ -839,7 +847,7 @@ int top;
     return 0;
 }
 
-int grp_exwr(g, val_id, pin, out, stack, depth, top)
+int grp_xwr(g, val_id, pin, out, stack, depth, top)
 graph_t *g;
 cp_t *val_id;
 cp_t *pin;
@@ -861,17 +869,17 @@ int top;
     return grp_exsr(g, nd->body, nd->blen, pin, out, stack, depth + 1, top);
 }
 
-int grp_exwm(g, val_id, pin, out)
+int grp_xwm(g, val_id, pin, out)
 graph_t *g;
 cp_t *val_id;
 cp_t *pin;
 cpbuf_t *out;
 {
     cp_t stack[65];
-    return grp_exwr(g, val_id, pin, out, stack, 0, 1);
+    return grp_xwr(g, val_id, pin, out, stack, 0, 1);
 }
 
-int grp_exws(g, src, src_len, pin, out)
+int grp_xws(g, src, src_len, pin, out)
 graph_t *g;
 cp_t *src;
 int src_len;

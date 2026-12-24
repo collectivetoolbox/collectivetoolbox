@@ -72,8 +72,3 @@ extern int hst_rws();
 extern int hst_rwb();
 extern int hst_eaq();
 extern int hst_rdoc();
-extern int h_rmod();
-extern int h_mfree();
-extern int h_mlook();
-extern int h_mins();
-extern int wa_asm();

@@ -25,15 +25,17 @@
 : sequence mutator helpers (`std/formats/em3/lower_borrows_cow`).
 ns std/formats/em3/lower_borrows_cow.
 use std/dctf: dcShortId }.
-use std/formats/stager/ast: srType srExpr }.
-use std/formats/em3/ast: em3Sym }.
+use std/dcs: cat }.
+use std/formats/stager/ast: srType srTypeKind srExpr }.
+use std/formats/em3/ast: em3Sym em3Sigil em3Type }.
 use std/formats/em3/ast_expr:
-    em3CallArg em3UnaryData em3NamedFieldData em3PosFieldData em3Expr
-    em3ExprKind
+    em3Param em3CallArg em3UnaryData em3NamedFieldData em3PosFieldData
+    em3Expr em3ExprKind
 }.
 use std/formats/em3/lower_ir:
-    symToS srU64E srValRef srUnaryE srBinaryE srTernaryE srSetE
-    srListE
+    symToS srTupTy srU64E srValRef srUnaryE srBinaryE srTernaryE srImmuE
+    srLetE srSetE srBlockE srPosFieldE srTupNewE srListE srNopE
+    lowerEm3Type
 }.
 
 : Extracts the root local variable name from a place expression
@@ -160,3 +162,112 @@ pub v/srExpr/lowerCowUnshift s/varName srType/elemTy srExpr/elem
         srBinaryE u32:2546
             srListE /elemTy l/srExpr: /elem }
             srValRef /varName.
+
+: Returns `true` iff `p` is a `&mut` (`em3Sigil:mutRef`) parameter.
+pub v/b/isMutParam em3Param/p
+    match field /p mode:
+        case mutRef: true.
+        else false.
+
+: Returns `true` iff `ty` is StageR `void`.
+pub v/b/isVoidSrType srType/ty
+    match field /ty kind:
+        case primVoid: true.
+        else false.
+
+: Computes the StageR 3 return type for a routine whose parameters may
+: include `&mut` write-back parameters.
+pub v/srType/mutFnRetType srType/baseRet l/em3Param/params
+    let buf/srType/ts bufNew srType: u64:4.
+    if not isVoidSrType /baseRet } bufPush /ts /baseRet.
+    foreach em3Param/p: /params
+        if isMutParam /p } bufPush /ts lowerEm3Type field /p ty:.
+    immu l/srType/all bufFreeze /ts.
+    if eq len /all } u64:0 } return /baseRet.
+    if eq len /all } u64:1
+        match get /all u64:0
+            case some srType/t0: return /t0.
+            case none: nop.
+    srTupTy /all.
+
+: Wraps a routine body with `let T/p /__in_p` bindings for `&mut`
+: parameters and trailing value/tuple write-back return.
+pub v/srExpr/wrapMutFnBody srType/baseRet l/em3Param/params srExpr/body
+    let buf/srExpr/stmts bufNew srExpr: u64:6.
+    let buf/s/mnames bufNew s: u64:4.
+    foreach em3Param/p: /params
+        if isMutParam /p
+            immu s/pnm sFromDcs field /p name:.
+            bufPush /mnames /pnm.
+            bufPush /stmts
+                srLetE
+                    lowerEm3Type field /p ty:
+                    /pnm
+                    srValRef cat "__in_" /pnm.
+    immu l/s/ms bufFreeze /mnames.
+    if eq len /ms } u64:0 } return /body.
+    if isVoidSrType /baseRet
+        bufPush /stmts /body.
+        if eq len /ms } u64:1
+            match get /ms u64:0
+                case some s/m0: bufPush /stmts srValRef /m0.
+                case none: nop.
+        else
+            let buf/srExpr/evs bufNew srExpr: len /ms.
+            foreach s/mn: /ms
+                bufPush /evs srValRef /mn.
+            bufPush /stmts srTupNewE bufFreeze /evs.
+        return srBlockE bufFreeze /stmts.
+    bufPush /stmts srImmuE /baseRet "__em3_wb_r" /body.
+    let buf/srExpr/evs bufNew srExpr: wrapAdd len /ms } u64:1.
+    bufPush /evs srValRef "__em3_wb_r".
+    foreach s/mn: /ms
+        bufPush /evs srValRef /mn.
+    bufPush /stmts srTupNewE bufFreeze /evs.
+    srBlockE bufFreeze /stmts.
+
+: Wraps a routine call that has `&mut` parameters with value/tuple
+: write-back assignments to each caller place root.
+pub v/srExpr/wrapMutCallWriteback srType/baseRet l/em3Param/params
+        l/em3CallArg/rawArgs srExpr/callE
+    let buf/s/roots bufNew s: u64:4.
+    let u64/i u64:0.
+    while lt /i len /params
+        match get /params /i
+            case some em3Param/p:
+                if isMutParam /p
+                    match get /rawArgs /i
+                        case some em3CallArg/ca:
+                            match extractPlaceRoot field /ca val:
+                                case some s/rt: bufPush /roots /rt.
+                                case none: bufPush /roots "_".
+                        case none: nop.
+            case none: nop.
+        set /i wrapAdd /i u64:1.
+    immu l/s/rs bufFreeze /roots.
+    if eq len /rs } u64:0 } return /callE.
+    if and isVoidSrType /baseRet } eq len /rs } u64:1
+        match get /rs u64:0
+            case some s/r0: return srSetE /r0 /callE.
+            case none: nop.
+    immu srType/wbTy mutFnRetType /baseRet /params.
+    let buf/srExpr/stmts bufNew srExpr: wrapAdd len /rs } u64:2.
+    bufPush /stmts srImmuE /wbTy "__em3_wb" /callE.
+    immu u32/off if isVoidSrType /baseRet } u32:0 u32:1.
+    let u64/ri u64:0.
+    while lt /ri len /rs
+        match get /rs /ri
+            case some s/rt:
+                immu u32/slot
+                    wrapAdd /off match conv u32: /ri
+                        case ok u32/u: /u.
+                        case err error/_e: u32:0.
+                bufPush /stmts
+                    srSetE /rt srPosFieldE srValRef "__em3_wb" } /slot.
+            case none: nop.
+        set /ri wrapAdd /ri u64:1.
+    if isVoidSrType /baseRet
+        bufPush /stmts srNopE.
+    else
+        bufPush /stmts srPosFieldE srValRef "__em3_wb" } u32:0.
+    srBlockE bufFreeze /stmts.

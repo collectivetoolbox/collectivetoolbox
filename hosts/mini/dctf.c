@@ -171,7 +171,7 @@ int *out_n;
     return 1;
 }
 
-int cp_is_sys(a)
+int cp_isys(a)
 cp_t *a;
 {
     int i;

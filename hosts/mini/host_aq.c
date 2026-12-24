@@ -22,7 +22,8 @@
  */
 
 extern int grp_rsrc();
-extern int grp_exwm();
+extern int grp_xwm();
+extern int wa_asm();
 
 int h_mhash(kind, a, a_len, b, b_len)
 int kind;
@@ -174,7 +175,7 @@ cpbuf_t *out;
         c_eputs("host error: cannot resolve format\n");
         return -1;
     }
-    return grp_exwm(h->h_grp, &val_id, C_NULL, out);
+    return grp_xwm(h->h_grp, &val_id, C_NULL, out);
 }
 
 int h_bwrap(r_cp, out)

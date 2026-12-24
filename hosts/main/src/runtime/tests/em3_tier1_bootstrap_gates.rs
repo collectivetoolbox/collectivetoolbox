@@ -119,7 +119,7 @@ fn compile_and_run_lowered_stager_tokens(
     let wasm_bytes =
         dcmstring_to_wasm_with_resolver(&wasm_doc, resolver.as_ref())?;
     let watermark = sg.raw_watermark_at(None);
-    let mut ctx = ExecutionContext::default();
+    let mut ctx = ExecutionContext::new(false);
     let mut session = DcWasmSession::from_wasm_bytes_with_limits_and_backend(
         &wasm_bytes,
         program_input,

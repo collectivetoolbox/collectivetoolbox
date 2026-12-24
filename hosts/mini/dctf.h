@@ -60,7 +60,7 @@ int cp_fits_int();
 int cp_to_int();
 int cp_is_short();
 int cp_is_fmt();
-int cp_is_sys();
+int cp_isys();
 int cp_bitlen();
 int cp_get_bit();
 int cp_shl6_or();

@@ -1,6 +1,5 @@
 #include "compat.h"
 #include "dctf.h"
-#include "graph.h"
 #include "wr_be.h"
 #include "host.h"
 #define act_ctx_t struct dc_actx
@@ -41,6 +40,13 @@ struct dc_actx {
 
 act_ctx_t *g_hctx;
 
+extern int h_mfree();
+extern int h_sreq();
+extern int wa_asm();
+extern int grp_rsrc();
+extern int grp_xwm();
+extern int grp_gwm();
+
 int h_al8(x)
 int x;
 {
@@ -79,198 +85,6 @@ int len;
     }
     c_close(fp);
     return 0;
-}
-
-int h_phex(s, out)
-char *s;
-bytebuf_t *out;
-{
-    int hi;
-    int d;
-    int c;
-    hi = -1;
-    while (*s) {
-        c = *s++ & 0377;
-        if (c == ' ' || c == '\t' || c == '\r' || c == '\n') continue;
-        if (c >= '0' && c <= '9') d = c - '0';
-        else if (c >= 'a' && c <= 'f') d = 10 + (c - 'a');
-        else if (c >= 'A' && c <= 'F') d = 10 + (c - 'A');
-        else return -1;
-        if (hi < 0) hi = d;
-        else {
-            if (bb_push(out, ((hi << 4) | d) & 0377) != 0) return -1;
-            hi = -1;
-        }
-    }
-    return (hi < 0) ? 0 : -1;
-}
-
-int h_iserr(cps, len)
-cp_t *cps;
-int len;
-{
-    int a;
-    int b;
-    if (len >= 2 && cp_is_short(&cps[0], &a) && a == 552 &&
-        cp_is_short(&cps[len - 1], &b) && b == 553) {
-        return 1;
-    }
-    return 0;
-}
-
-int h_sreq(h, req_bytes, req_len, reply_bytes)
-dc_host_t *h;
-char *req_bytes;
-int req_len;
-bytebuf_t *reply_bytes;
-{
-    cpbuf_t req_cps;
-    cpbuf_t resp_cps;
-    cpbuf_t sub_in;
-    bytebuf_t sub_in_bytes;
-    bytebuf_t sub_out_bytes;
-    cpbuf_t sub_out_cps;
-    cpbuf_t sub_expanded;
-    bytebuf_t sub_wasm;
-    int p;
-    int n;
-    int rc;
-    int mp;
-    int mod_end;
-    int depth;
-    int sub_has_yield;
-    int sub_data_end;
-    int mrc;
-
-    cb_init(&req_cps);
-    cb_init(&resp_cps);
-    bb_clear(reply_bytes);
-
-    if (dt_deca(req_bytes, req_len, &req_cps) != 0) {
-        c_eputs("host error: failed to decode service request\n");
-        cb_free(&req_cps);
-        cb_free(&resp_cps);
-        return -1;
-    }
-
-    if (h->h_verb) {
-        c_eputs("[req]\n");
-    }
-
-    if (h_iserr(req_cps.cdata, req_cps.clen)) {
-        c_eputs("host error: guest emitted error frame\n");
-        cb_free(&req_cps);
-        cb_free(&resp_cps);
-        return -1;
-    }
-
-    p = 0;
-    if (p + 3 <= req_cps.clen && cp_is_short(&req_cps.cdata[p], &n) && n == 1938) {
-        p = p + 3;
-    }
-
-    rc = -1;
-    if (p < req_cps.clen && cp_is_short(&req_cps.cdata[p], &n) && n == 1961) {
-        rc = grp_qry(h->h_grp, req_cps.cdata, req_cps.clen, &resp_cps);
-        if (rc == 0) {
-            rc = dt_enca(resp_cps.cdata, resp_cps.clen, reply_bytes);
-        }
-    } else if (p < req_cps.clen && cp_is_short(&req_cps.cdata[p], &n) && n == 1940) {
-        mp = p + 1;
-        if (mp < req_cps.clen && cp_is_short(&req_cps.cdata[mp], &n) && n == 1927) {
-            depth = 1;
-            mp++;
-            while (mp < req_cps.clen && depth > 0) {
-                if (cp_is_short(&req_cps.cdata[mp], &n) && n == 1927) depth++;
-                else if (cp_is_short(&req_cps.cdata[mp], &n) && n == 1928) depth--;
-                mp++;
-            }
-        }
-        mod_end = mp;
-        cb_init(&sub_in);
-        bb_init(&sub_in_bytes);
-        bb_init(&sub_out_bytes);
-        cb_init(&sub_out_cps);
-
-        if (dc_rstr(req_cps.cdata, req_cps.clen, &mp, &sub_in) == 0 &&
-            dt_enca(sub_in.cdata, sub_in.clen, &sub_in_bytes) == 0) {
-            sub_has_yield = 0;
-            sub_data_end = 32;
-            cb_init(&sub_expanded);
-            bb_init(&sub_wasm);
-            if (grp_exws(h->h_grp, req_cps.cdata + p + 1,
-                         mod_end - (p + 1), C_NULL, &sub_expanded) == 0 &&
-                wa_asm(sub_expanded.cdata, sub_expanded.clen,
-                       &sub_wasm, &sub_has_yield, &sub_data_end,
-                       h->h_verb) == 0) {
-                mrc = 0;
-                if (!h->h_inter) {
-                    mrc = h_mlook(h, 2, sub_wasm.data, sub_wasm.len,
-                                  sub_in_bytes.data, sub_in_bytes.len,
-                                  &sub_out_bytes);
-                }
-                if (mrc == 1) {
-                    if (dt_deca(sub_out_bytes.data, sub_out_bytes.len, &sub_out_cps) == 0 &&
-                        dc_wstr(sub_out_cps.cdata, sub_out_cps.clen, &resp_cps) == 0 &&
-                        dt_enca(resp_cps.cdata, resp_cps.clen, reply_bytes) == 0) {
-                        rc = 0;
-                    }
-                } else if (mrc == 0 &&
-                           hst_rwb(h, "1940-sub",
-                                   sub_wasm.data, sub_wasm.len,
-                                   sub_data_end,
-                                   sub_in_bytes.data, sub_in_bytes.len,
-                                   &sub_out_bytes) == 0) {
-                    if (!h->h_inter) {
-                        h_mins(h, 2, sub_wasm.data, sub_wasm.len,
-                               sub_in_bytes.data, sub_in_bytes.len,
-                               sub_out_bytes.data, sub_out_bytes.len);
-                    }
-                    if (dt_deca(sub_out_bytes.data, sub_out_bytes.len, &sub_out_cps) == 0 &&
-                        dc_wstr(sub_out_cps.cdata, sub_out_cps.clen, &resp_cps) == 0 &&
-                        dt_enca(resp_cps.cdata, resp_cps.clen, reply_bytes) == 0) {
-                        rc = 0;
-                    }
-                }
-            } else {
-                c_eputs("host error: failed to assemble 1940-sub\n");
-            }
-            cb_free(&sub_expanded);
-            bb_free(&sub_wasm);
-        }
-        cb_free(&sub_in);
-        bb_free(&sub_in_bytes);
-        bb_free(&sub_out_bytes);
-        cb_free(&sub_out_cps);
-    } else if (p < req_cps.clen && cp_is_short(&req_cps.cdata[p], &n) && n == 1939) {
-        if (h->h_noaq) {
-            c_eputs("host error: 1939 requested but --no-active-query set\n");
-        } else if (hst_eaq(h) == 0) {
-            mrc = 0;
-            if (!h->h_inter) {
-                mrc = h_mlook(h, 1, req_bytes, req_len, C_NULL, 0, reply_bytes);
-            }
-            if (mrc == 1) {
-                rc = 0;
-            } else if (mrc == 0) {
-                rc = h_rmod(h, "1939-query", h->h_aqmod, 256,
-                            req_bytes, req_len, reply_bytes);
-                if (rc == 0 && !h->h_inter) {
-                    h_mins(h, 1, req_bytes, req_len, C_NULL, 0,
-                           reply_bytes->data, reply_bytes->len);
-                }
-            }
-        }
-    } else if (h->h_hasda) {
-        rc = bb_app(reply_bytes, h->h_dans.data, h->h_dans.len);
-    } else {
-        c_eputs("host error: unhandled service request\n");
-        rc = -1;
-    }
-
-    cb_free(&req_cps);
-    cb_free(&resp_cps);
-    return rc;
 }
 
 int h_prep(ctx, reply, reply_len)
@@ -358,7 +172,7 @@ wr_inst_t *in;
 
 int hst_init(h, g)
 dc_host_t *h;
-graph_t *g;
+char *g;
 {
     char *c_mset();
     c_mset(h, 0, sizeof *h);
@@ -395,7 +209,7 @@ bytebuf_t *out_bytes;
     wr_inst_t *wr_inew();
     char *wr_mptr();
     char *c_mcpy();
-    graph_t *gp;
+    cp_t wm_cp;
     wr_inst_t *inst;
     char *mem;
     int step_fn;
@@ -467,8 +281,8 @@ bytebuf_t *out_bytes;
     h_w32(mem + 4, in_len);
     h_w32(mem + 8, out_ptr);
     h_w32(mem + 12, 0);
-    gp = h->h_grp;
-    c_mcpy(mem + 16, gp->wm.b, 16);
+    grp_gwm(h->h_grp, &wm_cp);
+    c_mcpy(mem + 16, wm_cp.b, 16);
 
     if (heap_idx >= 0) {
         wr_gset(inst, heap_idx, out_ptr + reserve);
@@ -600,12 +414,12 @@ bytebuf_t *out_bytes;
     return rc;
 }
 
-int hst_rdoc(h, doc_bytes, doc_len, doc_input, doc_input_len, doc_output)
+int hst_rdoc(h, doc_bytes, doc_len, din, din_len, doc_output)
 dc_host_t *h;
 char *doc_bytes;
 int doc_len;
-char *doc_input;
-int doc_input_len;
+char *din;
+int din_len;
 bytebuf_t *doc_output;
 {
     cp_t kernel_val;
@@ -627,7 +441,7 @@ bytebuf_t *doc_output;
         cb_free(&doc_wasm_src);
         return -1;
     }
-    if (grp_exwm(h->h_grp, &kernel_val, C_NULL, &kernel_src) != 0) {
+    if (grp_xwm(h->h_grp, &kernel_val, C_NULL, &kernel_src) != 0) {
         c_eputs("host error: cannot expand kernel 1936\n");
         cb_free(&kernel_src);
         bb_free(&kernel_out);
@@ -656,7 +470,7 @@ bytebuf_t *doc_output;
 
     rc = hst_rws(h, "document",
                  doc_wasm_src.cdata, doc_wasm_src.clen,
-                 doc_input, doc_input_len,
+                 din, din_len,
                  doc_output);
 
     cb_free(&kernel_src);

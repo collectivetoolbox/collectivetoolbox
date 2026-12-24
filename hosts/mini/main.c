@@ -246,7 +246,7 @@ char **argv;
             return 1;
         }
     }
-    grp_fin(&graph);
+    grp_done(&graph);
 
     if (verbose) {
         c_eputs("[graph] finalized\n");
