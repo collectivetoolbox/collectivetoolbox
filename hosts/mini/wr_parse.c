@@ -391,8 +391,8 @@ WR_rdr *r;
         mod->wm_imp[i].im_idx = idx;
         if (kind == WR_EFUNC) {
             if (wp_growf(mod, mod->wm_nfnc + 1) != WR_OK) return WR_EOOM;
-            mod->wm_fnc[mod->wm_nimpf].fd_tidx = idx;
-            mod->wm_nimpf++;
+            mod->wm_fnc[mod->wm_nif].fd_tidx = idx;
+            mod->wm_nif++;
             mod->wm_nfnc++;
         }
     }
@@ -408,12 +408,12 @@ WR_rdr *r;
     int i;     /* function loop index */
     int tidx;  /* type index */
     if (wp_rulb(r, &count) != 0) return WR_EINV;
-    if (wp_growf(mod, mod->wm_nimpf + count) != WR_OK) return WR_EOOM;
+    if (wp_growf(mod, mod->wm_nif + count) != WR_OK) return WR_EOOM;
     for (i = 0; i < count; i++) {
         if (wp_rulb(r, &tidx) != 0) return WR_EINV;
-        mod->wm_fnc[mod->wm_nimpf + i].fd_tidx = tidx;
+        mod->wm_fnc[mod->wm_nif + i].fd_tidx = tidx;
     }
-    mod->wm_nfnc = mod->wm_nimpf + count;
+    mod->wm_nfnc = mod->wm_nif + count;
     return WR_OK;
 }
 
@@ -688,7 +688,7 @@ WR_rdr *r;
         if (wp_rulb(r, &bsz) != 0) return WR_EINV;
         bstart = r->rd_p;
         if (wp_rulb(r, &ldcnt) != 0) return WR_EINV;
-        fi = mod->wm_nimpf + i;
+        fi = mod->wm_nif + i;
         ft = &mod->wm_typ[mod->wm_fnc[fi].fd_tidx];
         psave = r->rd_p;
         tot = ft->ft_npar;

@@ -248,7 +248,7 @@ struct wr_wmod {
     WR_fdef *wm_fnc;
     int wm_nfnc;
     int wm_cfnc;
-    int wm_nimpf;
+    int wm_nif;
 
     WR_exp *wm_exp;
     int wm_nexp;
@@ -371,83 +371,19 @@ struct wr_frm {
     int fr_cblk;
 };
 
-/* wr_num.c: exact 32-bit (n=4) and 64-bit (n=8) K&R integer arithmetic */
-extern int wn_zero();
-extern int wn_copy();
-extern int wn_s32i();
-extern int wn_u32i();
-extern int wn_g16();
-extern int wn_isneg();
-extern int wn_ismin();
-extern int wn_eqz();
-extern int wn_eq();
-extern int wn_ne();
-extern int wn_cmpu();
-extern int wn_cmps();
-extern int wn_add();
-extern int wn_sub();
-extern int wn_neg();
-extern int wn_and();
-extern int wn_or();
-extern int wn_xor();
-extern int wn_mul();
-extern int wn_shl();
-extern int wn_shru();
-extern int wn_shrs();
-extern int wn_rotl();
-extern int wn_rotr();
-extern int wn_clz();
-extern int wn_ctz();
-extern int wn_popc();
-extern int wn_exts();
-extern int wn_extu();
-extern int wn_drem();
-extern int wn_divs();
-extern int wn_rems();
-
-/* wr_parse.c: binary reader, section parsers, module load/free, exports */
-extern int wp_rdu8();
-extern int wp_rulb();
-extern int wp_rslb();
-extern int wp_r32l();
-extern int wp_r64l();
-extern int wp_rf32();
-extern int wp_rf64();
-extern int wp_rv12();
-extern int wp_rbyt();
-extern int wp_rnam();
-extern int wp_rvtp();
-extern int wp_ptyp();
-extern int wp_pimp();
-extern int wp_pfnc();
-extern int wp_pexp();
-extern int wp_pglb();
-extern int wp_pmem();
-extern int wp_ptbl();
-extern int wp_pelm();
-extern int wp_pstr();
-extern int wp_ptag();
-extern int wp_pcod();
-extern int wp_pdat();
-extern int wp_load();
-extern int wp_free();
-extern int wp_fexp();
-extern int wp_ahst();
-
-/* wr_ext.c: bytecode scanner helpers, 0xFC & 0xFE handlers */
-extern int wx_skip();
-extern int wx_send();
-extern int wx_snes();
-extern int wx_scth();
-extern int wx_btin();
-extern int wx_xfc();
-extern int wx_xfe();
-
-/* wr_exec.c: interpreter loop and instance lifecycle */
-extern int we_init();
-extern int we_free();
-extern int we_call();
-extern int we_exec();
-
-/* wr_simd.c: 0xFD SIMD handlers */
-extern int ws_simd();
+/*
+ * All module functions return int in pre-ANSI K&R C (declare only
+ * pointer-returning functions at function scope for UNIX V4):
+ *   wr_num.c   - wn_zero wn_copy wn_s32i wn_u32i wn_g16 wn_isneg wn_ismin
+ *                wn_eqz wn_eq wn_ne wn_cmpu wn_cmps wn_add wn_sub wn_neg
+ *                wn_and wn_or wn_xor wn_mul wn_shl wn_shru wn_shrs wn_rotl
+ *                wn_rotr wn_clz wn_ctz wn_popc wn_exts wn_extu wn_drem
+ *                wn_divs wn_rems
+ *   wr_parse.c - wp_rdu8 wp_rulb wp_rslb wp_r32l wp_r64l wp_rf32 wp_rf64
+ *                wp_rv12 wp_rbyt wp_rnam wp_rvtp wp_ptyp wp_pimp wp_pfnc
+ *                wp_pexp wp_pglb wp_pmem wp_ptbl wp_pelm wp_pstr wp_ptag
+ *                wp_pcod wp_pdat wp_load wp_free wp_fexp wp_ahst
+ *   wr_ext.c   - wx_skip wx_send wx_snes wx_scth wx_btin wx_xfc wx_xfe
+ *   wr_exec.c  - we_init we_free we_call we_exec
+ *   wr_simd.c  - ws_simd
+ */
