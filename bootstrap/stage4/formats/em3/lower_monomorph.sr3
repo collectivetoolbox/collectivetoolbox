@@ -29,6 +29,12 @@ use std/formats/em3/ast:
     em3FnTypeParam em3FnTypeData em3GenericAppData em3GenericParam
     mkEm3Type
 }.
+use std/formats/em3/ast_expr:
+    em3Param em3CallArg em3CallData em3MethodCallData em3UnaryData
+    em3BinaryData em3NamedFieldData em3BindData em3IfData em3FnDecl
+    em3FieldDecl em3StructDecl em3VariantDecl em3EnumDecl em3Expr
+    em3ExprKind em3ModItem em3Module
+}.
 use std/formats/em3/lower_ir: symToS mangleEm3Type }.
 use std/formats/em3/lower_env: em3LowerEnv em3TypeEntry lookupType }.
 
@@ -89,6 +95,25 @@ pub v/result/em3Type/substAndExpandType em3LowerEnv/env
     immu u32/nd wrapAdd /depth u32:1.
     match field /ty kind:
         case namedStruct em3Sym/s:
+            immu s/nm symToS /s.
+            match lookupSubst /subs /nm
+                case some em3Type/ct:
+                    return substAndExpandType /env /subs /ct /nd.
+                case none: nop.
+            match lookupType /env /nm
+                case some em3TypeEntry/te:
+                    if eq field /te kind: } u8:3
+                        match field /te targetTy:
+                            case some em3Type/at:
+                                return
+                                    substAndExpandType /env
+                                        /subs
+                                        /at
+                                        /nd.
+                            case none: nop.
+                case none: nop.
+            result/em3Type:ok /ty.
+        case nominal em3Sym/s:
             immu s/nm symToS /s.
             match lookupSubst /subs /nm
                 case some em3Type/ct:
@@ -194,3 +219,203 @@ pub v/s/mangleInstName s/base l/em3Type/typeArgs
     foreach em3Type/t: /typeArgs
         set /acc cat /acc cat "__" mangleEm3Type /t.
     /acc.
+
+: One concrete generic instantiation request `(base, args, mangled)`.
+: @dc l8590109928
+pub struct em3InstReq:
+    : @dc l8590109932
+    s/base.
+    : @dc l8590109933
+    l/em3Type/args.
+    : @dc l8590109934
+    s/mangled.
+
+: Returns `true` iff `insts` already contains `mangled`.
+: @dc l8590109935
+v/b/hasInst l/em3InstReq/insts s/mangled
+    foreach em3InstReq/ir: /insts
+        if eq field /ir mangled: } /mangled } return true.
+    false.
+
+: Appends `ir` to `acc` iff `ir.mangled` is not already present.
+: @dc l8590109936
+v/l/em3InstReq/pushUniqueInst l/em3InstReq/acc em3InstReq/ir
+    if hasInst /acc field /ir mangled: } } return /acc.
+    concat /acc l/em3InstReq: /ir }.
+
+: Collects concrete `genericApp` instantiations inside an [`em3Type`].
+: @dc l8590109937
+pub v/l/em3InstReq/collectTypeInsts em3Type/ty l/em3InstReq/acc
+    let l/em3InstReq/out /acc.
+    match field /ty kind:
+        case genericApp em3GenericAppData/ga:
+            immu s/bn symToS field /ga base:.
+            immu s/mg mangleInstName /bn field /ga args:.
+            set /out
+                pushUniqueInst /out
+                    structNew em3InstReq:
+                        base: /bn
+                        args: field /ga args:
+                        mangled: /mg
+                    }.
+            foreach em3Type/a: field /ga args:
+                set /out collectTypeInsts /a /out.
+        case listElem l/em3Type/bx:
+            foreach em3Type/t: /bx
+                set /out collectTypeInsts /t /out.
+        case optElem l/em3Type/bx:
+            foreach em3Type/t: /bx
+                set /out collectTypeInsts /t /out.
+        case typedResult em3BinaryTypeData/bt:
+            foreach em3Type/t: field /bt firstBox:
+                set /out collectTypeInsts /t /out.
+            foreach em3Type/t: field /bt secondBox:
+                set /out collectTypeInsts /t /out.
+        case tupleSlots l/em3Type/ts:
+            foreach em3Type/t: /ts
+                set /out collectTypeInsts /t /out.
+        else nop.
+    /out.
+
+: Collects concrete generic calls and type annotations in an
+: [`em3Expr`].
+: @dc l8590109938
+pub v/l/em3InstReq/collectExprInsts em3Expr/e l/em3InstReq/acc
+    let l/em3InstReq/out /acc.
+    match field /e kind:
+        case call em3CallData/cd:
+            if gt len field /cd typeArgs: } } u64:0
+                immu s/bn symToS field /cd calleeSym:.
+                immu s/mg mangleInstName /bn field /cd typeArgs:.
+                set /out
+                    pushUniqueInst /out
+                        structNew em3InstReq:
+                            base: /bn
+                            args: field /cd typeArgs:
+                            mangled: /mg
+                        }.
+                foreach em3Type/ta: field /cd typeArgs:
+                    set /out collectTypeInsts /ta /out.
+            foreach em3CallArg/a: field /cd args:
+                set /out collectExprInsts field /a val: } /out.
+        case bind em3BindData/bd:
+            match field /bd ty:
+                case some em3Type/bt:
+                    set /out collectTypeInsts /bt /out.
+                case none: nop.
+            foreach em3Expr/ie: field /bd initBox:
+                set /out collectExprInsts /ie /out.
+        case block l/em3Expr/ss:
+            foreach em3Expr/st: /ss
+                set /out collectExprInsts /st /out.
+        case ifExpr em3IfData/id:
+            foreach em3Expr/x: field /id condBox:
+                set /out collectExprInsts /x /out.
+            foreach em3Expr/x: field /id thenBox:
+                set /out collectExprInsts /x /out.
+            foreach em3Expr/x: field /id elseBox:
+                set /out collectExprInsts /x /out.
+        case retExpr l/em3Expr/rb:
+            foreach em3Expr/x: /rb
+                set /out collectExprInsts /x /out.
+        case unary em3UnaryData/ud:
+            foreach em3Expr/x: field /ud operandBox:
+                set /out collectExprInsts /x /out.
+        case binary em3BinaryData/bd:
+            foreach em3Expr/x: field /bd lhsBox:
+                set /out collectExprInsts /x /out.
+            foreach em3Expr/x: field /bd rhsBox:
+                set /out collectExprInsts /x /out.
+        case namedField em3NamedFieldData/nf:
+            foreach em3Expr/x: field /nf baseBox:
+                set /out collectExprInsts /x /out.
+        case methodCall em3MethodCallData/mc:
+            foreach em3Expr/x: field /mc recvBox:
+                set /out collectExprInsts /x /out.
+            foreach em3CallArg/a: field /mc args:
+                set /out collectExprInsts field /a val: } /out.
+        else nop.
+    /out.
+
+: Collects all concrete generic instantiations referenced by
+: non-generic
+: items in `modAst`.
+: @dc l8590109939
+pub v/l/em3InstReq/collectModuleInsts em3Module/modAst
+    let l/em3InstReq/out l/em3InstReq: }.
+    foreach em3ModItem/it: field /modAst items:
+        match /it
+            case fnDecl em3FnDecl/fd:
+                if eq len field /fd generics: } } u64:0
+                    foreach em3Param/p: field /fd params:
+                        set /out collectTypeInsts field /p ty: } /out.
+                    set /out
+                        collectTypeInsts field /fd retType: } /out.
+                    foreach em3Expr/bd: field /fd bodyBox:
+                        set /out collectExprInsts /bd /out.
+            case structDecl em3StructDecl/sd:
+                if eq len field /sd generics: } } u64:0
+                    foreach em3FieldDecl/fl: field /sd fields:
+                        set /out
+                            collectTypeInsts field /fl ty: } /out.
+            else nop.
+    /out.
+
+: Specializes a generic [`em3StructDecl`] under `typeArgs`.
+: @dc l8590109940
+pub v/result/em3StructDecl/substStructDecl em3LowerEnv/env
+        em3StructDecl/sd l/em3Type/typeArgs
+    immu l/em3TypeSubst/subs
+        buildTypeSubsts? field /sd generics: } /typeArgs.
+    let buf/em3FieldDecl/fs
+        bufNew em3FieldDecl: len field /sd fields:.
+    foreach em3FieldDecl/fl: field /sd fields:
+        immu em3Type/nt
+            substAndExpandType? /env /subs field /fl ty: } u32:0.
+        bufPush /fs with /fl ty: /nt.
+    result/em3StructDecl:ok
+        with
+            with /sd generics: l/em3GenericParam: }
+            fields:
+            bufFreeze /fs.
+
+: Specializes a generic [`em3EnumDecl`] under `typeArgs`.
+: @dc l8590109941
+pub v/result/em3EnumDecl/substEnumDecl em3LowerEnv/env em3EnumDecl/ed
+        l/em3Type/typeArgs
+    immu l/em3TypeSubst/subs
+        buildTypeSubsts? field /ed generics: } /typeArgs.
+    let buf/em3VariantDecl/vs
+        bufNew em3VariantDecl: len field /ed variants:.
+    foreach em3VariantDecl/vd: field /ed variants:
+        let buf/em3Type/ps bufNew em3Type: len field /vd payloads:.
+        foreach em3Type/pt: field /vd payloads:
+            bufPush /ps substAndExpandType? /env /subs /pt u32:0.
+        bufPush /vs with /vd payloads: bufFreeze /ps.
+    result/em3EnumDecl:ok
+        with
+            with /ed generics: l/em3GenericParam: }
+            variants:
+            bufFreeze /vs.
+
+: Specializes a generic [`em3FnDecl`] signature under `typeArgs`.
+: @dc l8590109942
+pub v/result/em3FnDecl/substFnDeclSig em3LowerEnv/env em3FnDecl/fd
+        l/em3Type/typeArgs
+    immu l/em3TypeSubst/subs
+        buildTypeSubsts? field /fd generics: } /typeArgs.
+    let buf/em3Param/ps bufNew em3Param: len field /fd params:.
+    foreach em3Param/p: field /fd params:
+        immu em3Type/nt
+            substAndExpandType? /env /subs field /p ty: } u32:0.
+        bufPush /ps with /p ty: /nt.
+    immu em3Type/nr
+        substAndExpandType? /env /subs field /fd retType: } u32:0.
+    result/em3FnDecl:ok
+        with
+            with
+                with /fd generics: l/em3GenericParam: }
+                params:
+                bufFreeze /ps
+            retType:
+            /nr.

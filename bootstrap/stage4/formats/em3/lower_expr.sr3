@@ -62,7 +62,10 @@ use std/formats/em3/lower_env:
     em3ConstVal em3FnSig em3TypeEntry em3LowerEnv lookupFn lookupType
     lookupImplMethod evalConstExpr
 }.
-use std/formats/em3/lower_monomorph: mangleInstName }.
+use std/formats/em3/lower_monomorph:
+    em3InstReq mangleInstName collectModuleInsts substStructDecl
+    substEnumDecl substFnDeclSig
+}.
 use std/formats/em3/lower_ops:
     lowerIntLit lowerRatLit lowerCoreErrDc lowerUnaryOp lowerBinaryOp
     lowerTernaryOp lowerStructDecl lowerEnumDecl lowerNominalDecl
@@ -311,6 +314,7 @@ v/result/srExpr/lowerBlock em3LowerEnv/env l/em3LocalCapInfo/locals
                             option/em3Type:none.
             case bind em3BindData/bd:
                 bufPush /out lowerExpr? /env /curLocs /st /stExp.
+                if /isLast bufPush /out srNopE.
                 match field /bd name:
                     case some dcs/bn:
                         immu b/isBor
@@ -1092,6 +1096,49 @@ v/result/l/srTopDecl/lowerImplDeclItem em3LowerEnv/env em3ImplDecl/id
             bufPush /out lowerFnDecl? /env /md /mangled.
     result/l/srTopDecl:ok bufFreeze /out.
 
+: Emits monomorphized StageR 3 declarations for every concrete generic
+: instantiation referenced in `modAst`.
+: @dc l8590109931
+v/result/l/srTopDecl/lowerGenericInsts em3LowerEnv/env
+        em3Module/modAst
+    immu l/em3InstReq/insts collectModuleInsts /modAst.
+    let buf/srTopDecl/out bufNew srTopDecl: len /insts.
+    foreach em3InstReq/ir: /insts
+        immu s/bn field /ir base:.
+        immu s/mg field /ir mangled:.
+        immu l/em3Type/targs field /ir args:.
+        foreach em3ModItem/it: field /modAst items:
+            match /it
+                case structDecl em3StructDecl/sd:
+                    immu s/sn symToS field /sd name:.
+                    if
+                        and
+                            eq /sn /bn
+                            gt len field /sd generics: } } u64:0
+                        immu em3StructDecl/ssd
+                            substStructDecl? /env /sd /targs.
+                        bufPush /out lowerStructDecl /ssd /mg.
+                case enumDecl em3EnumDecl/ed:
+                    immu s/en symToS field /ed name:.
+                    if
+                        and
+                            eq /en /bn
+                            gt len field /ed generics: } } u64:0
+                        immu em3EnumDecl/sed
+                            substEnumDecl? /env /ed /targs.
+                        bufPush /out lowerEnumDecl /sed /mg.
+                case fnDecl em3FnDecl/fd:
+                    immu s/fn symToS field /fd name:.
+                    if
+                        and
+                            eq /fn /bn
+                            gt len field /fd generics: } } u64:0
+                        immu em3FnDecl/sfd
+                            substFnDeclSig? /env /fd /targs.
+                        bufPush /out lowerFnDecl? /env /sfd /mg.
+                else nop.
+    result/l/srTopDecl:ok bufFreeze /out.
+
 : @dc l8590099620
 pub v/result/srModule/lowerEm3ModuleToStageR em3LowerEnv/env
         em3Module/modAst
@@ -1131,6 +1178,8 @@ pub v/result/srModule/lowerEm3ModuleToStageR em3LowerEnv/env
                 foreach srTopDecl/mt: lowerImplDeclItem? /env /id
                     bufPush /items /mt.
             else nop.
+    foreach srTopDecl/gi: lowerGenericInsts? /env /modAst
+        bufPush /items /gi.
     result/srModule:ok
         structNew srModule:
             isStageR: true

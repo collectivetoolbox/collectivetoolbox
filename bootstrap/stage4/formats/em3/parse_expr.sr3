@@ -1841,6 +1841,13 @@ v/pExprRes/parseIdentPrimary l/sTok/toks dcs/nm em3Span/sp u64/pos
                     val: mkEm3Expr em3ExprKind:noneLit } /sp
                     pos: /pos
                 }.
+    if dcsEqAsciiIgnoreCase /nm b"nop"
+        return
+            pExprRes:ok
+                structNew pExprStep:
+                    val: mkEm3Expr em3ExprKind:nop } /sp
+                    pos: /pos
+                }.
     if dcsEqAsciiIgnoreCase /nm b"if"
         return parseIfExpr /toks /pos /sp.
     if dcsEqAsciiIgnoreCase /nm b"match"

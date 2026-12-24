@@ -415,3 +415,90 @@ fn test_g5_g7_g10_execute_lowered_em3_program_end_to_end() -> Result<()> {
         Ok(())
     })
 }
+
+#[ctb_utilities::ctb_test]
+fn test_g6_g8_core_a2_b1_b2_b3_generics_mut_writeback_impl_defer() -> Result<()>
+{
+    let _serial_guard = GATE_TEST_LOCK
+        .lock()
+        .map_err(|e| anyhow::anyhow!("GATE_TEST_LOCK poisoned: {e}"))?;
+    ctb_wasm_substitutes::ensure_registered();
+
+    with_stager_host_bridge_forbidden_for_test(|| {
+        let pass1_dc = DcChar::from_long(PASS1_COMPILE_DCS_ID);
+        let f1685_dc = DcChar::from_format(1685);
+
+        // Exercises:
+        // - Core B1: generic `struct Wrap/<T>` + generic `fn id/<T>`
+        // - Core A2: `impl Tag` method call (`$t.apply(...)`)
+        // - Core B2: `&mut` routine parameter write-back (`appendBang(&mut out)`)
+        // - Core B3: `defer` inside non-void block preserving block return value
+        let prog_em3 = concat!(
+            "@EM3Syntax(Strict 3.0)\n",
+            "ns app/em3_g6_g8_full;\n",
+            "struct Wrap/<T> {\n",
+            "    T val;\n",
+            "}\n",
+            "fn id/<T>(T $x): T {\n",
+            "    $x;\n",
+            "}\n",
+            "struct Tag {\n",
+            "    u8[] pfx;\n",
+            "}\n",
+            "impl Tag {\n",
+            "    fn apply(Tag $self, u8[] $s): u8[] {\n",
+            "        let u8[] $r = $self.pfx;\n",
+            "        (&mut r).append($s);\n",
+            "        $r;\n",
+            "    }\n",
+            "}\n",
+            "fn appendBang(u8[] &mut dst): void {\n",
+            "    (&mut dst).append(b\"!\");\n",
+            "}\n",
+            "pub fn step(u8[] $input): u8[] {\n",
+            "    immu Wrap/<u8[]> $w = Wrap/<u8[]>(val: id/<u8[]>($input));\n",
+            "    immu Tag $t = Tag(pfx: b\"em3:\");\n",
+            "    let u8[] $out = $t.apply($w.val);\n",
+            "    appendBang(&mut out);\n",
+            "    defer { nop; };\n",
+            "    $out;\n",
+            "}\n",
+        );
+
+        let em3_toks = run_dcs_routine(pass1_dc, &chars_from_ascii(prog_em3))?;
+        let raw_toks: Vec<DcChar> = em3_toks.to_dc_string()?.chars().collect();
+        ensure!(
+            raw_toks.first().copied() == Some(DcChar::from_short(2243)),
+            "Gate G6/G8: Pass 1 failed on Core B1/B2/B3 EM3 module"
+        );
+
+        let sr3_doc = run_dcs_routine(f1685_dc, &raw_toks)?;
+        let sr3_toks: Vec<DcChar> = sr3_doc.to_dc_string()?.chars().collect();
+        ensure!(
+            sr3_toks.first().copied() == Some(DcChar::from_short(2221)),
+            "Gate G6/G8: f1685 failed on Core B1/B2/B3 EM3 module"
+        );
+
+        let prog_in = dcs_from_ascii("ok");
+        let out_auto = compile_and_run_lowered_stager_tokens(
+            &sr3_toks,
+            &prog_in,
+            DcWasmExecutionBackend::Auto,
+        )?;
+        let out_tiny = compile_and_run_lowered_stager_tokens(
+            &sr3_toks,
+            &prog_in,
+            DcWasmExecutionBackend::ForceTinyWasm,
+        )?;
+        ensure!(
+            out_auto == dcs_from_ascii("em3:ok!"),
+            "Gate G6/G8: unexpected runtime output: {out_auto:?}"
+        );
+        ensure!(
+            out_auto == out_tiny,
+            "Gate G10: Auto vs ForceTinyWasm diverged on Core B1/B2/B3 program"
+        );
+
+        Ok(())
+    })
+}
