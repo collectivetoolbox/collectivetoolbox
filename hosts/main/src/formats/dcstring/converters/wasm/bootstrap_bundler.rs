@@ -277,8 +277,8 @@ fn default_bootstrap_bundler_limits() -> DcWasmResourceLimits {
     DcWasmResourceLimits::default()
         .with_max_instructions_per_step(4_000_000_000)
         .with_max_memory_pages(32768)
-        .with_max_step_output_bytes(128 * 1024 * 1024)
-        .with_max_session_output_bytes(256 * 1024 * 1024)
+        .with_max_step_output_bytes(256 * 1024 * 1024)
+        .with_max_session_output_bytes(512 * 1024 * 1024)
         .with_max_capability_payload_bytes(32 * 1024 * 1024)
 }
 
@@ -1286,8 +1286,8 @@ pub(super) fn default_substitute_compiler_quota() -> SharedWasmTaskQuota {
         DcWasmResourceLimits::default()
             .with_max_instructions_per_step(4_000_000_000)
             .with_max_memory_pages(32768)
-            .with_max_step_output_bytes(128 * 1024 * 1024)
-            .with_max_session_output_bytes(256 * 1024 * 1024),
+            .with_max_step_output_bytes(256 * 1024 * 1024)
+            .with_max_session_output_bytes(512 * 1024 * 1024),
     )
 }
 
