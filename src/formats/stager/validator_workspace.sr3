@@ -621,7 +621,8 @@ v/b/sHasSuffix s/text s/suffix
 
 : Returns explicit bootstrap stage rank (`1` = `bootstrap/stage2`
 : or `stage_1_impls`, `2` = `bootstrap/stage3` or `stage_2_impls`,
-: `3` = `src` or `impls`) when `sourcePath` is staged.
+: `3` = `bootstrap/stage4`, `4` = `src` or `impls`) when `sourcePath`
+: is staged.
 : @dc l8590018222
 pub v/option/u8/stageRankForSourcePath option/s/sourcePath
     match /sourcePath
@@ -632,19 +633,24 @@ pub v/option/u8/stageRankForSourcePath option/s/sourcePath
                 return option/u8:some u8:1.
             if sHasPrefix /norm "bootstrap//stage3//"
                 return option/u8:some u8:2.
+            if sHasPrefix /norm "bootstrap//stage4//"
+                return option/u8:some u8:3.
             match sSplitAfter /norm "//bootstrap//stage2//"
                 case some s/_r: return option/u8:some u8:1.
                 case none: nop.
             match sSplitAfter /norm "//bootstrap//stage3//"
                 case some s/_r: return option/u8:some u8:2.
                 case none: nop.
-            if sHasPrefix /norm "src//" } return option/u8:some u8:3.
+            match sSplitAfter /norm "//bootstrap//stage4//"
+                case some s/_r: return option/u8:some u8:3.
+                case none: nop.
+            if sHasPrefix /norm "src//" } return option/u8:some u8:4.
             foreach s/seg: splitSlashSegs /norm
                 if eq /seg "stage_1_impls"
                     return option/u8:some u8:1.
                 if eq /seg "stage_2_impls"
                     return option/u8:some u8:2.
-                if eq /seg "impls" } return option/u8:some u8:3.
+                if eq /seg "impls" } return option/u8:some u8:4.
             option/u8:none.
 
 : Resolves whether `sourcePath` is StageR 3 / EM3 (`true`) or StageL 3
@@ -670,16 +676,20 @@ pub v/b/isEm3SourcePath option/s/sourcePath
         case some s/p: sHasSuffix normalizeSlashes /p } ".em3".
 
 : Returns `true` when `sourcePath` is in `bootstrap/stage3/`,
-: `src/`, legacy `stage_2_impls/` or `impls/`, or ends with
-: `.sr3`/`.sri3`.
+: `bootstrap/stage4/`, `src/`, legacy `stage_2_impls/` or `impls/`,
+: or ends with `.sr3`/`.sri3`.
 : @dc l8590018224
 pub v/b/isStage2OrSr3Path s/sourcePath
     immu s/norm normalizeSlashes /sourcePath.
     if or sHasSuffix /norm ".sr3" } sHasSuffix /norm ".sri3"
         return true.
     if sHasPrefix /norm "bootstrap//stage3//" } return true.
+    if sHasPrefix /norm "bootstrap//stage4//" } return true.
     if sHasPrefix /norm "src//" } return true.
     match sSplitAfter /norm "//bootstrap//stage3//"
+        case some s/_r: return true.
+        case none: nop.
+    match sSplitAfter /norm "//bootstrap//stage4//"
         case some s/_r: return true.
         case none: nop.
     foreach s/seg: splitSlashSegs /norm
@@ -687,8 +697,9 @@ pub v/b/isStage2OrSr3Path s/sourcePath
             return true.
     false.
 
-: Extracts path suffix relative to `src/`, `bootstrap/stage2/`, or
-: `bootstrap/stage3/` for PSR-4 `std/` root mapping.
+: Extracts path suffix relative to `src/`, `bootstrap/stage2/`,
+: `bootstrap/stage3/`, or `bootstrap/stage4/` for PSR-4 `std/` root
+: mapping.
 : @dc l8590098549
 v/option/s/mappedStdRelPath s/norm
     match sStripPrefix /norm "src//"
@@ -700,10 +711,16 @@ v/option/s/mappedStdRelPath s/norm
     match sStripPrefix /norm "bootstrap//stage3//"
         case some s/r: return option/s:some /r.
         case none: nop.
+    match sStripPrefix /norm "bootstrap//stage4//"
+        case some s/r: return option/s:some /r.
+        case none: nop.
     match sSplitAfter /norm "//bootstrap//stage2//"
         case some s/r: return option/s:some /r.
         case none: nop.
-    sSplitAfter /norm "//bootstrap//stage3//".
+    match sSplitAfter /norm "//bootstrap//stage3//"
+        case some s/r: return option/s:some /r.
+        case none: nop.
+    sSplitAfter /norm "//bootstrap//stage4//".
 
 : Verifies that `sourcePath` matches PSR-4 `nsKey` (or maps `src/`,
 : `bootstrap/stage2/`, `bootstrap/stage3/` directly onto `std/`).
@@ -1216,13 +1233,12 @@ v/tup: b l/srNsExportsEntry s }/mergeIntoNsExports
                             bufPush /out /ee.
                     tupNew: true bufFreeze /out } "" }.
 
-: Collects sorted unique stage bucket ranks (`1`, `2`, `3`, `255`)
-: from
-: `items`.
+: Collects sorted unique stage bucket ranks (`1`, `2`, `3`, `4`,
+: `255`) from `items`.
 : @dc l8590018240
 v/l/u8/collectStageBuckets l/wsPreparedItem/items
-    immu l/u8/candidates l/u8: u8:1 u8:2 u8:3 u8:255 }.
-    let buf/u8/out bufNew u8: u64:4.
+    immu l/u8/candidates l/u8: u8:1 u8:2 u8:3 u8:4 u8:255 }.
+    let buf/u8/out bufNew u8: u64:5.
     foreach u8/cand: /candidates
         let b/present false.
         foreach wsPreparedItem/it: /items

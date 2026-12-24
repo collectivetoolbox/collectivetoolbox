@@ -73,6 +73,7 @@ v/lexCur/skipOptionalShebang dcs/src
 
 : Scans `@pin(...)` starting at `startCur` (`'@'`), permitted strictly
 : before `@EM3Syntax(...)` and before any code token.
+: @dc l8590107763
 v/tokStepRes/scanPinHeader dcs/src lexCur/startCur b/sawSyntaxHeader
         b/sawCodeToken
     immu u64/p0 field /startCur pos:.

@@ -1124,6 +1124,10 @@ pub enum DcRole {
     IsDeterministic,
     /// Asserts that the subject entity or item is a member of the object collection, group, category, or composite definition. (`2737`).
     IsMemberOf,
+    /// Asserts that the subject document or text entity is the verbatim license text defining the object license. (`2738`).
+    IsLicenseTextOf,
+    /// Asserts that the subject work, file, or entity is distributed under the object license or license expression. (`2739`).
+    IsLicensedUnder,
     /// Base64 encapsulation digit character (0..=63).
 Base64Digit,
 /// Built-in type token, format token, or type operator.
@@ -1685,6 +1689,8 @@ match self {
             Self::TraitDrop => Some(2691),
             Self::IsDeterministic => Some(2736),
             Self::IsMemberOf => Some(2737),
+            Self::IsLicenseTextOf => Some(2738),
+            Self::IsLicensedUnder => Some(2739),
             _ => None,
 }
 }
@@ -2245,6 +2251,8 @@ match self {
             Self::TraitDrop => short == Some(2691),
             Self::IsDeterministic => short == Some(2736),
             Self::IsMemberOf => short == Some(2737),
+            Self::IsLicenseTextOf => short == Some(2738),
+            Self::IsLicensedUnder => short == Some(2739),
             Self::Base64Digit => matches!(short, Some(127..=190)),
 Self::TypeToken => {
 (FORMAT_REGION_START..=FORMAT_REGION_END).contains(&token)

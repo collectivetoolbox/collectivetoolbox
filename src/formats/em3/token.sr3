@@ -40,6 +40,7 @@ pub enum em3Profile:
     :template30.
     : @dc l8590079443
     :speakable30.
+    : @dc l8590107771
     :speakableOnly30.
 
 : Segment within an interpolated string (`"..."`, `dcs"..."`),
@@ -53,6 +54,7 @@ pub enum interpPiece:
     l/u8/varRef.
     : @dc l8590079446
     dcs/exprSrc.
+    : @dc l8590107772
     dcs/rawExprSrc.
 
 : Arbitrary-precision integer literal payload (`fmtId = 0` when
@@ -90,6 +92,7 @@ pub enum tokKind:
     commentPayload/comment.
     : @dc l8590079459
     em3Profile/syntaxHeader.
+    : @dc l8590107773
     dcs/pinHeader.
     : @dc l8590079460
     l/u8/ident.

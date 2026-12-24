@@ -214,14 +214,19 @@ pub(crate) fn stage_rank_for_path(source_path: Option<&str>) -> Option<u8> {
     {
         return Some(2);
     }
-    if norm.starts_with("src/") {
+    if norm.starts_with("bootstrap/stage4/")
+        || norm.contains("/bootstrap/stage4/")
+    {
         return Some(3);
+    }
+    if norm.starts_with("src/") {
+        return Some(4);
     }
     for seg in norm.split('/') {
         match seg {
             "stage_1_impls" => return Some(1),
             "stage_2_impls" => return Some(2),
-            "impls" => return Some(3),
+            "impls" => return Some(4),
             _ => {}
         }
     }

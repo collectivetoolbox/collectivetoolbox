@@ -54,6 +54,8 @@ pub enum FormatCategory {
     Kernel,
     Language,
     Libc,
+    License,
+    LicenseVariations,
     LineEndings,
     Math,
     Number,
@@ -1461,16 +1463,104 @@ pub enum FormatId {
     BootstrapStageR3ToStageL3,
     /// Bootstrap transformation: Dc string to StageR 3 Dcs (Short 1682, Category: transformation)
     BootstrapDcStringToStageR3,
-    /// Bundle Stage 1 Dcs for WASM (Short 1683, Category: transformation)
-    BundleStage1ForWasm,
-    /// Bundle StageR bootstrap Dcs (Short 1684, Category: transformation)
-    BundleStageRBootstrap,
+    /// Bootstrap transformation: Bundle Stage 1 Dcs for WASM (Short 1683, Category: transformation)
+    BootstrapBundleStage1ForWasm,
+    /// Bootstrap transformation: Bundle StageR bootstrap Dcs (Short 1684, Category: transformation)
+    BootstrapBundleStageRBootstrap,
     /// Bootstrap transformation: EM3 Dcs to StageR 3 Dcs (Short 1685, Category: transformation)
     BootstrapEm3ToStageR3,
     /// Collective Toolbox csc journal, version 6 (Short 1936, Category: database)
     CscJournal6,
     /// Collective Toolbox csc archive, version 3 (Short 1937, Category: database)
     CscArchive3,
+    /// SPDX license exception variation (Short 2192, Category: format_variant)
+    LicenseVariation,
+    /// BSD Zero Clause License (Short 2448, Category: license)
+    License0Bsd,
+    /// GNU Affero General Public License v3.0 only (Short 2449, Category: license)
+    LicenseAgpl3_0Only,
+    /// GNU Affero General Public License v3.0 or later (Short 2450, Category: license)
+    LicenseAgpl3_0OrLater,
+    /// Apache License 2.0 (Short 2451, Category: license)
+    LicenseApache2_0,
+    /// Artistic License 2.0 (Short 2452, Category: license)
+    LicenseArtistic2_0,
+    /// BSD 1-Clause License (Short 2453, Category: license)
+    LicenseBsd1Clause,
+    /// BSD 2-Clause Simplified License (Short 2454, Category: license)
+    LicenseBsd2Clause,
+    /// BSD 2-Clause - Ian Darwin variant (Short 2455, Category: license)
+    LicenseBsd2ClauseDarwin,
+    /// BSD 2-Clause with views sentence (Short 2456, Category: license)
+    LicenseBsd2ClauseViews,
+    /// BSD 3-Clause New or Revised License (Short 2457, Category: license)
+    LicenseBsd3Clause,
+    /// BSD-4-Clause (University of California-Specific) (Short 2458, Category: license)
+    LicenseBsd4ClauseUc,
+    /// Boost Software License 1.0 (Short 2459, Category: license)
+    LicenseBsl1_0,
+    /// bzip2 and libbzip2 License v1.0.6 (Short 2460, Category: license)
+    LicenseBzip2_1_0_6,
+    /// Creative Commons Attribution 4.0 International (Short 2461, Category: license)
+    LicenseCcBy4_0,
+    /// Creative Commons Zero v1.0 Universal (Short 2462, Category: license)
+    LicenseCc0_1_0,
+    /// Community Data License Agreement Permissive 2.0 (Short 2463, Category: license)
+    LicenseCdlaPermissive2_0,
+    /// CMU Mach License (Short 2464, Category: license)
+    LicenseCmuMach,
+    /// GNU General Public License v1.0 or later (Short 2465, Category: license)
+    LicenseGpl1_0OrLater,
+    /// GNU General Public License v2.0 or later (Short 2466, Category: license)
+    LicenseGpl2_0OrLater,
+    /// GNU General Public License v3.0 only (Short 2467, Category: license)
+    LicenseGpl3_0Only,
+    /// GNU General Public License v3.0 or later (Short 2468, Category: license)
+    LicenseGpl3_0OrLater,
+    /// Historical Permission Notice and Disclaimer - sell variant (Short 2469, Category: license)
+    LicenseHpndSellVariant,
+    /// ISC License (Short 2470, Category: license)
+    LicenseIsc,
+    /// GNU Lesser General Public License v2.1 or later (Short 2471, Category: license)
+    LicenseLgpl2_1OrLater,
+    /// GNU Lesser General Public License v3.0 only (Short 2472, Category: license)
+    LicenseLgpl3_0Only,
+    /// GNU Lesser General Public License v3.0 or later (Short 2473, Category: license)
+    LicenseLgpl3_0OrLater,
+    /// MIT License (Short 2474, Category: license)
+    LicenseMit,
+    /// CMU License (Short 2475, Category: license)
+    LicenseMitCmu,
+    /// Mozilla Public License 2.0 (Short 2476, Category: license)
+    LicenseMpl2_0,
+    /// University of Illinois/NCSA Open Source License (Short 2477, Category: license)
+    LicenseNcsa,
+    /// SIL Open Font License 1.1 (Short 2478, Category: license)
+    LicenseOfl1_1,
+    /// Python Software Foundation License 2.0 (Short 2479, Category: license)
+    LicensePsf2_0,
+    /// Python License 2.0.1 (Short 2480, Category: license)
+    LicensePython2_0_1,
+    /// Unicode License v3 (Short 2481, Category: license)
+    LicenseUnicode3_0,
+    /// Unicode License Agreement - Data Files and Software (2016) (Short 2482, Category: license)
+    LicenseUnicodeDfs2016,
+    /// The Unlicense (Short 2483, Category: license)
+    LicenseUnlicense,
+    /// Do What The F*ck You Want To Public License (Short 2484, Category: license)
+    LicenseWtfpl,
+    /// X11 License (Short 2485, Category: license)
+    LicenseX11,
+    /// zlib License (Short 2486, Category: license)
+    LicenseZlib,
+    /// FreeBSD Former 4-Clause BSD License Compilation Notice (Short 2487, Category: license)
+    LicenseRefFreeBsdFormer4Clause,
+    /// MIT-CMU License - University of Delaware NTP Variant (Short 2488, Category: license)
+    LicenseRefMitCmuDelaware,
+    /// MIT Modern Style License - Australian National University Variant (Short 2489, Category: license)
+    LicenseRefMitModernStyleAnu,
+    /// LLVM Exception (Short 2704, Category: v:licenseVariations)
+    LlvmException,
 }
 
 impl FormatId {
@@ -1846,7 +1936,8 @@ impl FormatId {
             | Self::CaseVariant
             | Self::PaddingVariant
             | Self::BaseAlphabetVariant
-            | Self::EncodingVariant => FormatCategory::FormatVariant,
+            | Self::EncodingVariant
+            | Self::LicenseVariation => FormatCategory::FormatVariant,
             Self::XxHash32
             | Self::XxHash64
             | Self::XxHash3_64
@@ -1964,6 +2055,49 @@ impl FormatId {
             | Self::BsdLibc
             | Self::MuslLibc
             | Self::BionicLibc => FormatCategory::Libc,
+            Self::License0Bsd
+            | Self::LicenseAgpl3_0Only
+            | Self::LicenseAgpl3_0OrLater
+            | Self::LicenseApache2_0
+            | Self::LicenseArtistic2_0
+            | Self::LicenseBsd1Clause
+            | Self::LicenseBsd2Clause
+            | Self::LicenseBsd2ClauseDarwin
+            | Self::LicenseBsd2ClauseViews
+            | Self::LicenseBsd3Clause
+            | Self::LicenseBsd4ClauseUc
+            | Self::LicenseBsl1_0
+            | Self::LicenseBzip2_1_0_6
+            | Self::LicenseCcBy4_0
+            | Self::LicenseCc0_1_0
+            | Self::LicenseCdlaPermissive2_0
+            | Self::LicenseCmuMach
+            | Self::LicenseGpl1_0OrLater
+            | Self::LicenseGpl2_0OrLater
+            | Self::LicenseGpl3_0Only
+            | Self::LicenseGpl3_0OrLater
+            | Self::LicenseHpndSellVariant
+            | Self::LicenseIsc
+            | Self::LicenseLgpl2_1OrLater
+            | Self::LicenseLgpl3_0Only
+            | Self::LicenseLgpl3_0OrLater
+            | Self::LicenseMit
+            | Self::LicenseMitCmu
+            | Self::LicenseMpl2_0
+            | Self::LicenseNcsa
+            | Self::LicenseOfl1_1
+            | Self::LicensePsf2_0
+            | Self::LicensePython2_0_1
+            | Self::LicenseUnicode3_0
+            | Self::LicenseUnicodeDfs2016
+            | Self::LicenseUnlicense
+            | Self::LicenseWtfpl
+            | Self::LicenseX11
+            | Self::LicenseZlib
+            | Self::LicenseRefFreeBsdFormer4Clause
+            | Self::LicenseRefMitCmuDelaware
+            | Self::LicenseRefMitModernStyleAnu => FormatCategory::License,
+            Self::LlvmException => FormatCategory::LicenseVariations,
             Self::LineEndingLf
             | Self::LineEndingCr
             | Self::LineEndingCrLf
@@ -2151,8 +2285,8 @@ impl FormatId {
             | Self::BootstrapStageL3ToWasm
             | Self::BootstrapStageR3ToStageL3
             | Self::BootstrapDcStringToStageR3
-            | Self::BundleStage1ForWasm
-            | Self::BundleStageRBootstrap
+            | Self::BootstrapBundleStage1ForWasm
+            | Self::BootstrapBundleStageRBootstrap
             | Self::BootstrapEm3ToStageR3 => FormatCategory::Transformation,
             Self::DcBasenb
             | Self::DcBasenbFragment
@@ -2869,14 +3003,58 @@ impl FormatId {
             "boolean" => Some(Self::Boolean),
             "void" => Some(Self::Void),
             "never" => Some(Self::Never),
-            "bootstrapstagel3towasm" | "bootstrap_stage_l3_to_wasm" | "stagel3_to_wasm" => Some(Self::BootstrapStageL3ToWasm),
-            "bootstrapstager3tostagel3" | "bootstrap_stage_r3_to_stage_l3" | "stager3_to_stagel3" => Some(Self::BootstrapStageR3ToStageL3),
-            "bootstrapdcstringtostager3" | "bootstrap_dc_string_to_stage_r3" | "dc_string_to_stager3" => Some(Self::BootstrapDcStringToStageR3),
-            "bundlestage1forwasm" | "bundle_stage1_for_wasm" => Some(Self::BundleStage1ForWasm),
-            "bundlestagerbootstrap" | "bundle_stage_rbootstrap" | "bundle_stager_bootstrap" => Some(Self::BundleStageRBootstrap),
-            "bootstrapem3tostager3" | "bootstrap_em3_to_stage_r3" | "em3_to_stager3" => Some(Self::BootstrapEm3ToStageR3),
+            "bootstrapstagel3towasm" | "bootstrap_stage_l3_to_wasm" | "bootstrap_stagel3_to_wasm" => Some(Self::BootstrapStageL3ToWasm),
+            "bootstrapstager3tostagel3" | "bootstrap_stage_r3_to_stage_l3" | "bootstrap_stager3_to_stagel3" => Some(Self::BootstrapStageR3ToStageL3),
+            "bootstrapdcstringtostager3" | "bootstrap_dc_string_to_stage_r3" | "bootstrap_dc_string_to_stager3" => Some(Self::BootstrapDcStringToStageR3),
+            "bootstrapbundlestage1forwasm" | "bootstrap_bundle_stage1_for_wasm" => Some(Self::BootstrapBundleStage1ForWasm),
+            "bootstrapbundlestagerbootstrap" | "bootstrap_bundle_stage_rbootstrap" | "bootstrap_bundle_stager_bootstrap" => Some(Self::BootstrapBundleStageRBootstrap),
+            "bootstrapem3tostager3" | "bootstrap_em3_to_stage_r3" | "bootstrap_em3_to_stager3" => Some(Self::BootstrapEm3ToStageR3),
             "cscjournal6" | "csc_journal6" => Some(Self::CscJournal6),
             "cscarchive3" | "csc_archive3" => Some(Self::CscArchive3),
+            "licensevariation" | "license_variation" => Some(Self::LicenseVariation),
+            "license0bsd" | "license0_bsd" => Some(Self::License0Bsd),
+            "licenseagpl3_0only" | "license_agpl3_0_only" => Some(Self::LicenseAgpl3_0Only),
+            "licenseagpl3_0orlater" | "license_agpl3_0_or_later" => Some(Self::LicenseAgpl3_0OrLater),
+            "licenseapache2_0" | "license_apache2_0" => Some(Self::LicenseApache2_0),
+            "licenseartistic2_0" | "license_artistic2_0" => Some(Self::LicenseArtistic2_0),
+            "licensebsd1clause" | "license_bsd1_clause" => Some(Self::LicenseBsd1Clause),
+            "licensebsd2clause" | "license_bsd2_clause" => Some(Self::LicenseBsd2Clause),
+            "licensebsd2clausedarwin" | "license_bsd2_clause_darwin" => Some(Self::LicenseBsd2ClauseDarwin),
+            "licensebsd2clauseviews" | "license_bsd2_clause_views" => Some(Self::LicenseBsd2ClauseViews),
+            "licensebsd3clause" | "license_bsd3_clause" => Some(Self::LicenseBsd3Clause),
+            "licensebsd4clauseuc" | "license_bsd4_clause_uc" => Some(Self::LicenseBsd4ClauseUc),
+            "licensebsl1_0" | "license_bsl1_0" => Some(Self::LicenseBsl1_0),
+            "licensebzip2_1_0_6" | "license_bzip2_1_0_6" => Some(Self::LicenseBzip2_1_0_6),
+            "licenseccby4_0" | "license_cc_by4_0" => Some(Self::LicenseCcBy4_0),
+            "licensecc0_1_0" | "license_cc0_1_0" => Some(Self::LicenseCc0_1_0),
+            "licensecdlapermissive2_0" | "license_cdla_permissive2_0" => Some(Self::LicenseCdlaPermissive2_0),
+            "licensecmumach" | "license_cmu_mach" => Some(Self::LicenseCmuMach),
+            "licensegpl1_0orlater" | "license_gpl1_0_or_later" => Some(Self::LicenseGpl1_0OrLater),
+            "licensegpl2_0orlater" | "license_gpl2_0_or_later" => Some(Self::LicenseGpl2_0OrLater),
+            "licensegpl3_0only" | "license_gpl3_0_only" => Some(Self::LicenseGpl3_0Only),
+            "licensegpl3_0orlater" | "license_gpl3_0_or_later" => Some(Self::LicenseGpl3_0OrLater),
+            "licensehpndsellvariant" | "license_hpnd_sell_variant" => Some(Self::LicenseHpndSellVariant),
+            "licenseisc" | "license_isc" => Some(Self::LicenseIsc),
+            "licenselgpl2_1orlater" | "license_lgpl2_1_or_later" => Some(Self::LicenseLgpl2_1OrLater),
+            "licenselgpl3_0only" | "license_lgpl3_0_only" => Some(Self::LicenseLgpl3_0Only),
+            "licenselgpl3_0orlater" | "license_lgpl3_0_or_later" => Some(Self::LicenseLgpl3_0OrLater),
+            "licensemit" | "license_mit" => Some(Self::LicenseMit),
+            "licensemitcmu" | "license_mit_cmu" => Some(Self::LicenseMitCmu),
+            "licensempl2_0" | "license_mpl2_0" => Some(Self::LicenseMpl2_0),
+            "licensencsa" | "license_ncsa" => Some(Self::LicenseNcsa),
+            "licenseofl1_1" | "license_ofl1_1" => Some(Self::LicenseOfl1_1),
+            "licensepsf2_0" | "license_psf2_0" => Some(Self::LicensePsf2_0),
+            "licensepython2_0_1" | "license_python2_0_1" => Some(Self::LicensePython2_0_1),
+            "licenseunicode3_0" | "license_unicode3_0" => Some(Self::LicenseUnicode3_0),
+            "licenseunicodedfs2016" | "license_unicode_dfs2016" => Some(Self::LicenseUnicodeDfs2016),
+            "licenseunlicense" | "license_unlicense" => Some(Self::LicenseUnlicense),
+            "licensewtfpl" | "license_wtfpl" => Some(Self::LicenseWtfpl),
+            "licensex11" | "license_x11" => Some(Self::LicenseX11),
+            "licensezlib" | "license_zlib" => Some(Self::LicenseZlib),
+            "licensereffreebsdformer4clause" | "license_ref_free_bsd_former4_clause" => Some(Self::LicenseRefFreeBsdFormer4Clause),
+            "licenserefmitcmudelaware" | "license_ref_mit_cmu_delaware" => Some(Self::LicenseRefMitCmuDelaware),
+            "licenserefmitmodernstyleanu" | "license_ref_mit_modern_style_anu" => Some(Self::LicenseRefMitModernStyleAnu),
+            "llvmexception" | "llvm_exception" => Some(Self::LlvmException),
             _ => None,
         }
     }
@@ -3575,11 +3753,55 @@ impl FormatId {
             Self::BootstrapStageL3ToWasm => "BootstrapStageL3ToWasm",
             Self::BootstrapStageR3ToStageL3 => "BootstrapStageR3ToStageL3",
             Self::BootstrapDcStringToStageR3 => "BootstrapDcStringToStageR3",
-            Self::BundleStage1ForWasm => "BundleStage1ForWasm",
-            Self::BundleStageRBootstrap => "BundleStageRBootstrap",
+            Self::BootstrapBundleStage1ForWasm => "BootstrapBundleStage1ForWasm",
+            Self::BootstrapBundleStageRBootstrap => "BootstrapBundleStageRBootstrap",
             Self::BootstrapEm3ToStageR3 => "BootstrapEm3ToStageR3",
             Self::CscJournal6 => "CscJournal6",
             Self::CscArchive3 => "CscArchive3",
+            Self::LicenseVariation => "LicenseVariation",
+            Self::License0Bsd => "License0Bsd",
+            Self::LicenseAgpl3_0Only => "LicenseAgpl3_0Only",
+            Self::LicenseAgpl3_0OrLater => "LicenseAgpl3_0OrLater",
+            Self::LicenseApache2_0 => "LicenseApache2_0",
+            Self::LicenseArtistic2_0 => "LicenseArtistic2_0",
+            Self::LicenseBsd1Clause => "LicenseBsd1Clause",
+            Self::LicenseBsd2Clause => "LicenseBsd2Clause",
+            Self::LicenseBsd2ClauseDarwin => "LicenseBsd2ClauseDarwin",
+            Self::LicenseBsd2ClauseViews => "LicenseBsd2ClauseViews",
+            Self::LicenseBsd3Clause => "LicenseBsd3Clause",
+            Self::LicenseBsd4ClauseUc => "LicenseBsd4ClauseUc",
+            Self::LicenseBsl1_0 => "LicenseBsl1_0",
+            Self::LicenseBzip2_1_0_6 => "LicenseBzip2_1_0_6",
+            Self::LicenseCcBy4_0 => "LicenseCcBy4_0",
+            Self::LicenseCc0_1_0 => "LicenseCc0_1_0",
+            Self::LicenseCdlaPermissive2_0 => "LicenseCdlaPermissive2_0",
+            Self::LicenseCmuMach => "LicenseCmuMach",
+            Self::LicenseGpl1_0OrLater => "LicenseGpl1_0OrLater",
+            Self::LicenseGpl2_0OrLater => "LicenseGpl2_0OrLater",
+            Self::LicenseGpl3_0Only => "LicenseGpl3_0Only",
+            Self::LicenseGpl3_0OrLater => "LicenseGpl3_0OrLater",
+            Self::LicenseHpndSellVariant => "LicenseHpndSellVariant",
+            Self::LicenseIsc => "LicenseIsc",
+            Self::LicenseLgpl2_1OrLater => "LicenseLgpl2_1OrLater",
+            Self::LicenseLgpl3_0Only => "LicenseLgpl3_0Only",
+            Self::LicenseLgpl3_0OrLater => "LicenseLgpl3_0OrLater",
+            Self::LicenseMit => "LicenseMit",
+            Self::LicenseMitCmu => "LicenseMitCmu",
+            Self::LicenseMpl2_0 => "LicenseMpl2_0",
+            Self::LicenseNcsa => "LicenseNcsa",
+            Self::LicenseOfl1_1 => "LicenseOfl1_1",
+            Self::LicensePsf2_0 => "LicensePsf2_0",
+            Self::LicensePython2_0_1 => "LicensePython2_0_1",
+            Self::LicenseUnicode3_0 => "LicenseUnicode3_0",
+            Self::LicenseUnicodeDfs2016 => "LicenseUnicodeDfs2016",
+            Self::LicenseUnlicense => "LicenseUnlicense",
+            Self::LicenseWtfpl => "LicenseWtfpl",
+            Self::LicenseX11 => "LicenseX11",
+            Self::LicenseZlib => "LicenseZlib",
+            Self::LicenseRefFreeBsdFormer4Clause => "LicenseRefFreeBsdFormer4Clause",
+            Self::LicenseRefMitCmuDelaware => "LicenseRefMitCmuDelaware",
+            Self::LicenseRefMitModernStyleAnu => "LicenseRefMitModernStyleAnu",
+            Self::LlvmException => "LlvmException",
         }
     }
 
@@ -3606,6 +3828,49 @@ impl FormatId {
             Self::VisionOs => Some("visionOS"),
             Self::NextStep => Some("NeXTSTEP / OPENSTEP"),
             Self::Wine => Some("Wine"),
+            Self::License0Bsd => Some("0BSD"),
+            Self::LicenseAgpl3_0Only => Some("AGPL-3.0-only"),
+            Self::LicenseAgpl3_0OrLater => Some("AGPL-3.0-or-later"),
+            Self::LicenseApache2_0 => Some("Apache-2.0"),
+            Self::LicenseArtistic2_0 => Some("Artistic-2.0"),
+            Self::LicenseBsd1Clause => Some("BSD-1-Clause"),
+            Self::LicenseBsd2Clause => Some("BSD-2-Clause"),
+            Self::LicenseBsd2ClauseDarwin => Some("BSD-2-Clause-Darwin"),
+            Self::LicenseBsd2ClauseViews => Some("BSD-2-Clause-Views"),
+            Self::LicenseBsd3Clause => Some("BSD-3-Clause"),
+            Self::LicenseBsd4ClauseUc => Some("BSD-4-Clause-UC"),
+            Self::LicenseBsl1_0 => Some("BSL-1.0"),
+            Self::LicenseBzip2_1_0_6 => Some("bzip2-1.0.6"),
+            Self::LicenseCcBy4_0 => Some("CC-BY-4.0"),
+            Self::LicenseCc0_1_0 => Some("CC0-1.0"),
+            Self::LicenseCdlaPermissive2_0 => Some("CDLA-Permissive-2.0"),
+            Self::LicenseCmuMach => Some("CMU-Mach"),
+            Self::LicenseGpl1_0OrLater => Some("GPL-1.0-or-later"),
+            Self::LicenseGpl2_0OrLater => Some("GPL-2.0-or-later"),
+            Self::LicenseGpl3_0Only => Some("GPL-3.0-only"),
+            Self::LicenseGpl3_0OrLater => Some("GPL-3.0-or-later"),
+            Self::LicenseHpndSellVariant => Some("HPND-sell-variant"),
+            Self::LicenseIsc => Some("ISC"),
+            Self::LicenseLgpl2_1OrLater => Some("LGPL-2.1-or-later"),
+            Self::LicenseLgpl3_0Only => Some("LGPL-3.0-only"),
+            Self::LicenseLgpl3_0OrLater => Some("LGPL-3.0-or-later"),
+            Self::LicenseMit => Some("MIT"),
+            Self::LicenseMitCmu => Some("MIT-CMU"),
+            Self::LicenseMpl2_0 => Some("MPL-2.0"),
+            Self::LicenseNcsa => Some("NCSA"),
+            Self::LicenseOfl1_1 => Some("OFL-1.1"),
+            Self::LicensePsf2_0 => Some("PSF-2.0"),
+            Self::LicensePython2_0_1 => Some("Python-2.0.1"),
+            Self::LicenseUnicode3_0 => Some("Unicode-3.0"),
+            Self::LicenseUnicodeDfs2016 => Some("Unicode-DFS-2016"),
+            Self::LicenseUnlicense => Some("Unlicense"),
+            Self::LicenseWtfpl => Some("WTFPL"),
+            Self::LicenseX11 => Some("X11"),
+            Self::LicenseZlib => Some("Zlib"),
+            Self::LicenseRefFreeBsdFormer4Clause => Some("LicenseRef-FreeBSD-former-4-clause"),
+            Self::LicenseRefMitCmuDelaware => Some("LicenseRef-MIT-CMU-Delaware"),
+            Self::LicenseRefMitModernStyleAnu => Some("LicenseRef-MIT-ModernStyle-ANU"),
+            Self::LlvmException => Some("LLVM-exception"),
             _ => None,
         }
     }
@@ -4508,11 +4773,55 @@ impl FormatId {
             Self::BootstrapStageL3ToWasm => "f1680",
             Self::BootstrapStageR3ToStageL3 => "f1681",
             Self::BootstrapDcStringToStageR3 => "f1682",
-            Self::BundleStage1ForWasm => "f1683",
-            Self::BundleStageRBootstrap => "f1684",
+            Self::BootstrapBundleStage1ForWasm => "f1683",
+            Self::BootstrapBundleStageRBootstrap => "f1684",
             Self::BootstrapEm3ToStageR3 => "f1685",
             Self::CscJournal6 => "f1936",
             Self::CscArchive3 => "f1937",
+            Self::LicenseVariation => "f2192",
+            Self::License0Bsd => "f2448",
+            Self::LicenseAgpl3_0Only => "f2449",
+            Self::LicenseAgpl3_0OrLater => "f2450",
+            Self::LicenseApache2_0 => "f2451",
+            Self::LicenseArtistic2_0 => "f2452",
+            Self::LicenseBsd1Clause => "f2453",
+            Self::LicenseBsd2Clause => "f2454",
+            Self::LicenseBsd2ClauseDarwin => "f2455",
+            Self::LicenseBsd2ClauseViews => "f2456",
+            Self::LicenseBsd3Clause => "f2457",
+            Self::LicenseBsd4ClauseUc => "f2458",
+            Self::LicenseBsl1_0 => "f2459",
+            Self::LicenseBzip2_1_0_6 => "f2460",
+            Self::LicenseCcBy4_0 => "f2461",
+            Self::LicenseCc0_1_0 => "f2462",
+            Self::LicenseCdlaPermissive2_0 => "f2463",
+            Self::LicenseCmuMach => "f2464",
+            Self::LicenseGpl1_0OrLater => "f2465",
+            Self::LicenseGpl2_0OrLater => "f2466",
+            Self::LicenseGpl3_0Only => "f2467",
+            Self::LicenseGpl3_0OrLater => "f2468",
+            Self::LicenseHpndSellVariant => "f2469",
+            Self::LicenseIsc => "f2470",
+            Self::LicenseLgpl2_1OrLater => "f2471",
+            Self::LicenseLgpl3_0Only => "f2472",
+            Self::LicenseLgpl3_0OrLater => "f2473",
+            Self::LicenseMit => "f2474",
+            Self::LicenseMitCmu => "f2475",
+            Self::LicenseMpl2_0 => "f2476",
+            Self::LicenseNcsa => "f2477",
+            Self::LicenseOfl1_1 => "f2478",
+            Self::LicensePsf2_0 => "f2479",
+            Self::LicensePython2_0_1 => "f2480",
+            Self::LicenseUnicode3_0 => "f2481",
+            Self::LicenseUnicodeDfs2016 => "f2482",
+            Self::LicenseUnlicense => "f2483",
+            Self::LicenseWtfpl => "f2484",
+            Self::LicenseX11 => "f2485",
+            Self::LicenseZlib => "f2486",
+            Self::LicenseRefFreeBsdFormer4Clause => "f2487",
+            Self::LicenseRefMitCmuDelaware => "f2488",
+            Self::LicenseRefMitModernStyleAnu => "f2489",
+            Self::LlvmException => "f2704",
         }
     }
 
@@ -5211,11 +5520,55 @@ impl FormatId {
             "f1680" => Some(Self::BootstrapStageL3ToWasm),
             "f1681" => Some(Self::BootstrapStageR3ToStageL3),
             "f1682" => Some(Self::BootstrapDcStringToStageR3),
-            "f1683" => Some(Self::BundleStage1ForWasm),
-            "f1684" => Some(Self::BundleStageRBootstrap),
+            "f1683" => Some(Self::BootstrapBundleStage1ForWasm),
+            "f1684" => Some(Self::BootstrapBundleStageRBootstrap),
             "f1685" => Some(Self::BootstrapEm3ToStageR3),
             "f1936" => Some(Self::CscJournal6),
             "f1937" => Some(Self::CscArchive3),
+            "f2192" => Some(Self::LicenseVariation),
+            "f2448" => Some(Self::License0Bsd),
+            "f2449" => Some(Self::LicenseAgpl3_0Only),
+            "f2450" => Some(Self::LicenseAgpl3_0OrLater),
+            "f2451" => Some(Self::LicenseApache2_0),
+            "f2452" => Some(Self::LicenseArtistic2_0),
+            "f2453" => Some(Self::LicenseBsd1Clause),
+            "f2454" => Some(Self::LicenseBsd2Clause),
+            "f2455" => Some(Self::LicenseBsd2ClauseDarwin),
+            "f2456" => Some(Self::LicenseBsd2ClauseViews),
+            "f2457" => Some(Self::LicenseBsd3Clause),
+            "f2458" => Some(Self::LicenseBsd4ClauseUc),
+            "f2459" => Some(Self::LicenseBsl1_0),
+            "f2460" => Some(Self::LicenseBzip2_1_0_6),
+            "f2461" => Some(Self::LicenseCcBy4_0),
+            "f2462" => Some(Self::LicenseCc0_1_0),
+            "f2463" => Some(Self::LicenseCdlaPermissive2_0),
+            "f2464" => Some(Self::LicenseCmuMach),
+            "f2465" => Some(Self::LicenseGpl1_0OrLater),
+            "f2466" => Some(Self::LicenseGpl2_0OrLater),
+            "f2467" => Some(Self::LicenseGpl3_0Only),
+            "f2468" => Some(Self::LicenseGpl3_0OrLater),
+            "f2469" => Some(Self::LicenseHpndSellVariant),
+            "f2470" => Some(Self::LicenseIsc),
+            "f2471" => Some(Self::LicenseLgpl2_1OrLater),
+            "f2472" => Some(Self::LicenseLgpl3_0Only),
+            "f2473" => Some(Self::LicenseLgpl3_0OrLater),
+            "f2474" => Some(Self::LicenseMit),
+            "f2475" => Some(Self::LicenseMitCmu),
+            "f2476" => Some(Self::LicenseMpl2_0),
+            "f2477" => Some(Self::LicenseNcsa),
+            "f2478" => Some(Self::LicenseOfl1_1),
+            "f2479" => Some(Self::LicensePsf2_0),
+            "f2480" => Some(Self::LicensePython2_0_1),
+            "f2481" => Some(Self::LicenseUnicode3_0),
+            "f2482" => Some(Self::LicenseUnicodeDfs2016),
+            "f2483" => Some(Self::LicenseUnlicense),
+            "f2484" => Some(Self::LicenseWtfpl),
+            "f2485" => Some(Self::LicenseX11),
+            "f2486" => Some(Self::LicenseZlib),
+            "f2487" => Some(Self::LicenseRefFreeBsdFormer4Clause),
+            "f2488" => Some(Self::LicenseRefMitCmuDelaware),
+            "f2489" => Some(Self::LicenseRefMitModernStyleAnu),
+            "f2704" => Some(Self::LlvmException),
             _ => None,
         }
     }
@@ -5914,11 +6267,55 @@ impl FormatId {
             Self::BootstrapStageL3ToWasm => Some(2229904_u128),
             Self::BootstrapStageR3ToStageL3 => Some(2229905_u128),
             Self::BootstrapDcStringToStageR3 => Some(2229906_u128),
-            Self::BundleStage1ForWasm => Some(2229907_u128),
-            Self::BundleStageRBootstrap => Some(2229908_u128),
+            Self::BootstrapBundleStage1ForWasm => Some(2229907_u128),
+            Self::BootstrapBundleStageRBootstrap => Some(2229908_u128),
             Self::BootstrapEm3ToStageR3 => Some(2229909_u128),
             Self::CscJournal6 => Some(2230160_u128),
             Self::CscArchive3 => Some(2230161_u128),
+            Self::LicenseVariation => Some(2230416_u128),
+            Self::License0Bsd => Some(2230672_u128),
+            Self::LicenseAgpl3_0Only => Some(2230673_u128),
+            Self::LicenseAgpl3_0OrLater => Some(2230674_u128),
+            Self::LicenseApache2_0 => Some(2230675_u128),
+            Self::LicenseArtistic2_0 => Some(2230676_u128),
+            Self::LicenseBsd1Clause => Some(2230677_u128),
+            Self::LicenseBsd2Clause => Some(2230678_u128),
+            Self::LicenseBsd2ClauseDarwin => Some(2230679_u128),
+            Self::LicenseBsd2ClauseViews => Some(2230680_u128),
+            Self::LicenseBsd3Clause => Some(2230681_u128),
+            Self::LicenseBsd4ClauseUc => Some(2230682_u128),
+            Self::LicenseBsl1_0 => Some(2230683_u128),
+            Self::LicenseBzip2_1_0_6 => Some(2230684_u128),
+            Self::LicenseCcBy4_0 => Some(2230685_u128),
+            Self::LicenseCc0_1_0 => Some(2230686_u128),
+            Self::LicenseCdlaPermissive2_0 => Some(2230687_u128),
+            Self::LicenseCmuMach => Some(2230688_u128),
+            Self::LicenseGpl1_0OrLater => Some(2230689_u128),
+            Self::LicenseGpl2_0OrLater => Some(2230690_u128),
+            Self::LicenseGpl3_0Only => Some(2230691_u128),
+            Self::LicenseGpl3_0OrLater => Some(2230692_u128),
+            Self::LicenseHpndSellVariant => Some(2230693_u128),
+            Self::LicenseIsc => Some(2230694_u128),
+            Self::LicenseLgpl2_1OrLater => Some(2230695_u128),
+            Self::LicenseLgpl3_0Only => Some(2230696_u128),
+            Self::LicenseLgpl3_0OrLater => Some(2230697_u128),
+            Self::LicenseMit => Some(2230698_u128),
+            Self::LicenseMitCmu => Some(2230699_u128),
+            Self::LicenseMpl2_0 => Some(2230700_u128),
+            Self::LicenseNcsa => Some(2230701_u128),
+            Self::LicenseOfl1_1 => Some(2230702_u128),
+            Self::LicensePsf2_0 => Some(2230703_u128),
+            Self::LicensePython2_0_1 => Some(2230704_u128),
+            Self::LicenseUnicode3_0 => Some(2230705_u128),
+            Self::LicenseUnicodeDfs2016 => Some(2230706_u128),
+            Self::LicenseUnlicense => Some(2230707_u128),
+            Self::LicenseWtfpl => Some(2230708_u128),
+            Self::LicenseX11 => Some(2230709_u128),
+            Self::LicenseZlib => Some(2230710_u128),
+            Self::LicenseRefFreeBsdFormer4Clause => Some(2230711_u128),
+            Self::LicenseRefMitCmuDelaware => Some(2230712_u128),
+            Self::LicenseRefMitModernStyleAnu => Some(2230713_u128),
+            Self::LlvmException => Some(2230928_u128),
         }
     }
 
@@ -6629,11 +7026,55 @@ impl FormatId {
             2229904_u128 => Some(Self::BootstrapStageL3ToWasm),
             2229905_u128 => Some(Self::BootstrapStageR3ToStageL3),
             2229906_u128 => Some(Self::BootstrapDcStringToStageR3),
-            2229907_u128 => Some(Self::BundleStage1ForWasm),
-            2229908_u128 => Some(Self::BundleStageRBootstrap),
+            2229907_u128 => Some(Self::BootstrapBundleStage1ForWasm),
+            2229908_u128 => Some(Self::BootstrapBundleStageRBootstrap),
             2229909_u128 => Some(Self::BootstrapEm3ToStageR3),
             2230160_u128 => Some(Self::CscJournal6),
             2230161_u128 => Some(Self::CscArchive3),
+            2230416_u128 => Some(Self::LicenseVariation),
+            2230672_u128 => Some(Self::License0Bsd),
+            2230673_u128 => Some(Self::LicenseAgpl3_0Only),
+            2230674_u128 => Some(Self::LicenseAgpl3_0OrLater),
+            2230675_u128 => Some(Self::LicenseApache2_0),
+            2230676_u128 => Some(Self::LicenseArtistic2_0),
+            2230677_u128 => Some(Self::LicenseBsd1Clause),
+            2230678_u128 => Some(Self::LicenseBsd2Clause),
+            2230679_u128 => Some(Self::LicenseBsd2ClauseDarwin),
+            2230680_u128 => Some(Self::LicenseBsd2ClauseViews),
+            2230681_u128 => Some(Self::LicenseBsd3Clause),
+            2230682_u128 => Some(Self::LicenseBsd4ClauseUc),
+            2230683_u128 => Some(Self::LicenseBsl1_0),
+            2230684_u128 => Some(Self::LicenseBzip2_1_0_6),
+            2230685_u128 => Some(Self::LicenseCcBy4_0),
+            2230686_u128 => Some(Self::LicenseCc0_1_0),
+            2230687_u128 => Some(Self::LicenseCdlaPermissive2_0),
+            2230688_u128 => Some(Self::LicenseCmuMach),
+            2230689_u128 => Some(Self::LicenseGpl1_0OrLater),
+            2230690_u128 => Some(Self::LicenseGpl2_0OrLater),
+            2230691_u128 => Some(Self::LicenseGpl3_0Only),
+            2230692_u128 => Some(Self::LicenseGpl3_0OrLater),
+            2230693_u128 => Some(Self::LicenseHpndSellVariant),
+            2230694_u128 => Some(Self::LicenseIsc),
+            2230695_u128 => Some(Self::LicenseLgpl2_1OrLater),
+            2230696_u128 => Some(Self::LicenseLgpl3_0Only),
+            2230697_u128 => Some(Self::LicenseLgpl3_0OrLater),
+            2230698_u128 => Some(Self::LicenseMit),
+            2230699_u128 => Some(Self::LicenseMitCmu),
+            2230700_u128 => Some(Self::LicenseMpl2_0),
+            2230701_u128 => Some(Self::LicenseNcsa),
+            2230702_u128 => Some(Self::LicenseOfl1_1),
+            2230703_u128 => Some(Self::LicensePsf2_0),
+            2230704_u128 => Some(Self::LicensePython2_0_1),
+            2230705_u128 => Some(Self::LicenseUnicode3_0),
+            2230706_u128 => Some(Self::LicenseUnicodeDfs2016),
+            2230707_u128 => Some(Self::LicenseUnlicense),
+            2230708_u128 => Some(Self::LicenseWtfpl),
+            2230709_u128 => Some(Self::LicenseX11),
+            2230710_u128 => Some(Self::LicenseZlib),
+            2230711_u128 => Some(Self::LicenseRefFreeBsdFormer4Clause),
+            2230712_u128 => Some(Self::LicenseRefMitCmuDelaware),
+            2230713_u128 => Some(Self::LicenseRefMitModernStyleAnu),
+            2230928_u128 => Some(Self::LlvmException),
             _ => None,
         }
     }
@@ -8019,13 +8460,101 @@ pub const DC_BOOTSTRAP_STAGE_L3_TO_WASM: DcChar = DcChar::from_format(1680);
 pub const DC_BOOTSTRAP_STAGE_R3_TO_STAGE_L3: DcChar = DcChar::from_format(1681);
 /// DcChar constant for Format `BootstrapDcStringToStageR3` (Short f1682, Category: transformation): Bootstrap transformation: Dc string to StageR 3 Dcs
 pub const DC_BOOTSTRAP_DC_STRING_TO_STAGE_R3: DcChar = DcChar::from_format(1682);
-/// DcChar constant for Format `BundleStage1ForWasm` (Short f1683, Category: transformation): Bundle Stage 1 Dcs for WASM
-pub const DC_BUNDLE_STAGE1_FOR_WASM: DcChar = DcChar::from_format(1683);
-/// DcChar constant for Format `BundleStageRBootstrap` (Short f1684, Category: transformation): Bundle StageR bootstrap Dcs
-pub const DC_BUNDLE_STAGE_RBOOTSTRAP: DcChar = DcChar::from_format(1684);
+/// DcChar constant for Format `BootstrapBundleStage1ForWasm` (Short f1683, Category: transformation): Bootstrap transformation: Bundle Stage 1 Dcs for WASM
+pub const DC_BOOTSTRAP_BUNDLE_STAGE1_FOR_WASM: DcChar = DcChar::from_format(1683);
+/// DcChar constant for Format `BootstrapBundleStageRBootstrap` (Short f1684, Category: transformation): Bootstrap transformation: Bundle StageR bootstrap Dcs
+pub const DC_BOOTSTRAP_BUNDLE_STAGE_RBOOTSTRAP: DcChar = DcChar::from_format(1684);
 /// DcChar constant for Format `BootstrapEm3ToStageR3` (Short f1685, Category: transformation): Bootstrap transformation: EM3 Dcs to StageR 3 Dcs
 pub const DC_BOOTSTRAP_EM3_TO_STAGE_R3: DcChar = DcChar::from_format(1685);
 /// DcChar constant for Format `CscJournal6` (Short f1936, Category: database): Collective Toolbox csc journal, version 6
 pub const DC_CSC_JOURNAL6: DcChar = DcChar::from_format(1936);
 /// DcChar constant for Format `CscArchive3` (Short f1937, Category: database): Collective Toolbox csc archive, version 3
 pub const DC_CSC_ARCHIVE3: DcChar = DcChar::from_format(1937);
+/// DcChar constant for Format `LicenseVariation` (Short f2192, Category: format_variant): SPDX license exception variation
+pub const DC_LICENSE_VARIATION: DcChar = DcChar::from_format(2192);
+/// DcChar constant for Format `License0Bsd` (Short f2448, Category: license): BSD Zero Clause License
+pub const DC_LICENSE0_BSD: DcChar = DcChar::from_format(2448);
+/// DcChar constant for Format `LicenseAgpl3_0Only` (Short f2449, Category: license): GNU Affero General Public License v3.0 only
+pub const DC_LICENSE_AGPL3_0_ONLY: DcChar = DcChar::from_format(2449);
+/// DcChar constant for Format `LicenseAgpl3_0OrLater` (Short f2450, Category: license): GNU Affero General Public License v3.0 or later
+pub const DC_LICENSE_AGPL3_0_OR_LATER: DcChar = DcChar::from_format(2450);
+/// DcChar constant for Format `LicenseApache2_0` (Short f2451, Category: license): Apache License 2.0
+pub const DC_LICENSE_APACHE2_0: DcChar = DcChar::from_format(2451);
+/// DcChar constant for Format `LicenseArtistic2_0` (Short f2452, Category: license): Artistic License 2.0
+pub const DC_LICENSE_ARTISTIC2_0: DcChar = DcChar::from_format(2452);
+/// DcChar constant for Format `LicenseBsd1Clause` (Short f2453, Category: license): BSD 1-Clause License
+pub const DC_LICENSE_BSD1_CLAUSE: DcChar = DcChar::from_format(2453);
+/// DcChar constant for Format `LicenseBsd2Clause` (Short f2454, Category: license): BSD 2-Clause Simplified License
+pub const DC_LICENSE_BSD2_CLAUSE: DcChar = DcChar::from_format(2454);
+/// DcChar constant for Format `LicenseBsd2ClauseDarwin` (Short f2455, Category: license): BSD 2-Clause - Ian Darwin variant
+pub const DC_LICENSE_BSD2_CLAUSE_DARWIN: DcChar = DcChar::from_format(2455);
+/// DcChar constant for Format `LicenseBsd2ClauseViews` (Short f2456, Category: license): BSD 2-Clause with views sentence
+pub const DC_LICENSE_BSD2_CLAUSE_VIEWS: DcChar = DcChar::from_format(2456);
+/// DcChar constant for Format `LicenseBsd3Clause` (Short f2457, Category: license): BSD 3-Clause New or Revised License
+pub const DC_LICENSE_BSD3_CLAUSE: DcChar = DcChar::from_format(2457);
+/// DcChar constant for Format `LicenseBsd4ClauseUc` (Short f2458, Category: license): BSD-4-Clause (University of California-Specific)
+pub const DC_LICENSE_BSD4_CLAUSE_UC: DcChar = DcChar::from_format(2458);
+/// DcChar constant for Format `LicenseBsl1_0` (Short f2459, Category: license): Boost Software License 1.0
+pub const DC_LICENSE_BSL1_0: DcChar = DcChar::from_format(2459);
+/// DcChar constant for Format `LicenseBzip2_1_0_6` (Short f2460, Category: license): bzip2 and libbzip2 License v1.0.6
+pub const DC_LICENSE_BZIP2_1_0_6: DcChar = DcChar::from_format(2460);
+/// DcChar constant for Format `LicenseCcBy4_0` (Short f2461, Category: license): Creative Commons Attribution 4.0 International
+pub const DC_LICENSE_CC_BY4_0: DcChar = DcChar::from_format(2461);
+/// DcChar constant for Format `LicenseCc0_1_0` (Short f2462, Category: license): Creative Commons Zero v1.0 Universal
+pub const DC_LICENSE_CC0_1_0: DcChar = DcChar::from_format(2462);
+/// DcChar constant for Format `LicenseCdlaPermissive2_0` (Short f2463, Category: license): Community Data License Agreement Permissive 2.0
+pub const DC_LICENSE_CDLA_PERMISSIVE2_0: DcChar = DcChar::from_format(2463);
+/// DcChar constant for Format `LicenseCmuMach` (Short f2464, Category: license): CMU Mach License
+pub const DC_LICENSE_CMU_MACH: DcChar = DcChar::from_format(2464);
+/// DcChar constant for Format `LicenseGpl1_0OrLater` (Short f2465, Category: license): GNU General Public License v1.0 or later
+pub const DC_LICENSE_GPL1_0_OR_LATER: DcChar = DcChar::from_format(2465);
+/// DcChar constant for Format `LicenseGpl2_0OrLater` (Short f2466, Category: license): GNU General Public License v2.0 or later
+pub const DC_LICENSE_GPL2_0_OR_LATER: DcChar = DcChar::from_format(2466);
+/// DcChar constant for Format `LicenseGpl3_0Only` (Short f2467, Category: license): GNU General Public License v3.0 only
+pub const DC_LICENSE_GPL3_0_ONLY: DcChar = DcChar::from_format(2467);
+/// DcChar constant for Format `LicenseGpl3_0OrLater` (Short f2468, Category: license): GNU General Public License v3.0 or later
+pub const DC_LICENSE_GPL3_0_OR_LATER: DcChar = DcChar::from_format(2468);
+/// DcChar constant for Format `LicenseHpndSellVariant` (Short f2469, Category: license): Historical Permission Notice and Disclaimer - sell variant
+pub const DC_LICENSE_HPND_SELL_VARIANT: DcChar = DcChar::from_format(2469);
+/// DcChar constant for Format `LicenseIsc` (Short f2470, Category: license): ISC License
+pub const DC_LICENSE_ISC: DcChar = DcChar::from_format(2470);
+/// DcChar constant for Format `LicenseLgpl2_1OrLater` (Short f2471, Category: license): GNU Lesser General Public License v2.1 or later
+pub const DC_LICENSE_LGPL2_1_OR_LATER: DcChar = DcChar::from_format(2471);
+/// DcChar constant for Format `LicenseLgpl3_0Only` (Short f2472, Category: license): GNU Lesser General Public License v3.0 only
+pub const DC_LICENSE_LGPL3_0_ONLY: DcChar = DcChar::from_format(2472);
+/// DcChar constant for Format `LicenseLgpl3_0OrLater` (Short f2473, Category: license): GNU Lesser General Public License v3.0 or later
+pub const DC_LICENSE_LGPL3_0_OR_LATER: DcChar = DcChar::from_format(2473);
+/// DcChar constant for Format `LicenseMit` (Short f2474, Category: license): MIT License
+pub const DC_LICENSE_MIT: DcChar = DcChar::from_format(2474);
+/// DcChar constant for Format `LicenseMitCmu` (Short f2475, Category: license): CMU License
+pub const DC_LICENSE_MIT_CMU: DcChar = DcChar::from_format(2475);
+/// DcChar constant for Format `LicenseMpl2_0` (Short f2476, Category: license): Mozilla Public License 2.0
+pub const DC_LICENSE_MPL2_0: DcChar = DcChar::from_format(2476);
+/// DcChar constant for Format `LicenseNcsa` (Short f2477, Category: license): University of Illinois/NCSA Open Source License
+pub const DC_LICENSE_NCSA: DcChar = DcChar::from_format(2477);
+/// DcChar constant for Format `LicenseOfl1_1` (Short f2478, Category: license): SIL Open Font License 1.1
+pub const DC_LICENSE_OFL1_1: DcChar = DcChar::from_format(2478);
+/// DcChar constant for Format `LicensePsf2_0` (Short f2479, Category: license): Python Software Foundation License 2.0
+pub const DC_LICENSE_PSF2_0: DcChar = DcChar::from_format(2479);
+/// DcChar constant for Format `LicensePython2_0_1` (Short f2480, Category: license): Python License 2.0.1
+pub const DC_LICENSE_PYTHON2_0_1: DcChar = DcChar::from_format(2480);
+/// DcChar constant for Format `LicenseUnicode3_0` (Short f2481, Category: license): Unicode License v3
+pub const DC_LICENSE_UNICODE3_0: DcChar = DcChar::from_format(2481);
+/// DcChar constant for Format `LicenseUnicodeDfs2016` (Short f2482, Category: license): Unicode License Agreement - Data Files and Software (2016)
+pub const DC_LICENSE_UNICODE_DFS2016: DcChar = DcChar::from_format(2482);
+/// DcChar constant for Format `LicenseUnlicense` (Short f2483, Category: license): The Unlicense
+pub const DC_LICENSE_UNLICENSE: DcChar = DcChar::from_format(2483);
+/// DcChar constant for Format `LicenseWtfpl` (Short f2484, Category: license): Do What The F*ck You Want To Public License
+pub const DC_LICENSE_WTFPL: DcChar = DcChar::from_format(2484);
+/// DcChar constant for Format `LicenseX11` (Short f2485, Category: license): X11 License
+pub const DC_LICENSE_X11: DcChar = DcChar::from_format(2485);
+/// DcChar constant for Format `LicenseZlib` (Short f2486, Category: license): zlib License
+pub const DC_LICENSE_ZLIB: DcChar = DcChar::from_format(2486);
+/// DcChar constant for Format `LicenseRefFreeBsdFormer4Clause` (Short f2487, Category: license): FreeBSD Former 4-Clause BSD License Compilation Notice
+pub const DC_LICENSE_REF_FREE_BSD_FORMER4_CLAUSE: DcChar = DcChar::from_format(2487);
+/// DcChar constant for Format `LicenseRefMitCmuDelaware` (Short f2488, Category: license): MIT-CMU License - University of Delaware NTP Variant
+pub const DC_LICENSE_REF_MIT_CMU_DELAWARE: DcChar = DcChar::from_format(2488);
+/// DcChar constant for Format `LicenseRefMitModernStyleAnu` (Short f2489, Category: license): MIT Modern Style License - Australian National University Variant
+pub const DC_LICENSE_REF_MIT_MODERN_STYLE_ANU: DcChar = DcChar::from_format(2489);
+/// DcChar constant for Format `LlvmException` (Short f2704, Category: v:licenseVariations): LLVM Exception
+pub const DC_LLVM_EXCEPTION: DcChar = DcChar::from_format(2704);

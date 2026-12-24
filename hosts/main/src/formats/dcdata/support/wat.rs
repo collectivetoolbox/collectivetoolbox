@@ -911,18 +911,25 @@ pub enum ImplStage {
     Stage1,
     /// `bootstrap/stage3/`: Core StageR 3 libraries and overlays (`.sr3`/`.sl3`/`.dcsh`).
     Stage2,
-    /// `src/`: General implementations of remaining Dcs (`.em3`/`.sr3`/`.sl3`/`.dcsh`).
+    /// `bootstrap/stage4/`: StageR 3 bootstrap standard library and Tier 1 EM3 lowerer (`.sr3`/`.sl3`).
+    Stage3,
+    /// `src/`: Canonical `@EM3Syntax(Strict 3.0)` standard library (`.em3`).
     Impls,
 }
 
 impl ImplStage {
     /// All implementation stages in bootstrap order.
-    pub const ALL: [Self; 4] =
-        [Self::Stage0, Self::Stage1, Self::Stage2, Self::Impls];
+    pub const ALL: [Self; 5] = [
+        Self::Stage0,
+        Self::Stage1,
+        Self::Stage2,
+        Self::Stage3,
+        Self::Impls,
+    ];
 
-    /// Higher-level VSO / StageR stages above `bootstrap/stage1/` in bootstrap order.
-    pub const NAMESPACE_STAGES: [Self; 3] =
-        [Self::Stage1, Self::Stage2, Self::Impls];
+    /// Higher-level VSO / StageR / EM3 stages above `bootstrap/stage1/` in bootstrap order.
+    pub const NAMESPACE_STAGES: [Self; 4] =
+        [Self::Stage1, Self::Stage2, Self::Stage3, Self::Impls];
 
     /// Relative directory name inside the repository root.
     #[must_use]
@@ -931,6 +938,7 @@ impl ImplStage {
             Self::Stage0 => "bootstrap/stage1",
             Self::Stage1 => "bootstrap/stage2",
             Self::Stage2 => "bootstrap/stage3",
+            Self::Stage3 => "bootstrap/stage4",
             Self::Impls => "src",
         }
     }
@@ -1272,7 +1280,7 @@ pub fn load_staged_dc_impls_with_compiler(
                         path.display()
                     );
                 }
-                ImplStage::Stage2 | ImplStage::Impls => {
+                ImplStage::Stage2 | ImplStage::Stage3 | ImplStage::Impls => {
                     if ext == "wat" {
                         bail!(
                             "{} file '{}' cannot be a .wat file (.wat is restricted to bootstrap/stage1/)",
@@ -1487,16 +1495,30 @@ mod tests {
     #[crate::ctb_test]
     fn test_load_staged_dc_impls_supports_format_stems_and_stage_gating()
     -> Result<()> {
+        assert_eq!(
+            ImplStage::ALL.map(ImplStage::dir_name),
+            [
+                "bootstrap/stage1",
+                "bootstrap/stage2",
+                "bootstrap/stage3",
+                "bootstrap/stage4",
+                "src",
+            ]
+        );
+        assert_eq!(
+            ImplStage::NAMESPACE_STAGES.map(ImplStage::dir_name),
+            [
+                "bootstrap/stage2",
+                "bootstrap/stage3",
+                "bootstrap/stage4",
+                "src",
+            ]
+        );
+
         let tmp = tempfile::tempdir()?;
-        let s0 = tmp.path().join("stage_0_impls");
-        let s1 = tmp.path().join("stage_1_impls");
-        let s2 = tmp.path().join("stage_2_impls");
-        let imp = tmp.path().join("impls");
+        let s0 = tmp.path().join("bootstrap/stage1");
         let fmt_dir = tmp.path().join("categories/formats");
         std::fs::create_dir_all(&s0)?;
-        std::fs::create_dir_all(&s1)?;
-        std::fs::create_dir_all(&s2)?;
-        std::fs::create_dir_all(&imp)?;
         std::fs::create_dir_all(&fmt_dir)?;
 
         std::fs::write(
@@ -1505,27 +1527,11 @@ mod tests {
         )?;
         std::fs::write(
             fmt_dir.join("transformations.csv"),
-            "Dc,Short,Ident,Title,Category,Base,Extensions,MIME,Magic,Syntax,Nickname,Import support,Export support,Tests,Security audit,Comments,External links\n2229904,1680,StageL3ToWasm,StageL 3 Dcs to WASM,transformation,@chain(2192 > 1927),,,,,stagel3_to_wasm,,,,,,\n2229905,1681,StageR3ToStageL3,StageR 3 Dcs to StageL 3 Dcs,transformation,@chain(2221 > 2192),,,,,stager3_to_stagel3,,,,,,\n",
+            "Dc,Short,Ident,Title,Category,Base,Extensions,MIME,Magic,Syntax,Nickname,Import support,Export support,Tests,Security audit,Comments,External links\n2229904,1680,BootstrapStageL3ToWasm,Bootstrap transformation: StageL 3 Dcs to WASM,transformation,@chain(2192 > 1927),,,,,bootstrap_stagel3_to_wasm,,,,,,\n",
         )?;
 
         let minimal_wat =
             r#"(module (func (export "main") (result i32) (i32.const 0)))"#;
-
-        // `.sl3` in stage_1_impls without StageL3ToWasm in stage_0_impls must fail.
-        std::fs::write(
-            s1.join("f1681_stager3_to_stagel3.sl3"),
-            ": @decomp(equiv)\nv/void/noop :: do ::.\n",
-        )?;
-        assert!(
-            load_staged_dc_impls_with_compiler(
-                tmp.path(),
-                Some(&|_, _, _, _| Ok(vec![
-                    DcShorthand::Short(1927),
-                    DcShorthand::Short(1928)
-                ]))
-            )
-            .is_err()
-        );
 
         // Attaching `.wat` directly to non-transformation format `f656` must fail!
         std::fs::write(s0.join("f656_stagel3.wat"), minimal_wat)?;
@@ -1541,14 +1547,9 @@ mod tests {
         );
         std::fs::remove_file(s0.join("f656_stagel3.wat"))?;
 
-        // Adding `f1680_stagel3_to_wasm.wat` in stage_0_impls unlocks `.sl3` in stage_1_impls,
-        // and `f1681_stager3_to_stagel3.sl3` in stage_1_impls unlocks `.sr3` in stage_2_impls/ and impls/.
+        // Valid Stage 0 `.wat` transformation and builtin verb stem load cleanly.
         std::fs::write(s0.join("f1680_stagel3_to_wasm.wat"), minimal_wat)?;
-        std::fs::write(
-            s2.join("258_stage2.sr3"),
-            "v/void/stageTwo :: do ::.\n",
-        )?;
-        std::fs::write(imp.join("256_say.sr3"), "v/void/say :: do ::.\n")?;
+        std::fs::write(s0.join("2512_add_op.wat"), minimal_wat)?;
 
         let (loaded, _raw) = load_staged_dc_impls_with_compiler(
             tmp.path(),
@@ -1556,18 +1557,15 @@ mod tests {
                 Ok(vec![DcShorthand::Short(1927), DcShorthand::Short(1928)])
             }),
         )?;
-        assert_eq!(loaded.len(), 4);
-        assert_eq!(loaded[0].target.to_string(), "f1680");
-        assert_eq!(loaded[0].decomp_tag, "semantic");
-        assert_eq!(loaded[1].target.to_string(), "f1681");
-        assert_eq!(loaded[1].decomp_tag, "equiv");
-        assert_eq!(loaded[2].stage, ImplStage::Stage2);
-        assert_eq!(loaded[2].target, DcShorthand::Short(258));
-        assert_eq!(loaded[3].stage, ImplStage::Impls);
-        assert_eq!(loaded[3].target, DcShorthand::Short(256));
+        assert_eq!(loaded.len(), 2);
+        assert_eq!(loaded[0].stage, ImplStage::Stage0);
+        assert_eq!(loaded[0].target, DcShorthand::Short(2512));
+        assert_eq!(loaded[1].stage, ImplStage::Stage0);
+        assert_eq!(loaded[1].target.to_string(), "f1680");
+        assert_eq!(loaded[1].decomp_tag, "semantic");
 
-        // `.sr3` is rejected in stage_1_impls/.
-        std::fs::write(s1.join("257_bad.sr3"), "v/void/bad :: do ::.\n")?;
+        // Non-`.wat` file is rejected in `bootstrap/stage1/`.
+        std::fs::write(s0.join("257_bad.sr3"), "v/void/bad :: do ::.\n")?;
         assert!(
             load_staged_dc_impls_with_compiler(
                 tmp.path(),
@@ -1586,10 +1584,8 @@ mod tests {
     fn test_load_staged_dc_impls_supports_standalone_converter_routines()
     -> Result<()> {
         let tmp = tempfile::tempdir()?;
-        let s0 = tmp.path().join("stage_0_impls");
-        let s1 = tmp.path().join("stage_1_impls");
+        let s0 = tmp.path().join("bootstrap/stage1");
         std::fs::create_dir_all(&s0)?;
-        std::fs::create_dir_all(&s1)?;
 
         // Missing `@dc` on `@converts` must fail until allocated.
         std::fs::write(
@@ -1598,12 +1594,11 @@ mod tests {
         )?;
         assert!(load_staged_dc_impls(tmp.path()).is_err());
 
-        // With `@dc l8589935000` + `@converts(2192 1927)`, loads as standalone Long target and unlocks `.sl3` in Stage 1.
+        // With `@dc l8589935000` + `@converts(2192 1927)`, loads as standalone Long target.
         std::fs::write(
             s0.join("stagel3_to_wasm.wat"),
             ";; @dc l8589935000\n;; @converts(2192 1927)\n(module (func (export \"main\") (result i32) (i32.const 0)))\n",
         )?;
-        std::fs::write(s1.join("256_say.sl3"), "v/void/say :: do ::.\n")?;
 
         let (loaded, _raw) = load_staged_dc_impls_with_compiler(
             tmp.path(),
@@ -1611,13 +1606,12 @@ mod tests {
                 Ok(vec![DcShorthand::Short(1927), DcShorthand::Short(1928)])
             }),
         )?;
-        assert_eq!(loaded.len(), 2);
+        assert_eq!(loaded.len(), 1);
         assert_eq!(loaded[0].target, DcShorthand::Long(8_589_935_000));
         assert_eq!(
             loaded[0].converts,
             Some((DcShorthand::Short(2192), DcShorthand::Short(1927)))
         );
-        assert_eq!(loaded[1].target, DcShorthand::Short(256));
         Ok(())
     }
 }

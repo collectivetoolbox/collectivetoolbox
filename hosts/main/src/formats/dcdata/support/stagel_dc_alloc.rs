@@ -233,7 +233,7 @@ fn collect_subdir_files_recursive(
                     path.display()
                 );
             }
-            ImplStage::Stage2 => {
+            ImplStage::Stage2 | ImplStage::Stage3 => {
                 ensure!(
                     ext == "sl3" || ext == "sr3",
                     "Unsupported file extension '.{ext}' in {}: expected .sl3 or .sr3 namespace modules in {}/",
@@ -479,7 +479,8 @@ fn build_stagel_file_shards(
                 ImplStage::Stage0 => 0u8,
                 ImplStage::Stage1 => 1,
                 ImplStage::Stage2 => 2,
-                ImplStage::Impls => 3,
+                ImplStage::Stage3 => 3,
+                ImplStage::Impls => 4,
             };
             keyed.push(((stage_rank, u8::from(sc_item.is_stager), i), i));
         }
@@ -501,7 +502,8 @@ fn build_stagel_file_shards(
             ImplStage::Stage0 => 0u8,
             ImplStage::Stage1 => 1,
             ImplStage::Stage2 => 2,
-            ImplStage::Impls => 3,
+            ImplStage::Stage3 => 3,
+            ImplStage::Impls => 4,
         };
         let mut d = Vec::new();
         if let Some(strata) = ns_strata.get(&ns_key)
@@ -538,7 +540,8 @@ fn build_stagel_file_shards(
                     ImplStage::Stage0 => 0u8,
                     ImplStage::Stage1 => 1,
                     ImplStage::Stage2 => 2,
-                    ImplStage::Impls => 3,
+                    ImplStage::Stage3 => 3,
+                    ImplStage::Impls => 4,
                 };
                 if dep_rank > cur_rank {
                     continue;

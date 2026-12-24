@@ -275,14 +275,19 @@ pub(crate) fn stage_rank_for_source_path(
     {
         return Some(2);
     }
-    if norm.starts_with("src/") {
+    if norm.starts_with("bootstrap/stage4/")
+        || norm.contains("/bootstrap/stage4/")
+    {
         return Some(3);
+    }
+    if norm.starts_with("src/") {
+        return Some(4);
     }
     for seg in norm.split('/') {
         match seg {
             "stage_1_impls" => return Some(1),
             "stage_2_impls" => return Some(2),
-            "impls" => return Some(3),
+            "impls" => return Some(4),
             _ => {}
         }
     }
@@ -348,6 +353,8 @@ pub(crate) fn is_stage2_or_sr3_path(source_path: &str) -> bool {
     let norm = source_path.replace('\\', "/");
     norm.starts_with("bootstrap/stage3/")
         || norm.contains("/bootstrap/stage3/")
+        || norm.starts_with("bootstrap/stage4/")
+        || norm.contains("/bootstrap/stage4/")
         || norm.starts_with("src/")
         || norm
             .split('/')
@@ -367,9 +374,13 @@ pub(crate) fn verify_psr4_path(source_path: &str, ns_key: &str) -> Result<()> {
         Some(rest)
     } else if let Some(rest) = norm.strip_prefix("bootstrap/stage3/") {
         Some(rest)
+    } else if let Some(rest) = norm.strip_prefix("bootstrap/stage4/") {
+        Some(rest)
     } else if let Some((_, rest)) = norm.split_once("/bootstrap/stage2/") {
         Some(rest)
     } else if let Some((_, rest)) = norm.split_once("/bootstrap/stage3/") {
+        Some(rest)
+    } else if let Some((_, rest)) = norm.split_once("/bootstrap/stage4/") {
         Some(rest)
     } else {
         None

@@ -3155,15 +3155,18 @@ pub dcVal/fmtBootstrapDcStringToStageR3
 
 : Stage 0 bootstrap bundler resolving transitive pure Stage 1 StageL 3
 : module dependencies and prepending the Stage 0 WASM operator map (Dc
-: 559..Dc 560) over Dc 1961. (Dc f1683).
-: @dc l8590044078
-pub dcVal/fmtBundleStage1ForWasm structNew dcVal: u64:2229907 u64:0 }.
+: 559..Dc 560) over Dc 1961; fails closed on malformed input. (Dc
+: f1683).
+: @dc l8590107717
+pub dcVal/fmtBootstrapBundleStage1ForWasm
+    structNew dcVal: u64:2229907 u64:0 }.
 
 : Stage 1 bootstrap bundler resolving transitive StageL 3 and StageR 3
 : module dependencies and routine entry adapters over Dc 1961 until
-: the primary StageR 3 bundler is live. (Dc f1684).
-: @dc l8590044079
-pub dcVal/fmtBundleStageRBootstrap
+: the primary StageR 3 bundler is live; fails closed on malformed
+: input. (Dc f1684).
+: @dc l8590107718
+pub dcVal/fmtBootstrapBundleStageRBootstrap
     structNew dcVal: u64:2229908 u64:0 }.
 
 : Bootstrap transformation lowering a well-formed EM3 Token-Dc module
@@ -3183,3 +3186,196 @@ pub dcVal/fmtCscJournal6 structNew dcVal: u64:2230160 u64:0 }.
 : and primary file data under Dc 392. (Dc f1937).
 : @dc l8590065146
 pub dcVal/fmtCscArchive3 structNew dcVal: u64:2230161 u64:0 }.
+
+: Applies an SPDX WITH license exception clause to a base license via
+: Dc 535. (Dc f2192).
+: @dc l8590107719
+pub dcVal/fmtLicenseVariation structNew dcVal: u64:2230416 u64:0 }.
+
+: SPDX license identifier 0BSD. (Dc f2448).
+: @dc l8590107720
+pub dcVal/fmtLicense0Bsd structNew dcVal: u64:2230672 u64:0 }.
+
+: SPDX license identifier AGPL-3.0-only. (Dc f2449).
+: @dc l8590107721
+pub dcVal/fmtLicenseAgpl30Only structNew dcVal: u64:2230673 u64:0 }.
+
+: SPDX license identifier AGPL-3.0-or-later. (Dc f2450).
+: @dc l8590107722
+pub dcVal/fmtLicenseAgpl30OrLater
+    structNew dcVal: u64:2230674 u64:0 }.
+
+: SPDX license identifier Apache-2.0. (Dc f2451).
+: @dc l8590107723
+pub dcVal/fmtLicenseApache20 structNew dcVal: u64:2230675 u64:0 }.
+
+: SPDX license identifier Artistic-2.0. (Dc f2452).
+: @dc l8590107724
+pub dcVal/fmtLicenseArtistic20 structNew dcVal: u64:2230676 u64:0 }.
+
+: SPDX license identifier BSD-1-Clause. (Dc f2453).
+: @dc l8590107725
+pub dcVal/fmtLicenseBsd1Clause structNew dcVal: u64:2230677 u64:0 }.
+
+: SPDX license identifier BSD-2-Clause. (Dc f2454).
+: @dc l8590107726
+pub dcVal/fmtLicenseBsd2Clause structNew dcVal: u64:2230678 u64:0 }.
+
+: SPDX license identifier BSD-2-Clause-Darwin. (Dc f2455).
+: @dc l8590107727
+pub dcVal/fmtLicenseBsd2ClauseDarwin
+    structNew dcVal: u64:2230679 u64:0 }.
+
+: SPDX license identifier BSD-2-Clause-Views. (Dc f2456).
+: @dc l8590107728
+pub dcVal/fmtLicenseBsd2ClauseViews
+    structNew dcVal: u64:2230680 u64:0 }.
+
+: SPDX license identifier BSD-3-Clause. (Dc f2457).
+: @dc l8590107729
+pub dcVal/fmtLicenseBsd3Clause structNew dcVal: u64:2230681 u64:0 }.
+
+: SPDX license identifier BSD-4-Clause-UC. (Dc f2458).
+: @dc l8590107730
+pub dcVal/fmtLicenseBsd4ClauseUc structNew dcVal: u64:2230682 u64:0 }.
+
+: SPDX license identifier BSL-1.0. (Dc f2459).
+: @dc l8590107731
+pub dcVal/fmtLicenseBsl10 structNew dcVal: u64:2230683 u64:0 }.
+
+: SPDX license identifier bzip2-1.0.6. (Dc f2460).
+: @dc l8590107732
+pub dcVal/fmtLicenseBzip2106 structNew dcVal: u64:2230684 u64:0 }.
+
+: SPDX license identifier CC-BY-4.0. (Dc f2461).
+: @dc l8590107733
+pub dcVal/fmtLicenseCcBy40 structNew dcVal: u64:2230685 u64:0 }.
+
+: SPDX license identifier CC0-1.0. (Dc f2462).
+: @dc l8590107734
+pub dcVal/fmtLicenseCc010 structNew dcVal: u64:2230686 u64:0 }.
+
+: SPDX license identifier CDLA-Permissive-2.0. (Dc f2463).
+: @dc l8590107735
+pub dcVal/fmtLicenseCdlaPermissive20
+    structNew dcVal: u64:2230687 u64:0 }.
+
+: SPDX license identifier CMU-Mach. (Dc f2464).
+: @dc l8590107736
+pub dcVal/fmtLicenseCmuMach structNew dcVal: u64:2230688 u64:0 }.
+
+: SPDX license identifier GPL-1.0-or-later. (Dc f2465).
+: @dc l8590107737
+pub dcVal/fmtLicenseGpl10OrLater structNew dcVal: u64:2230689 u64:0 }.
+
+: SPDX license identifier GPL-2.0-or-later. (Dc f2466).
+: @dc l8590107738
+pub dcVal/fmtLicenseGpl20OrLater structNew dcVal: u64:2230690 u64:0 }.
+
+: SPDX license identifier GPL-3.0-only. (Dc f2467).
+: @dc l8590107739
+pub dcVal/fmtLicenseGpl30Only structNew dcVal: u64:2230691 u64:0 }.
+
+: SPDX license identifier GPL-3.0-or-later. (Dc f2468).
+: @dc l8590107740
+pub dcVal/fmtLicenseGpl30OrLater structNew dcVal: u64:2230692 u64:0 }.
+
+: SPDX license identifier HPND-sell-variant. (Dc f2469).
+: @dc l8590107741
+pub dcVal/fmtLicenseHpndSellVariant
+    structNew dcVal: u64:2230693 u64:0 }.
+
+: SPDX license identifier ISC. (Dc f2470).
+: @dc l8590107742
+pub dcVal/fmtLicenseIsc structNew dcVal: u64:2230694 u64:0 }.
+
+: SPDX license identifier LGPL-2.1-or-later. (Dc f2471).
+: @dc l8590107743
+pub dcVal/fmtLicenseLgpl21OrLater
+    structNew dcVal: u64:2230695 u64:0 }.
+
+: SPDX license identifier LGPL-3.0-only. (Dc f2472).
+: @dc l8590107744
+pub dcVal/fmtLicenseLgpl30Only structNew dcVal: u64:2230696 u64:0 }.
+
+: SPDX license identifier LGPL-3.0-or-later. (Dc f2473).
+: @dc l8590107745
+pub dcVal/fmtLicenseLgpl30OrLater
+    structNew dcVal: u64:2230697 u64:0 }.
+
+: SPDX license identifier MIT. (Dc f2474).
+: @dc l8590107746
+pub dcVal/fmtLicenseMit structNew dcVal: u64:2230698 u64:0 }.
+
+: SPDX license identifier MIT-CMU. (Dc f2475).
+: @dc l8590107747
+pub dcVal/fmtLicenseMitCmu structNew dcVal: u64:2230699 u64:0 }.
+
+: SPDX license identifier MPL-2.0. (Dc f2476).
+: @dc l8590107748
+pub dcVal/fmtLicenseMpl20 structNew dcVal: u64:2230700 u64:0 }.
+
+: SPDX license identifier NCSA. (Dc f2477).
+: @dc l8590107749
+pub dcVal/fmtLicenseNcsa structNew dcVal: u64:2230701 u64:0 }.
+
+: SPDX license identifier OFL-1.1. (Dc f2478).
+: @dc l8590107750
+pub dcVal/fmtLicenseOfl11 structNew dcVal: u64:2230702 u64:0 }.
+
+: SPDX license identifier PSF-2.0. (Dc f2479).
+: @dc l8590107751
+pub dcVal/fmtLicensePsf20 structNew dcVal: u64:2230703 u64:0 }.
+
+: SPDX license identifier Python-2.0.1. (Dc f2480).
+: @dc l8590107752
+pub dcVal/fmtLicensePython201 structNew dcVal: u64:2230704 u64:0 }.
+
+: SPDX license identifier Unicode-3.0. (Dc f2481).
+: @dc l8590107753
+pub dcVal/fmtLicenseUnicode30 structNew dcVal: u64:2230705 u64:0 }.
+
+: SPDX license identifier Unicode-DFS-2016. (Dc f2482).
+: @dc l8590107754
+pub dcVal/fmtLicenseUnicodeDfs2016
+    structNew dcVal: u64:2230706 u64:0 }.
+
+: SPDX license identifier Unlicense. (Dc f2483).
+: @dc l8590107755
+pub dcVal/fmtLicenseUnlicense structNew dcVal: u64:2230707 u64:0 }.
+
+: SPDX license identifier WTFPL. (Dc f2484).
+: @dc l8590107756
+pub dcVal/fmtLicenseWtfpl structNew dcVal: u64:2230708 u64:0 }.
+
+: SPDX license identifier X11. (Dc f2485).
+: @dc l8590107757
+pub dcVal/fmtLicenseX11 structNew dcVal: u64:2230709 u64:0 }.
+
+: SPDX license identifier Zlib. (Dc f2486).
+: @dc l8590107758
+pub dcVal/fmtLicenseZlib structNew dcVal: u64:2230710 u64:0 }.
+
+: Custom SPDX LicenseRef identifier for FreeBSD COPYRIGHT compilation
+: notice including the 1999 UC Berkeley clause-3 rescission addendum.
+: (Dc f2487).
+: @dc l8590107759
+pub dcVal/fmtLicenseRefFreeBsdFormer4Clause
+    structNew dcVal: u64:2230711 u64:0 }.
+
+: Custom SPDX LicenseRef identifier for David L. Mills and
+: Poul-Henning Kamp University of Delaware NTP header license. (Dc
+: f2488).
+: @dc l8590107760
+pub dcVal/fmtLicenseRefMitCmuDelaware
+    structNew dcVal: u64:2230712 u64:0 }.
+
+: Custom SPDX LicenseRef identifier for Australian National University
+: PPP definitions license. (Dc f2489).
+: @dc l8590107761
+pub dcVal/fmtLicenseRefMitModernStyleAnu
+    structNew dcVal: u64:2230713 u64:0 }.
+
+: SPDX license exception identifier LLVM-exception. (Dc f2704).
+: @dc l8590107762
+pub dcVal/fmtLlvmException structNew dcVal: u64:2230928 u64:0 }.

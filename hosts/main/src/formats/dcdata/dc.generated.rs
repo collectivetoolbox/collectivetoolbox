@@ -1122,6 +1122,10 @@ pub const DC_TRAIT_DROP: DcChar = DcChar::from_short(2691);
 pub const DC_IS_DETERMINISTIC: DcChar = DcChar::from_short(2736);
 /// Asserts that the subject entity or item is a member of the object collection, group, category, or composite definition. (Dc 2737).
 pub const DC_IS_MEMBER_OF: DcChar = DcChar::from_short(2737);
+/// Asserts that the subject document or text entity is the verbatim license text defining the object license. (Dc 2738).
+pub const DC_IS_LICENSE_TEXT_OF: DcChar = DcChar::from_short(2738);
+/// Asserts that the subject work, file, or entity is distributed under the object license or license expression. (Dc 2739).
+pub const DC_IS_LICENSED_UNDER: DcChar = DcChar::from_short(2739);
 
 /// Converts a short Document Character (Dc) ID to its long (Global Graph) ID.
 #[must_use]

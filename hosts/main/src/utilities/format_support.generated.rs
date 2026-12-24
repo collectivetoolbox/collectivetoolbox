@@ -2055,27 +2055,27 @@ pub enum SupportedDcTransformation {
     /// Add global graph system block most recent
     #[value(name = "add_system_graph_most_recent", alias = "addsystemgraphmostrecent", alias = "AddSystemGraphMostRecent", alias = "f655")]
     AddSystemGraphMostRecent,
-    /// Bundle Stage 1 Dcs for WASM
-    #[value(name = "bundle_stage1_for_wasm", alias = "bundlestage1forwasm", alias = "BundleStage1ForWasm", alias = "f1683")]
-    BundleStage1ForWasm,
-    /// Bundle StageR bootstrap Dcs
-    #[value(name = "bundle_stager_bootstrap", alias = "bundlestagerbootstrap", alias = "BundleStageRBootstrap", alias = "f1684")]
-    BundleStageRBootstrap,
+    /// Bootstrap transformation: Bundle Stage 1 Dcs for WASM
+    #[value(name = "bootstrap_bundle_stage1_for_wasm", alias = "bootstrapbundlestage1forwasm", alias = "BootstrapBundleStage1ForWasm", alias = "f1683")]
+    BootstrapBundleStage1ForWasm,
+    /// Bootstrap transformation: Bundle StageR bootstrap Dcs
+    #[value(name = "bootstrap_bundle_stager_bootstrap", alias = "bootstrapbundlestagerbootstrap", alias = "BootstrapBundleStageRBootstrap", alias = "f1684")]
+    BootstrapBundleStageRBootstrap,
+    /// Bootstrap transformation: Dc string to StageR 3 Dcs
+    #[value(name = "bootstrap_dc_string_to_stager3", alias = "bootstrapdcstringtostager3", alias = "BootstrapDcStringToStageR3", alias = "f1682")]
+    BootstrapDcStringToStageR3,
+    /// Bootstrap transformation: StageL 3 Dcs to WASM
+    #[value(name = "bootstrap_stagel3_to_wasm", alias = "bootstrapstagel3towasm", alias = "BootstrapStageL3ToWasm", alias = "f1680")]
+    BootstrapStageL3ToWasm,
+    /// Bootstrap transformation: StageR 3 Dcs to StageL 3 Dcs
+    #[value(name = "bootstrap_stager3_to_stagel3", alias = "bootstrapstager3tostagel3", alias = "BootstrapStageR3ToStageL3", alias = "f1681")]
+    BootstrapStageR3ToStageL3,
     /// Programmatic Dcs to text
     #[value(name = "codetotext", alias = "CodeToText", alias = "f20")]
     CodeToText,
-    /// Bootstrap transformation: Dc string to StageR 3 Dcs
-    #[value(name = "dc_string_to_stager3", alias = "bootstrapdcstringtostager3", alias = "BootstrapDcStringToStageR3", alias = "f1682")]
-    BootstrapDcStringToStageR3,
     /// Semantic Dcs to text
     #[value(name = "semantictotext", alias = "SemanticToText", alias = "f19")]
     SemanticToText,
-    /// Bootstrap transformation: StageL 3 Dcs to WASM
-    #[value(name = "stagel3_to_wasm", alias = "bootstrapstagel3towasm", alias = "BootstrapStageL3ToWasm", alias = "f1680")]
-    BootstrapStageL3ToWasm,
-    /// Bootstrap transformation: StageR 3 Dcs to StageL 3 Dcs
-    #[value(name = "stager3_to_stagel3", alias = "bootstrapstager3tostagel3", alias = "BootstrapStageR3ToStageL3", alias = "f1681")]
-    BootstrapStageR3ToStageL3,
     /// Unicode characters to equivalent short Dcs
     #[value(name = "unicode_to_short_dc", alias = "unicodetoshortdc", alias = "UnicodeToShortDc", alias = "f654")]
     UnicodeToShortDc,
@@ -2085,26 +2085,26 @@ impl SupportedDcTransformation {
     /// Ordered list of all formats supported by this capability.
     pub const ALL: &'static [SupportedDcTransformation] = &[
         Self::AddSystemGraphMostRecent,
-        Self::BundleStage1ForWasm,
-        Self::BundleStageRBootstrap,
-        Self::CodeToText,
+        Self::BootstrapBundleStage1ForWasm,
+        Self::BootstrapBundleStageRBootstrap,
         Self::BootstrapDcStringToStageR3,
-        Self::SemanticToText,
         Self::BootstrapStageL3ToWasm,
         Self::BootstrapStageR3ToStageL3,
+        Self::CodeToText,
+        Self::SemanticToText,
         Self::UnicodeToShortDc,
     ];
 
     /// Ordered list of all canonical `FormatId`s supported by this capability.
     pub const ALL_FORMAT_IDS: &'static [FormatId] = &[
         FormatId::AddSystemGraphMostRecent,
-        FormatId::BundleStage1ForWasm,
-        FormatId::BundleStageRBootstrap,
-        FormatId::CodeToText,
+        FormatId::BootstrapBundleStage1ForWasm,
+        FormatId::BootstrapBundleStageRBootstrap,
         FormatId::BootstrapDcStringToStageR3,
-        FormatId::SemanticToText,
         FormatId::BootstrapStageL3ToWasm,
         FormatId::BootstrapStageR3ToStageL3,
+        FormatId::CodeToText,
+        FormatId::SemanticToText,
         FormatId::UnicodeToShortDc,
     ];
 
@@ -2113,13 +2113,13 @@ impl SupportedDcTransformation {
     pub const fn primary_cli_name(&self) -> &'static str {
         match self {
             Self::AddSystemGraphMostRecent => "add_system_graph_most_recent",
-            Self::BundleStage1ForWasm => "bundle_stage1_for_wasm",
-            Self::BundleStageRBootstrap => "bundle_stager_bootstrap",
+            Self::BootstrapBundleStage1ForWasm => "bootstrap_bundle_stage1_for_wasm",
+            Self::BootstrapBundleStageRBootstrap => "bootstrap_bundle_stager_bootstrap",
+            Self::BootstrapDcStringToStageR3 => "bootstrap_dc_string_to_stager3",
+            Self::BootstrapStageL3ToWasm => "bootstrap_stagel3_to_wasm",
+            Self::BootstrapStageR3ToStageL3 => "bootstrap_stager3_to_stagel3",
             Self::CodeToText => "codetotext",
-            Self::BootstrapDcStringToStageR3 => "dc_string_to_stager3",
             Self::SemanticToText => "semantictotext",
-            Self::BootstrapStageL3ToWasm => "stagel3_to_wasm",
-            Self::BootstrapStageR3ToStageL3 => "stager3_to_stagel3",
             Self::UnicodeToShortDc => "unicode_to_short_dc",
         }
     }
@@ -2129,13 +2129,13 @@ impl SupportedDcTransformation {
     pub const fn to_format_id(&self) -> FormatId {
         match self {
             Self::AddSystemGraphMostRecent => FormatId::AddSystemGraphMostRecent,
-            Self::BundleStage1ForWasm => FormatId::BundleStage1ForWasm,
-            Self::BundleStageRBootstrap => FormatId::BundleStageRBootstrap,
-            Self::CodeToText => FormatId::CodeToText,
+            Self::BootstrapBundleStage1ForWasm => FormatId::BootstrapBundleStage1ForWasm,
+            Self::BootstrapBundleStageRBootstrap => FormatId::BootstrapBundleStageRBootstrap,
             Self::BootstrapDcStringToStageR3 => FormatId::BootstrapDcStringToStageR3,
-            Self::SemanticToText => FormatId::SemanticToText,
             Self::BootstrapStageL3ToWasm => FormatId::BootstrapStageL3ToWasm,
             Self::BootstrapStageR3ToStageL3 => FormatId::BootstrapStageR3ToStageL3,
+            Self::CodeToText => FormatId::CodeToText,
+            Self::SemanticToText => FormatId::SemanticToText,
             Self::UnicodeToShortDc => FormatId::UnicodeToShortDc,
         }
     }
@@ -2145,13 +2145,13 @@ impl SupportedDcTransformation {
     pub const fn from_format_id(id: FormatId) -> Option<Self> {
         match id {
             FormatId::AddSystemGraphMostRecent => Some(Self::AddSystemGraphMostRecent),
-            FormatId::BundleStage1ForWasm => Some(Self::BundleStage1ForWasm),
-            FormatId::BundleStageRBootstrap => Some(Self::BundleStageRBootstrap),
-            FormatId::CodeToText => Some(Self::CodeToText),
+            FormatId::BootstrapBundleStage1ForWasm => Some(Self::BootstrapBundleStage1ForWasm),
+            FormatId::BootstrapBundleStageRBootstrap => Some(Self::BootstrapBundleStageRBootstrap),
             FormatId::BootstrapDcStringToStageR3 => Some(Self::BootstrapDcStringToStageR3),
-            FormatId::SemanticToText => Some(Self::SemanticToText),
             FormatId::BootstrapStageL3ToWasm => Some(Self::BootstrapStageL3ToWasm),
             FormatId::BootstrapStageR3ToStageL3 => Some(Self::BootstrapStageR3ToStageL3),
+            FormatId::CodeToText => Some(Self::CodeToText),
+            FormatId::SemanticToText => Some(Self::SemanticToText),
             FormatId::UnicodeToShortDc => Some(Self::UnicodeToShortDc),
             _ => None,
         }

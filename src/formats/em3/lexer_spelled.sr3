@@ -138,6 +138,7 @@ pub v/option/u8/spokenDigit dcs/word
 
 : Maps a spoken ASCII punctuation or whitespace word (`em3.md`
 : Section 6.2) to its ASCII byte.
+: @dc l8590107764
 pub v/option/u8/spokenPunct dcs/word
     if dcsEqAsciiIgnoreCase /word b"space"
         return option/u8:some u8:32.
@@ -214,6 +215,7 @@ pub v/option/u8/spokenPunct dcs/word
 
 : Maps a spoken hex digit (`zero`..`nine`, `niner`, `alfa`..`foxtrot`,
 : or single `'0'..'9'`/`'a'..'f'`/`'A'..'F'`) to lowercase ASCII hex.
+: @dc l8590107765
 v/option/u8/spokenHexAscii dcs/word
     match spokenDigit /word
         case some u8/dg: return option/u8:some /dg.
@@ -328,6 +330,7 @@ pub v/result/spelledStep/scanDisiBody dcs/src u64/pos
 : Decodes a character-spelled run (`cap`, `caps ... par`, NATO
 : phonetic letters, `zero`..`nine`/`niner`/`0..9`, spoken ASCII
 : punctuation, `disi ... diyend`, and `@shorthand@`) until `endWord`.
+: @dc l8590107766
 v/result/spelledStep/scanSpelledRunUntil dcs/src u64/pos l/u8/endWord
         b/requireNonEmpty
     let u64/p skipWs /src /pos.
@@ -395,6 +398,7 @@ v/result/spelledStep/scanSpelledRunUntil dcs/src u64/pos l/u8/endWord
         }.
 
 : Decodes a `@shorthand@` token inside a `spelled` run.
+: @dc l8590107767
 v/result/dc/decodeWrappedShorthand dcs/w
     immu u64/wl len /w.
     immu u64/wm1 wrapSub /wl u64:1.
@@ -414,12 +418,14 @@ pub v/result/spelledStep/scanSpelledIdentBody dcs/src u64/pos
     scanSpelledRunUntil /src /pos b"endident" true.
 
 : Decodes inline `spelled ... endspelled` starting after `spelled`.
+: @dc l8590107768
 pub v/result/spelledStep/scanInlineSpelledBody dcs/src u64/pos
     scanSpelledRunUntil /src /pos b"endspelled" false.
 
 : Verifies canonical `cap`, `caps ... par`, `niner`, `0..9`, spoken
 : punctuation, `disi [format|long|local|uni] ... diyend`, and inline
 : `spelled ... endspelled` decoding.
+: @dc l8590107769
 v/b/verifySpelledAndDisiDecoders
     test
         in

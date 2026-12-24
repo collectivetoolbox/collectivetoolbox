@@ -5572,3 +5572,13 @@ pub dcVal/dcIsDeterministic structNew dcVal: u64:1116848 u64:0 }.
 : collection, group, category, or composite definition. (Dc 2737).
 : @dc l8590076825
 pub dcVal/dcIsMemberOf structNew dcVal: u64:1116849 u64:0 }.
+
+: Asserts that the subject document or text entity is the verbatim
+: license text defining the object license. (Dc 2738).
+: @dc l8590107715
+pub dcVal/dcIsLicenseTextOf structNew dcVal: u64:1116850 u64:0 }.
+
+: Asserts that the subject work, file, or entity is distributed under
+: the object license or license expression. (Dc 2739).
+: @dc l8590107716
+pub dcVal/dcIsLicensedUnder structNew dcVal: u64:1116851 u64:0 }.
