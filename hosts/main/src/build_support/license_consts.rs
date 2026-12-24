@@ -161,7 +161,7 @@ SOFTWARE.
 */";
 
 /// wasmrt license header.
-pub const WASMRT_LICENSE_HEADER: &str = r"/* SPDX-License-Identifier: AGPL-3.0-or-later AND Apache-2.0 */
+pub const WASMRT_LICENSE_HEADER: &str = r#"/* SPDX-License-Identifier: AGPL-3.0-or-later AND Apache-2.0 */
 /* SPDX-License-Identifier for parts from wasm-rt: Apache-2.0 */
 /*
  * This file is part of Collective Toolbox, a database and document workspace and utilities.
@@ -194,7 +194,7 @@ pub const WASMRT_LICENSE_HEADER: &str = r"/* SPDX-License-Identifier: AGPL-3.0-o
 //  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 //  See the License for the specific language governing permissions and
 //  limitations under the License.
-";
+"#;
 
 /// Standard copyright block comment for AGPL.
 pub const AGPL_COPYRIGHT_BLOCK: &str = r"/*

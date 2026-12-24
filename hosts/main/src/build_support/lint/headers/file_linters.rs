@@ -667,6 +667,20 @@ pub fn lint_em3_file(
 }
 
 /// Lint a single C (`.c`) or assembly (`.S`) file for a valid license header.
+fn is_mini_wasmrt_file(file_path: &Path) -> bool {
+    let norm = file_path.to_string_lossy().replace('\\', "/");
+    let Some(file_name) = file_path.file_name().and_then(|n| n.to_str()) else {
+        return false;
+    };
+    let in_mini = norm == format!("hosts/mini/{file_name}")
+        || norm.ends_with(&format!("/hosts/mini/{file_name}"));
+    if !in_mini {
+        return false;
+    }
+    let is_c_or_h = file_name.ends_with(".c") || file_name.ends_with(".h");
+    is_c_or_h && (file_name.starts_with("wr_") || file_name.starts_with("wasm"))
+}
+
 pub fn lint_c_or_asm_file(
     file_path: &Path,
     allowed_licenses: &BTreeSet<String>,
@@ -685,6 +699,54 @@ pub fn lint_c_or_asm_file(
     }
 
     let lines: Vec<&str> = normalized.lines().collect();
+
+    if is_mini_wasmrt_file(file_path) {
+        let preproc_prefix_len = lines
+            .iter()
+            .take_while(|l| {
+                let trimmed = l.trim();
+                trimmed.starts_with("#include ")
+                    || trimmed.starts_with("#define ")
+                    || trimmed.starts_with("#undef ")
+            })
+            .count();
+        let rest_lines = lines.get(preproc_prefix_len..).unwrap_or_default();
+        let expected_lines: Vec<&str> = WASMRT_LICENSE_HEADER.lines().collect();
+        if rest_lines.len() >= expected_lines.len()
+            && rest_lines[..expected_lines.len()] == expected_lines[..]
+        {
+            check_spdx_in_lines(
+                file_path,
+                rest_lines,
+                preproc_prefix_len,
+                expected_lines.len(),
+                allowed_licenses,
+                violations,
+            );
+            let tail = &rest_lines[expected_lines.len()..];
+            for (idx, line) in tail.iter().enumerate() {
+                if line.contains("SPDX-License-Identifier")
+                    || line.contains("Copyright 2026 Abdi Moalim")
+                    || line.contains("This file is part of Collective Toolbox")
+                {
+                    violations.push(Violation {
+                        file: file_path.to_path_buf(),
+                        line: preproc_prefix_len + expected_lines.len() + idx + 1,
+                        message: "Duplicate or additional license header found after WASMRT_LICENSE_HEADER".to_string(),
+                    });
+                    break;
+                }
+            }
+            return Ok(());
+        }
+        violations.push(Violation {
+            file: file_path.to_path_buf(),
+            line: preproc_prefix_len + 1,
+            message: "hosts/mini/ wr_* and wasm* files must have the exact verbatim WASMRT_LICENSE_HEADER".to_string(),
+        });
+        return Ok(());
+    }
+
     if let Ok(parsed_header) = parse_c_or_line_header(&lines, file_path, true) {
         check_spdx_in_lines(
             file_path,

@@ -152,12 +152,12 @@ pub(crate) fn find_files_internal(
             }
             let rel_path = path.strip_prefix(root).unwrap_or(&path);
             let rel_str = rel_path.to_string_lossy().replace('\\', "/");
-            if rel_str == "hosts/mini/wasmrt.h" {
-                continue;
-            }
 
             let ext = path.extension().and_then(|s| s.to_str());
             let ext_lower = ext.map(str::to_ascii_lowercase);
+            let is_mini_wasmrt_header = ext == Some("h")
+                && rel_str.starts_with("hosts/mini/")
+                && (file_name.starts_with("wr_") || file_name.starts_with("wasm"));
             if ext == Some("rs") {
                 out.rs_files.push(path);
             } else if ext == Some("scm") {
@@ -172,7 +172,7 @@ pub(crate) fn find_files_internal(
                 out.stagel_files.push(path);
             } else if ext == Some("em3") {
                 out.em3_files.push(path);
-            } else if ext == Some("c") || ext == Some("S") {
+            } else if ext == Some("c") || ext == Some("S") || is_mini_wasmrt_header {
                 out.c_asm_files.push(path);
             } else if matches!(
                 ext_lower.as_deref(),
@@ -458,6 +458,60 @@ mod tests {
             scm_files.is_empty(),
             "packaging/guix/generated must be skipped"
         );
+
+        fs::remove_dir_all(&temp_dir).ok();
+    }
+
+    #[test]
+    fn test_mini_wasmrt_headers_strict_verbatim() {
+        let temp_dir = std::env::temp_dir().join(format!(
+            "test_mini_wasmrt_headers_{}",
+            std::process::id()
+        ));
+        let mini_dir = temp_dir.join("hosts/mini");
+        fs::create_dir_all(&mini_dir).unwrap();
+
+        let mut allowed = BTreeSet::new();
+        allowed.insert("AGPL-3.0-or-later".to_string());
+        allowed.insert("Apache-2.0".to_string());
+
+        let valid_h = mini_dir.join("wasmrt.h");
+        fs::write(&valid_h, format!("{WASMRT_LICENSE_HEADER}\n#ifndef W\n#endif\n"))
+            .unwrap();
+
+        let valid_c = mini_dir.join("wr_v5.c");
+        fs::write(
+            &valid_c,
+            format!("#include \"compat.h\"\n#define X 1\n{WASMRT_LICENSE_HEADER}\nint x;\n"),
+        )
+        .unwrap();
+
+        let bad_c = mini_dir.join("wr_bad.c");
+        fs::write(&bad_c, "// Copyright 2026 Abdi Moalim\nint y;\n").unwrap();
+
+        let dup_c = mini_dir.join("wasm_dup.c");
+        fs::write(
+            &dup_c,
+            format!("{WASMRT_LICENSE_HEADER}\n// Copyright 2026 Abdi Moalim\nint z;\n"),
+        )
+        .unwrap();
+
+        let DiscoveredFiles { c_asm_files, .. } = find_files(&temp_dir).unwrap();
+        assert!(c_asm_files.contains(&valid_h), "hosts/mini/wasmrt.h must be discovered");
+        assert!(c_asm_files.contains(&valid_c), "hosts/mini/wr_v5.c must be discovered");
+
+        let mut v = Vec::new();
+        file_linters::lint_c_or_asm_file(&valid_h, &allowed, &mut v).unwrap();
+        file_linters::lint_c_or_asm_file(&valid_c, &allowed, &mut v).unwrap();
+        assert!(v.is_empty(), "valid wasmrt headers should pass: {v:?}");
+
+        let mut v_bad = Vec::new();
+        file_linters::lint_c_or_asm_file(&bad_c, &allowed, &mut v_bad).unwrap();
+        assert_eq!(v_bad.len(), 1, "modified/partial header must fail");
+
+        let mut v_dup = Vec::new();
+        file_linters::lint_c_or_asm_file(&dup_c, &allowed, &mut v_dup).unwrap();
+        assert_eq!(v_dup.len(), 1, "duplicate header must fail");
 
         fs::remove_dir_all(&temp_dir).ok();
     }
