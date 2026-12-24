@@ -36,14 +36,21 @@ use std::sync::Mutex;
 
 use anyhow::{Context, Result, ensure};
 use ctb_formats_dcstring::converters::wasm::{
+    DcWasmExecutionBackend, DcWasmResourceLimits, DcWasmSession,
+    dcmstring_to_wasm_with_resolver, run_graph_stager_dc_2608_with_quota,
     run_graph_stager_dcs_routine_with_quota,
     with_force_tinywasm_backend_for_test,
+};
+use ctb_formats_dcstring::dc::{
+    DC_BEGIN_LITERAL, DC_BEGIN_TYPE_DEF, DC_CONVERT_DC_STRING_TO_WASM,
+    DC_END_LITERAL, DC_END_TYPE_DEF, DC_ESCAPE, DC_TYPE_STRING,
 };
 use ctb_formats_dcstring::stagel3::with_stager_host_bridge_forbidden_for_test;
 use ctb_formats_dcstring::syntax::{
     SyntaxRuleResolver, default_syntax_resolver,
 };
 use ctb_formats_dcstring::{DcChar, DcMstring, DcShorthand};
+use ctb_runtime::ExecutionContext;
 
 static GATE_TEST_LOCK: Mutex<()> = Mutex::new(());
 
@@ -79,6 +86,58 @@ fn run_dcs_routine(routine_dc: DcChar, input: &[DcChar]) -> Result<DcMstring> {
             routine_dc.to_u128()
         )
     })
+}
+
+fn compile_and_run_lowered_stager_tokens(
+    sr3_toks: &[DcChar],
+    program_input: &DcMstring,
+    backend: DcWasmExecutionBackend,
+) -> Result<DcMstring> {
+    let resolver = default_syntax_resolver();
+    let sg = resolver
+        .seed_graph()
+        .context("Missing SeedGraphIndex on default resolver")?;
+    let mut call = Vec::with_capacity(sr3_toks.len() + 8);
+    call.push(DC_CONVERT_DC_STRING_TO_WASM);
+    call.push(DC_BEGIN_LITERAL);
+    call.push(DC_BEGIN_TYPE_DEF);
+    call.push(DC_TYPE_STRING);
+    call.push(DC_END_TYPE_DEF);
+    for &tok in sr3_toks {
+        if tok == DC_ESCAPE
+            || tok == DC_BEGIN_LITERAL
+            || tok == DC_END_LITERAL
+        {
+            call.push(DC_ESCAPE);
+        }
+        call.push(tok);
+    }
+    call.push(DC_END_LITERAL);
+    let wasm_doc =
+        run_graph_stager_dc_2608_with_quota(&call, resolver.as_ref(), None)?
+            .context("Dc 2608 returned None while lowering StageR 3 module")?;
+    let wasm_bytes =
+        dcmstring_to_wasm_with_resolver(&wasm_doc, resolver.as_ref())?;
+    let watermark = sg.raw_watermark_at(None);
+    let mut ctx = ExecutionContext::default();
+    let mut session = DcWasmSession::from_wasm_bytes_with_limits_and_backend(
+        &wasm_bytes,
+        program_input,
+        watermark,
+        DcWasmResourceLimits::default(),
+        backend,
+    )?;
+    let trace = ctx.execute_wasm_session_default_with_resolver_and_trace(
+        &mut session,
+        program_input,
+        resolver.as_ref(),
+    )?;
+    ensure!(
+        !trace.result.broke_out_early,
+        "Executed EM3-lowered WASM session broke out early: events={:?}",
+        trace.events
+    );
+    Ok(trace.result.output)
 }
 
 #[ctb_utilities::ctb_test]
@@ -260,7 +319,97 @@ fn test_g1_g3_g4_g9_g10_pass1_and_f1685_end_to_end_and_replay_parity()
         let alias_lowered = run_dcs_routine(f1685_dc, &alias_raw)?;
         ensure!(
             alias_lowered.is_empty(),
-            "Gate G9 failed: aliased `&mut $x, &mut $x` must be rejected by f1685"
+            "Gate G9 failed: aliased `&mut x, &mut x` must be rejected by f1685"
+        );
+
+        // Gate G9 (closure capture): capturing a mutable `let` local in `=>`
+        // MUST fail closed in `f1685`.
+        let mut_cap_em3 = concat!(
+            "@EM3Syntax(Strict 3.0)\n",
+            "ns app/em3_g9_cap;\n",
+            "pub fn bad(): u32 {\n",
+            "    let u32 $k = 1_u32;\n",
+            "    immu fn(u32): u32 $f = (u32 $x): u32 => $x + $k;\n",
+            "    $k;\n",
+            "}\n",
+        );
+        let cap_toks =
+            run_dcs_routine(pass1_dc, &chars_from_ascii(mut_cap_em3))?;
+        let cap_raw: Vec<DcChar> = cap_toks.to_dc_string()?.chars().collect();
+        ensure!(
+            !cap_raw.is_empty(),
+            "Gate G9 setup: Pass 1 should parse syntactically valid closure"
+        );
+        let cap_lowered = run_dcs_routine(f1685_dc, &cap_raw)?;
+        ensure!(
+            cap_lowered.is_empty(),
+            "Gate G9 failed: closure capturing mutable `let` local must be rejected"
+        );
+
+        Ok(())
+    })
+}
+
+#[ctb_utilities::ctb_test]
+fn test_g5_g7_g10_execute_lowered_em3_program_end_to_end() -> Result<()> {
+    let _serial_guard = GATE_TEST_LOCK
+        .lock()
+        .map_err(|e| anyhow::anyhow!("GATE_TEST_LOCK poisoned: {e}"))?;
+    ctb_wasm_substitutes::ensure_registered();
+
+    with_stager_host_bridge_forbidden_for_test(|| {
+        let pass1_dc = DcChar::from_long(PASS1_COMPILE_DCS_ID);
+        let f1685_dc = DcChar::from_format(1685);
+
+        // Gate G5 + G7 + G10: End-to-end EM3 Strict 3.0 -> Pass 1 -> Dc 2243..2244
+        // -> f1685 -> Dc 2221..2222 -> Dc 2608 (f1681 -> f1680) -> WASM -> execute!
+        let exec_em3 = concat!(
+            "@EM3Syntax(Strict 3.0)\n",
+            "ns app/em3_e2e_exec;\n",
+            "struct Pair {\n",
+            "    u8[] a;\n",
+            "    u8[] b;\n",
+            "}\n",
+            "pub fn step(u8[] $input): u8[] {\n",
+            "    immu Pair $p = Pair(a: b\"em3:\", b: $input);\n",
+            "    let u8[] $out = $p.a;\n",
+            "    (&mut out).append($p.b);\n",
+            "    (&mut out).append(b\"!\");\n",
+            "    $out;\n",
+            "}\n",
+        );
+        let em3_toks = run_dcs_routine(pass1_dc, &chars_from_ascii(exec_em3))?;
+        let raw_toks: Vec<DcChar> = em3_toks.to_dc_string()?.chars().collect();
+        ensure!(
+            raw_toks.first().copied() == Some(DcChar::from_short(2243)),
+            "Gate G5: Pass 1 failed on executable EM3 Strict module"
+        );
+
+        let sr3_doc = run_dcs_routine(f1685_dc, &raw_toks)?;
+        let sr3_toks: Vec<DcChar> = sr3_doc.to_dc_string()?.chars().collect();
+        ensure!(
+            sr3_toks.first().copied() == Some(DcChar::from_short(2221)),
+            "Gate G5: f1685 failed on executable EM3 Strict module"
+        );
+
+        let prog_in = dcs_from_ascii("ok");
+        let out_auto = compile_and_run_lowered_stager_tokens(
+            &sr3_toks,
+            &prog_in,
+            DcWasmExecutionBackend::Auto,
+        )?;
+        let out_tiny = compile_and_run_lowered_stager_tokens(
+            &sr3_toks,
+            &prog_in,
+            DcWasmExecutionBackend::ForceTinyWasm,
+        )?;
+        ensure!(
+            out_auto == dcs_from_ascii("em3:ok!"),
+            "Gate G5: unexpected runtime output from lowered EM3 program: {out_auto:?}"
+        );
+        ensure!(
+            out_auto == out_tiny,
+            "Gate G10: Auto vs ForceTinyWasm runtime output diverged"
         );
 
         Ok(())
