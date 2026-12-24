@@ -1,5 +1,7 @@
 # EM3 Specification (`f658` `.em3`)
 
+**Canonical Authority**: This specification (`docs/em3/em3.md` and its companion documents under `docs/em3/`) is the canonical definition of the EM3 language at this time. Any compiler, converter, or bootstrap implementations are **not** canonical (though implementations may expose standard-library API surface beyond the canonical language definition described in this specification).
+
 **Note**: Unlike StageL 3 and StageR 3 which wrap (mandatory!) at **70** columns, EM3 style is to wrap at **79** (optional at the language level, but good style! hard-enforced at `<= 79` columns by the `std/formats/em3` pretty-printer—exposable via a `ctb` CLI command—subject strictly to semantic and `code`-value preservation; Section 1.0) columns.
 **Note**: EM3 distinguishes cosmetic round-trip warnings (when non-canonical source formatting cannot be reconstructed verbatim without cosmetic Token Dcs) from semantic round-trip preservation (a mandatory gate before compilation or execution; Section 1.0).
 
