@@ -315,8 +315,6 @@ is a great guarantee, if it’s mechanically enforced. Right now, there are a lo
 - docs search page reloads endlessly
 - Don't get too hung up on supporting 'tag-soup' documents in the bootstrap parsers - it's fine if those fail early/loudly on mangled input, probably. Just make sure it is expressly treated as a deliberate simplification for bootstrapping (and e.g. if such a limitation is intentionally present in a document transformation, mark the transformation Format Dc *as* a bootstrap version in its description, with plans to add an equivalent robust document transformation Format Dc that uses a future robust EM3-implemented navigator - the bootstrap transformation and the "real" transformation would get different Dcs. Like given a StageRToStageL transformation that's implemented as a bootstrap stage, it might make sense to define both a BootstrapStageRToStageL transformation that is implemented *in* StageL and doesn't depend on an eventual robust parser/navigator, *and* an as-yet-unimplemented generic StageRToStageL transformation (if not allocated a Dc, then noted in issues.md) that will work on any document you throw at it.
 
-- Look for uses of word "ledger" and consider finding a clearer term (in effect it seems to basically just be used synonymously with "graph"; maybe it can be replaced with "graph" or omitted?)
-
 - spelled comments/docblocks? spelled sections *within* otherwise spoken/word-oriented strings, comments, etc?
 - 50000 local per-function cap; 128 MiB single-step output cap - probably it should auto-split during final StageL -> WASM lowering if these limits are intrinsic to WASM or to common WASM runtimes?
 - Organize code and bootstrap process such that:
