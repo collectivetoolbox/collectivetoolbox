@@ -1,0 +1,59 @@
+Dc,Short,Ident (Rust-friendly),Label,Category,"Base/Related Format/Category, Chain (@), or Syntax (:)","Extensions (Primary extension first, followed by comma-separated alternatives)","MIME (Primary MIME type first, followed by comma-separated aliases)",Apple Uniform Type Identifier (UTI),Apple Type code,Nicknames (short names for uses like CLI arguments),"Import support
+(for trans_:
+  =run the tr.)","Export support
+(for trans_:
+  =reverse the
+    tr.)",Tests,"Variant Types
+(comma-
+  delimited)","Comments. The “Format name” is an ID, and should conform to StageL ident naming.
+Import/export/tests support columns take two space-separated levels: '<general> <dc>' (e.g. '3 1' or '2 0'), or blank for none:
+   First value: general format support; second value: Dc document conversion support.
+   -1=N/A
+   0=none
+   1=WIP
+   2=mostly, or fully for at least one version of a format with options (e.g. basic dialect)
+   3=complete implementation of format (general) / complete semantic roundtripping to Dc syntax (dc)
+   4=3+losslessly roundtrippable (for dc: preserving all info for unambiguous bit-for-bit reconstruction)
+   5=4+optional strict validation.",References
+2230672,2448,License0Bsd,BSD Zero Clause License,license,"@title(""0BSD"")",,,,,,,,,,SPDX license identifier 0BSD.,https://spdx.org/licenses/0BSD.html
+2230673,2449,LicenseAgpl3_0Only,GNU Affero General Public License v3.0 only,license,"@title(""AGPL-3.0-only"")",,,,,,,,,,SPDX license identifier AGPL-3.0-only.,https://spdx.org/licenses/AGPL-3.0-only.html
+2230674,2450,LicenseAgpl3_0OrLater,GNU Affero General Public License v3.0 or later,license,"@title(""AGPL-3.0-or-later""), @based_on(f2449)",,,,,,,,,,SPDX license identifier AGPL-3.0-or-later.,https://spdx.org/licenses/AGPL-3.0-or-later.html
+2230675,2451,LicenseApache2_0,Apache License 2.0,license,"@title(""Apache-2.0""), @varies(f2192)",,,,,,,,,,SPDX license identifier Apache-2.0.,https://spdx.org/licenses/Apache-2.0.html
+2230676,2452,LicenseArtistic2_0,Artistic License 2.0,license,"@title(""Artistic-2.0"")",,,,,,,,,,SPDX license identifier Artistic-2.0.,https://spdx.org/licenses/Artistic-2.0.html
+2230677,2453,LicenseBsd1Clause,BSD 1-Clause License,license,"@title(""BSD-1-Clause"")",,,,,,,,,,SPDX license identifier BSD-1-Clause.,https://spdx.org/licenses/BSD-1-Clause.html
+2230678,2454,LicenseBsd2Clause,BSD 2-Clause Simplified License,license,"@title(""BSD-2-Clause"")",,,,,,,,,,SPDX license identifier BSD-2-Clause.,https://spdx.org/licenses/BSD-2-Clause.html
+2230679,2455,LicenseBsd2ClauseDarwin,BSD 2-Clause - Ian Darwin variant,license,"@title(""BSD-2-Clause-Darwin""), @based_on(f2454)",,,,,,,,,,SPDX license identifier BSD-2-Clause-Darwin.,https://spdx.org/licenses/BSD-2-Clause-Darwin.html
+2230680,2456,LicenseBsd2ClauseViews,BSD 2-Clause with views sentence,license,"@title(""BSD-2-Clause-Views""), @based_on(f2454)",,,,,,,,,,SPDX license identifier BSD-2-Clause-Views.,https://spdx.org/licenses/BSD-2-Clause-Views.html
+2230681,2457,LicenseBsd3Clause,BSD 3-Clause New or Revised License,license,"@title(""BSD-3-Clause"")",,,,,,,,,,SPDX license identifier BSD-3-Clause.,https://spdx.org/licenses/BSD-3-Clause.html
+2230682,2458,LicenseBsd4ClauseUc,BSD-4-Clause (University of California-Specific),license,"@title(""BSD-4-Clause-UC"")",,,,,,,,,,SPDX license identifier BSD-4-Clause-UC.,https://spdx.org/licenses/BSD-4-Clause-UC.html
+2230683,2459,LicenseBsl1_0,Boost Software License 1.0,license,"@title(""BSL-1.0"")",,,,,,,,,,SPDX license identifier BSL-1.0.,https://spdx.org/licenses/BSL-1.0.html
+2230684,2460,LicenseBzip2_1_0_6,bzip2 and libbzip2 License v1.0.6,license,"@title(""bzip2-1.0.6"")",,,,,,,,,,SPDX license identifier bzip2-1.0.6.,https://spdx.org/licenses/bzip2-1.0.6.html
+2230685,2461,LicenseCcBy4_0,Creative Commons Attribution 4.0 International,license,"@title(""CC-BY-4.0"")",,,,,,,,,,SPDX license identifier CC-BY-4.0.,https://spdx.org/licenses/CC-BY-4.0.html
+2230686,2462,LicenseCc0_1_0,Creative Commons Zero v1.0 Universal,license,"@title(""CC0-1.0"")",,,,,,,,,,SPDX license identifier CC0-1.0.,https://spdx.org/licenses/CC0-1.0.html
+2230687,2463,LicenseCdlaPermissive2_0,Community Data License Agreement Permissive 2.0,license,"@title(""CDLA-Permissive-2.0"")",,,,,,,,,,SPDX license identifier CDLA-Permissive-2.0.,https://spdx.org/licenses/CDLA-Permissive-2.0.html
+2230688,2464,LicenseCmuMach,CMU Mach License,license,"@title(""CMU-Mach"")",,,,,,,,,,SPDX license identifier CMU-Mach.,https://spdx.org/licenses/CMU-Mach.html
+2230689,2465,LicenseGpl1_0OrLater,GNU General Public License v1.0 or later,license,"@title(""GPL-1.0-or-later"")",,,,,,,,,,SPDX license identifier GPL-1.0-or-later.,https://spdx.org/licenses/GPL-1.0-or-later.html
+2230690,2466,LicenseGpl2_0OrLater,GNU General Public License v2.0 or later,license,"@title(""GPL-2.0-or-later""), @based_on(f2465)",,,,,,,,,,SPDX license identifier GPL-2.0-or-later.,https://spdx.org/licenses/GPL-2.0-or-later.html
+2230691,2467,LicenseGpl3_0Only,GNU General Public License v3.0 only,license,"@title(""GPL-3.0-only""), @based_on(f2466)",,,,,,,,,,SPDX license identifier GPL-3.0-only.,https://spdx.org/licenses/GPL-3.0-only.html
+2230692,2468,LicenseGpl3_0OrLater,GNU General Public License v3.0 or later,license,"@title(""GPL-3.0-or-later""), @based_on(f2467)",,,,,,,,,,SPDX license identifier GPL-3.0-or-later.,https://spdx.org/licenses/GPL-3.0-or-later.html
+2230693,2469,LicenseHpndSellVariant,Historical Permission Notice and Disclaimer - sell variant,license,"@title(""HPND-sell-variant"")",,,,,,,,,,SPDX license identifier HPND-sell-variant.,https://spdx.org/licenses/HPND-sell-variant.html
+2230694,2470,LicenseIsc,ISC License,license,"@title(""ISC"")",,,,,,,,,,SPDX license identifier ISC.,https://spdx.org/licenses/ISC.html
+2230695,2471,LicenseLgpl2_1OrLater,GNU Lesser General Public License v2.1 or later,license,"@title(""LGPL-2.1-or-later"")",,,,,,,,,,SPDX license identifier LGPL-2.1-or-later.,https://spdx.org/licenses/LGPL-2.1-or-later.html
+2230696,2472,LicenseLgpl3_0Only,GNU Lesser General Public License v3.0 only,license,"@title(""LGPL-3.0-only""), @based_on(f2467)",,,,,,,,,,SPDX license identifier LGPL-3.0-only.,https://spdx.org/licenses/LGPL-3.0-only.html
+2230697,2473,LicenseLgpl3_0OrLater,GNU Lesser General Public License v3.0 or later,license,"@title(""LGPL-3.0-or-later""), @based_on(f2472)",,,,,,,,,,SPDX license identifier LGPL-3.0-or-later.,https://spdx.org/licenses/LGPL-3.0-or-later.html
+2230698,2474,LicenseMit,MIT License,license,"@title(""MIT"")",,,,,,,,,,SPDX license identifier MIT.,https://spdx.org/licenses/MIT.html
+2230699,2475,LicenseMitCmu,CMU License,license,"@title(""MIT-CMU""), @based_on(f2474)",,,,,,,,,,SPDX license identifier MIT-CMU.,https://spdx.org/licenses/MIT-CMU.html
+2230700,2476,LicenseMpl2_0,Mozilla Public License 2.0,license,"@title(""MPL-2.0"")",,,,,,,,,,SPDX license identifier MPL-2.0.,https://spdx.org/licenses/MPL-2.0.html
+2230701,2477,LicenseNcsa,University of Illinois/NCSA Open Source License,license,"@title(""NCSA"")",,,,,,,,,,SPDX license identifier NCSA.,https://spdx.org/licenses/NCSA.html
+2230702,2478,LicenseOfl1_1,SIL Open Font License 1.1,license,"@title(""OFL-1.1"")",,,,,,,,,,SPDX license identifier OFL-1.1.,https://spdx.org/licenses/OFL-1.1.html
+2230703,2479,LicensePsf2_0,Python Software Foundation License 2.0,license,"@title(""PSF-2.0"")",,,,,,,,,,SPDX license identifier PSF-2.0.,https://spdx.org/licenses/PSF-2.0.html
+2230704,2480,LicensePython2_0_1,Python License 2.0.1,license,"@title(""Python-2.0.1"")",,,,,,,,,,SPDX license identifier Python-2.0.1.,https://spdx.org/licenses/Python-2.0.1.html
+2230705,2481,LicenseUnicode3_0,Unicode License v3,license,"@title(""Unicode-3.0"")",,,,,,,,,,SPDX license identifier Unicode-3.0.,https://spdx.org/licenses/Unicode-3.0.html
+2230706,2482,LicenseUnicodeDfs2016,Unicode License Agreement - Data Files and Software (2016),license,"@title(""Unicode-DFS-2016"")",,,,,,,,,,SPDX license identifier Unicode-DFS-2016.,https://spdx.org/licenses/Unicode-DFS-2016.html
+2230707,2483,LicenseUnlicense,The Unlicense,license,"@title(""Unlicense"")",,,,,,,,,,SPDX license identifier Unlicense.,https://spdx.org/licenses/Unlicense.html
+2230708,2484,LicenseWtfpl,Do What The F*ck You Want To Public License,license,"@title(""WTFPL"")",,,,,,,,,,SPDX license identifier WTFPL.,https://spdx.org/licenses/WTFPL.html
+2230709,2485,LicenseX11,X11 License,license,"@title(""X11"")",,,,,,,,,,SPDX license identifier X11.,https://spdx.org/licenses/X11.html
+2230710,2486,LicenseZlib,zlib License,license,"@title(""Zlib"")",,,,,,,,,,SPDX license identifier Zlib.,https://spdx.org/licenses/Zlib.html
+2230711,2487,LicenseRefFreeBsdFormer4Clause,FreeBSD Former 4-Clause BSD License Compilation Notice,license,"@title(""LicenseRef-FreeBSD-former-4-clause""), @based_on(f2454)",,,,,,,,,,Custom SPDX LicenseRef identifier for FreeBSD COPYRIGHT compilation notice including the 1999 UC Berkeley clause-3 rescission addendum.,
+2230712,2488,LicenseRefMitCmuDelaware,MIT-CMU License - University of Delaware NTP Variant,license,"@title(""LicenseRef-MIT-CMU-Delaware""), @based_on(f2475)",,,,,,,,,,Custom SPDX LicenseRef identifier for David L. Mills and Poul-Henning Kamp University of Delaware NTP header license.,
+2230713,2489,LicenseRefMitModernStyleAnu,MIT Modern Style License - Australian National University Variant,license,"@title(""LicenseRef-MIT-ModernStyle-ANU""), @based_on(f2474)",,,,,,,,,,Custom SPDX LicenseRef identifier for Australian National University PPP definitions license.,

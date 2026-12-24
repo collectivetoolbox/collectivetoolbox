@@ -6,7 +6,7 @@ data,:[203:],One encapsulated payload. [data:bytes=N] constrains decoded byte le
 checksum,:[typed_data:hash],
 unicode_any,:[u0..u10ffff],includes unpaired surrogates
 identifier,:[270:],A nonempty framed name. Naming an object does not itself dereference or invoke it.
-type,:([262:] | [format]),
+type,:([262:] | [format] | [300:] | [516:] | [535:]),
 format,:[f0..f1114111],
 list,:[310:],
 key_value,:([559:] | [313:]),Ordered key-value array. Dc 559 is canonical; Dc 313 remains readable for existing documents.
@@ -19,7 +19,7 @@ filename,:511 [f228:] 512,
 filepath,:511 [f229:] 512,
 ipaddr,:511 [f226:] 512,
 statement,:([value] | [269:]),One expression in statement position: a value expression or an assignment. This is not an arbitrary unframed character sequence. Additional routine forms require explicit operand boundaries before inclusion.
-value,:([string] | [number] | [boolean] | [data] | [date] | [duration] | [datemagnitude] | [list] | [key_value] | [511:] | [276:] | [540:] | [279:] | [2215:] | [1938:] | [1939:] | [1940:] | [1957:] | [1958:] | [1959:] | [1960:] | [1961:] | [2608:]),One value expression: a literal (string number boolean data date duration datemagnitude format representation) a compound sequence (list key_value tuple) or an explicit object reference routine invocation or builtin evaluation. Matching this syntax does not evaluate it; literal payloads are never implicitly reparsed as expressions.
+value,:([string] | [number] | [boolean] | [data] | [date] | [duration] | [datemagnitude] | [list] | [key_value] | [511:] | [276:] | [540:] | [279:] | [397:] | [561:] | [2215:] | [1938:] | [1939:] | [1940:] | [1957:] | [1958:] | [1959:] | [1960:] | [1961:] | [2608:]),One value expression: a literal (string number boolean data date duration datemagnitude format representation) a compound sequence (list key_value tuple) or an explicit object reference routine invocation or builtin evaluation. Matching this syntax does not evaluate it; literal payloads are never implicitly reparsed as expressions.
 boolean,:(517 | 518),
 base64_transport_control,:(13 | 14 | [script:.DCE sheets]),Encoding state changes carry no payload bytes.
 text_encoding_control,:([script:.DCE] | [script:.DCE sheets] | [script:.DCE versions] | 114 | 115),Encoding and unbounded-content framing has no Unicode text output.

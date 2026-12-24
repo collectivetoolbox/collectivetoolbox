@@ -518,6 +518,13 @@ pub(super) fn plan_csv_reconciliation_items_for_repo(
                     desired,
                     &mut pinned_input_sha256s,
                 )?;
+                super::repo_licenses::compile_repo_licenses_into_desired_state(
+                    repo_root,
+                    &dc_defns,
+                    &format_defns,
+                    desired,
+                    &mut pinned_input_sha256s,
+                )?;
                 crate::support::stagel_dc_alloc::compile_repo_stagel_into_desired_state(
                     &data_dir,
                     desired,

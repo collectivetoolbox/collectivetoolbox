@@ -60,6 +60,7 @@ Latin,TBD
 .Formats:kernel,64
 .Formats:language,256
 .Formats:libc,64
+.Formats:license,256
 .Formats:math,256
 .Formats:number,128
 .Formats:number_abstract,128
@@ -73,6 +74,7 @@ Latin,TBD
 .Formats:userspace_libraries,64
 .Formats:userspace_utilities,64
 .Formats:v:case,32
+.Formats:v:licenseVariations,64
 .Formats:v:lineEndings,32
 .Formats:v:padding,32
 .Formats:v:unicodePua,256

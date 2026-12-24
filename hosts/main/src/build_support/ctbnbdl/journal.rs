@@ -309,6 +309,12 @@ pub fn resolve_ctbnbdl_framing_dcs_from_nodes(
         is_associated_with: get_req("IsAssociatedWith")?,
         is_deterministic: active_ident_to_short.get("IsDeterministic").copied(),
         is_member_of: active_ident_to_short.get("IsMemberOf").copied(),
+        is_license_text_of: active_ident_to_short
+            .get("IsLicenseTextOf")
+            .copied(),
+        is_licensed_under: active_ident_to_short
+            .get("IsLicensedUnder")
+            .copied(),
     })
 }
 

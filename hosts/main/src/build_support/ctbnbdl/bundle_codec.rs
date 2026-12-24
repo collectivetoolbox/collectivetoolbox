@@ -1474,6 +1474,8 @@ pub fn is_relationship_verb_with(
         || tok == framing.has_value
         || framing.is_deterministic == Some(tok)
         || framing.is_member_of == Some(tok)
+        || framing.is_license_text_of == Some(tok)
+        || framing.is_licensed_under == Some(tok)
         || tok == DcShorthand::Short(645)
         || tok == DcShorthand::Short(646)
 }
@@ -1557,6 +1559,8 @@ mod tests {
             is_associated_with: DcShorthand::Short(605),
             is_deterministic: Some(DcShorthand::Short(2736)),
             is_member_of: Some(DcShorthand::Short(2737)),
+            is_license_text_of: Some(DcShorthand::Short(2738)),
+            is_licensed_under: Some(DcShorthand::Short(2739)),
         }
     }
 

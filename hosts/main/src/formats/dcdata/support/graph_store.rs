@@ -100,6 +100,7 @@ mod builder_interning;
 mod builder_reconcile;
 mod compile_desired;
 pub use compile_desired::*;
+mod repo_licenses;
 mod repo_sync;
 pub use repo_sync::*;
 
@@ -125,8 +126,9 @@ use crate::dc::{
     DC_END_CHECKSUMMED_SECTION, DC_END_GRAPH_NODE_DEFINITION,
     DC_END_IDENTIFIER, DC_END_LIST, DC_END_LITERAL, DC_END_NUMBER,
     DC_END_ROUTINE, DC_END_SINGLE_LINE_COMMENT, DC_END_TIME_MOMENT,
-    DC_ENTITY_TYPE, DC_ESCAPE, DC_EVALUATE_VALUE_AS_ATOM,
-    DC_EXCLUSIVE_RANGE_ENDPOINT, DC_FORMAL_ALIAS, DC_FORMAT_VARIATION_ASPECT,
+    DC_ENTITY_TYPE, DC_EQUIVALENT_REPRESENTATIONS, DC_ESCAPE,
+    DC_EVALUATE_VALUE_AS_ATOM, DC_EXCLUSIVE_RANGE_ENDPOINT, DC_FORMAL_ALIAS,
+    DC_FORMAT_VARIATION_ASPECT,
     DC_GENERAL_FORMAT_EXPORT_SUPPORT, DC_GENERAL_FORMAT_IMPORT_SUPPORT,
     DC_GENERAL_FORMAT_TEST_COVERAGE, DC_HAS_A, DC_HAS_VALUE,
     DC_IMPLEMENTATION_SUPPORT_LEVEL, DC_IN_CONTEXT_OF, DC_INFORMAL_ALIAS,
@@ -136,7 +138,8 @@ use crate::dc::{
     DC_IS_SUBTYPE_OF, DC_LANG_ASSIGN,
     DC_LIST_ELEMENT_SEPARATOR, DC_MAGIC_SIGNATURE, DC_MANUAL_ENTRY,
     DC_NEGATED_PATTERN, DC_NEGATIVE, DC_NICKNAME, DC_OPTIONAL_ABSENT,
-    DC_PATTERN_ALTERNATION, DC_PATTERN_CAPTURE, DC_PATTERN_REPETITION,
+    DC_PARTIALLY_EQUIVALENT_REPRESENTATIONS, DC_PATTERN_ALTERNATION,
+    DC_PATTERN_CAPTURE, DC_PATTERN_REPETITION,
     DC_PATTERN_REPLACEMENT, DC_PREFERRED, DC_PREVIOUS_SECTION_DIGEST,
     DC_PROGRAMMATIC_IDENTIFIER,
     DC_QUOTE_FOLLOWING_DC_AS_ATOM, DC_RANGE, DC_REFERENCE_BOUND_VALUE,
@@ -205,6 +208,8 @@ pub fn default_ctbnbdl_framing_dcs() -> CtbnbdlFramingDcs {
             is_associated_with: sh(DC_IS_ASSOCIATED_WITH),
             is_deterministic: Some(sh(DC_IS_DETERMINISTIC)),
             is_member_of: Some(sh(DC_IS_MEMBER_OF)),
+            is_license_text_of: Some(DcShorthand::Short(2738)),
+            is_licensed_under: Some(DcShorthand::Short(2739)),
         });
     *DEFAULT_FRAMING
 }
@@ -349,6 +354,11 @@ pub(crate) struct DesiredDatasetState {
     /// Direct 3-token binary statements: `(verb, subject, object_spec) -> comment`.
     pub(crate) direct_statements:
         BTreeMap<(DcShorthand, DcShorthand, ValueSpec), String>,
+    /// Direct 3-token binary statements whose subject is a resolved `ValueSpec`
+    /// (such as a System-block `LicenseRef-*` license-text node):
+    /// `(verb, subject_spec, object_spec) -> comment`.
+    pub(crate) value_direct_statements:
+        BTreeMap<(DcShorthand, ValueSpec, ValueSpec), String>,
     /// Direct `Dc 638 "Distribute statement over each element"` statements:
     /// `(inner_verb, inner_subj, inner_obj_spec, list_type, target_spans) -> (context_specs, comment)`.
     pub(crate) for_each_statements: BTreeMap<

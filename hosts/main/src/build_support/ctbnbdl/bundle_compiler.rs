@@ -1197,6 +1197,8 @@ mod tests {
             is_associated_with: DcShorthand::Short(605),
             is_deterministic: Some(DcShorthand::Short(2736)),
             is_member_of: Some(DcShorthand::Short(2737)),
+            is_license_text_of: Some(DcShorthand::Short(2738)),
+            is_licensed_under: Some(DcShorthand::Short(2739)),
         }
     }
 

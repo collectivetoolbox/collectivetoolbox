@@ -276,6 +276,10 @@ pub struct CtbnbdlFramingDcs {
     pub is_deterministic: Option<DcShorthand>,
     /// `IsMemberOf` (`Dc 2737`), if present in the active graph snapshot.
     pub is_member_of: Option<DcShorthand>,
+    /// `IsLicenseTextOf` (`Dc 2738`), if present in the active graph snapshot.
+    pub is_license_text_of: Option<DcShorthand>,
+    /// `IsLicensedUnder` (`Dc 2739`), if present in the active graph snapshot.
+    pub is_licensed_under: Option<DcShorthand>,
 }
 
 /// Sanitizes a `.ctbnodes` comment string by escaping carriage returns and newlines.

@@ -1091,6 +1091,13 @@ impl GraphBuilder {
             let obj_tok = self.resolve_value_spec(obj_spec)?;
             resolved_direct.insert((*verb, *subj, obj_tok), comment.clone());
         }
+        for ((verb, subj_spec, obj_spec), comment) in
+            &desired.value_direct_statements
+        {
+            let subj_tok = self.resolve_value_spec(subj_spec)?;
+            let obj_tok = self.resolve_value_spec(obj_spec)?;
+            resolved_direct.insert((*verb, subj_tok, obj_tok), comment.clone());
+        }
 
         for &subj in &desired.stable_programmatic_identifiers {
             if let Some(&(ident_has_a_id, _, _)) = self

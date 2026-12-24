@@ -58,6 +58,7 @@ pub fn default_vary_as_to_format_variant() -> HashMap<String, DcShorthand> {
         ("padding".to_string(), DcShorthand::Format(612)),
         ("alphabet".to_string(), DcShorthand::Format(613)),
         ("encoding".to_string(), DcShorthand::Format(650)),
+        ("licenseVariations".to_string(), DcShorthand::Format(2192)),
     ])
 }
 

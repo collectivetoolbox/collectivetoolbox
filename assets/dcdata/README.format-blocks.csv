@@ -5,3 +5,6 @@ Script,First long ID,Last long ID,Last allocated long ID
 .Formats:semantic,0x220590,0x22068F,0x220592
 .Formats:transformation,0x220690,0x22078F,0x220695
 .Formats:database,0x220790,0x22088F,0x220791
+.Formats:format_variant,0x220890,0x22098F,0x220890
+.Formats:license,0x220990,0x220A8F,0x2209B9
+.Formats:v:licenseVariations,0x220A90,0x220ACF,0x220A90
