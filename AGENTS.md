@@ -67,6 +67,8 @@
   - When talking about a compute quota, call it a compute quota, never "fuel" or other confusing metaphors.
   - Only use the word "projection" (of a Dc document) to refer to the operation of deserializing a Dc document onto Rust structs, or if discussing a slideshow. Do not introduce it as more general terminology for other operations.
   - Talking about "executable" Dc documents as if they're different from some other sort of Dc documents is an error. Display and execution are the same operation.
+  - EM3 is one language, not separate code and speakable languages; the vocabularies may be freely mixed, though may not always make sense in a given context.
+  - Don't use the word "ledger" as a vague synonym for "graph". It's fine to use in the normal business sense when talking about accounting.
 
 ## Dev Environment, Builds, and Testing
 - **Fresh dev container setup**: `scripts/apt-install-build-deps; scripts/apt-install-dev-tools`
