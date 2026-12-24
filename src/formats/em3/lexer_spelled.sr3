@@ -19,16 +19,17 @@
 : License along with this program.  If not, see
 : <https://www.gnu.org/licenses/>.
 
-: Multi-line `spelled ident ... endident` (NATO phonetic alphabet +
-: `capital` + `underscore` + `digit zero..nine` + `@shorthand@`) and
-: `disi ... diyend` decoder permitted in `@EM3Syntax(Strict 3.0)` for
-: `<= 79`-column line wrapping (`std/formats/em3/lexer_spelled`).
+: Multi-line `spelled ident ... endident`, inline
+: `spelled ... endspelled` (NATO phonetic alphabet + `cap` +
+: `caps ... par` + `zero..nine`/`niner`/`0..9` + spoken ASCII
+: punctuation + `@shorthand@`), and `disi ... diyend` decoder
+: (`std/formats/em3/lexer_spelled`).
 ns std/formats/em3/lexer_spelled.
 use std/dcs: parseDcShorthand }.
 use std/formats/em3/chars: isSpaceDc isIdentContDc }.
 use std/formats/em3/strict_token: dcsEqAsciiIgnoreCase }.
 
-: Result of scanning a spelled-ident or `disi` construct.
+: Result of scanning a spelled run or `disi ... diyend` construct.
 : @dc l8590098812
 pub struct spelledStep:
     : @dc l8590099545
@@ -98,9 +99,19 @@ pub v/option/u8/natoLetter dcs/word
         return option/u8:some u8:122.
     option/u8:none.
 
-: Maps a spoken digit word (`zero`..`nine`) to ASCII `'0'..'9'`.
+: Maps a spoken digit word (`zero`..`nine`, `niner`, or `'0'..'9'`) to
+: ASCII `'0'..'9'`.
 : @dc l8590099548
 pub v/option/u8/spokenDigit dcs/word
+    if eq len /word } u64:1
+        match get /word u64:0
+            case some dc/c:
+                immu u128/u u128FromDc /c.
+                if and ge /u u128:48 } le /u u128:57
+                    match conv u8: /u
+                        case ok u8/b: return option/u8:some /b.
+                        case err error/_e: nop.
+            case none: nop.
     if dcsEqAsciiIgnoreCase /word b"zero"
         return option/u8:some u8:48.
     if dcsEqAsciiIgnoreCase /word b"one"
@@ -121,6 +132,111 @@ pub v/option/u8/spokenDigit dcs/word
         return option/u8:some u8:56.
     if dcsEqAsciiIgnoreCase /word b"nine"
         return option/u8:some u8:57.
+    if dcsEqAsciiIgnoreCase /word b"niner"
+        return option/u8:some u8:57.
+    option/u8:none.
+
+: Maps a spoken ASCII punctuation or whitespace word (`em3.md`
+: Section 6.2) to its ASCII byte.
+pub v/option/u8/spokenPunct dcs/word
+    if dcsEqAsciiIgnoreCase /word b"space"
+        return option/u8:some u8:32.
+    if dcsEqAsciiIgnoreCase /word b"newline"
+        return option/u8:some u8:10.
+    if dcsEqAsciiIgnoreCase /word b"tab" } return option/u8:some u8:9.
+    if
+        or
+            dcsEqAsciiIgnoreCase /word b"period"
+            dcsEqAsciiIgnoreCase /word b"dot"
+        return option/u8:some u8:46.
+    if dcsEqAsciiIgnoreCase /word b"comma"
+        return option/u8:some u8:44.
+    if dcsEqAsciiIgnoreCase /word b"colon"
+        return option/u8:some u8:58.
+    if dcsEqAsciiIgnoreCase /word b"semicolon"
+        return option/u8:some u8:59.
+    if dcsEqAsciiIgnoreCase /word b"slash"
+        return option/u8:some u8:47.
+    if dcsEqAsciiIgnoreCase /word b"backslash"
+        return option/u8:some u8:92.
+    if
+        or
+            dcsEqAsciiIgnoreCase /word b"dash"
+            dcsEqAsciiIgnoreCase /word b"hyphen"
+        return option/u8:some u8:45.
+    if dcsEqAsciiIgnoreCase /word b"underscore"
+        return option/u8:some u8:95.
+    if dcsEqAsciiIgnoreCase /word b"quote"
+        return option/u8:some u8:34.
+    if dcsEqAsciiIgnoreCase /word b"apostrophe"
+        return option/u8:some u8:39.
+    if dcsEqAsciiIgnoreCase /word b"bang"
+        return option/u8:some u8:33.
+    if dcsEqAsciiIgnoreCase /word b"question"
+        return option/u8:some u8:63.
+    if dcsEqAsciiIgnoreCase /word b"atsign"
+        return option/u8:some u8:64.
+    if dcsEqAsciiIgnoreCase /word b"dollar"
+        return option/u8:some u8:36.
+    if dcsEqAsciiIgnoreCase /word b"percent"
+        return option/u8:some u8:37.
+    if dcsEqAsciiIgnoreCase /word b"ampersand"
+        return option/u8:some u8:38.
+    if dcsEqAsciiIgnoreCase /word b"star"
+        return option/u8:some u8:42.
+    if dcsEqAsciiIgnoreCase /word b"plus"
+        return option/u8:some u8:43.
+    if dcsEqAsciiIgnoreCase /word b"equals"
+        return option/u8:some u8:61.
+    if dcsEqAsciiIgnoreCase /word b"lparen"
+        return option/u8:some u8:40.
+    if dcsEqAsciiIgnoreCase /word b"rparen"
+        return option/u8:some u8:41.
+    if dcsEqAsciiIgnoreCase /word b"lbracket"
+        return option/u8:some u8:91.
+    if dcsEqAsciiIgnoreCase /word b"rbracket"
+        return option/u8:some u8:93.
+    if dcsEqAsciiIgnoreCase /word b"lbrace"
+        return option/u8:some u8:123.
+    if dcsEqAsciiIgnoreCase /word b"rbrace"
+        return option/u8:some u8:125.
+    if dcsEqAsciiIgnoreCase /word b"lt" } return option/u8:some u8:60.
+    if dcsEqAsciiIgnoreCase /word b"gt" } return option/u8:some u8:62.
+    if dcsEqAsciiIgnoreCase /word b"pipe"
+        return option/u8:some u8:124.
+    if dcsEqAsciiIgnoreCase /word b"tilde"
+        return option/u8:some u8:126.
+    if dcsEqAsciiIgnoreCase /word b"caret"
+        return option/u8:some u8:94.
+    if dcsEqAsciiIgnoreCase /word b"backtick"
+        return option/u8:some u8:96.
+    option/u8:none.
+
+: Maps a spoken hex digit (`zero`..`nine`, `niner`, `alfa`..`foxtrot`,
+: or single `'0'..'9'`/`'a'..'f'`/`'A'..'F'`) to lowercase ASCII hex.
+v/option/u8/spokenHexAscii dcs/word
+    match spokenDigit /word
+        case some u8/dg: return option/u8:some /dg.
+        case none: nop.
+    match natoLetter /word
+        case some u8/ch:
+            if and ge /ch u8:97 } le /ch u8:102
+                return option/u8:some /ch.
+        case none: nop.
+    if eq len /word } u64:1
+        match get /word u64:0
+            case some dc/c:
+                immu u128/u u128FromDc /c.
+                if and ge /u u128:97 } le /u u128:102
+                    match conv u8: /u
+                        case ok u8/b: return option/u8:some /b.
+                        case err error/_e: nop.
+                if and ge /u u128:65 } le /u u128:70
+                    match conv u8: /u
+                        case ok u8/b:
+                            return option/u8:some wrapAdd /b u8:32.
+                        case err error/_e: nop.
+            case none: nop.
     option/u8:none.
 
 : Skips ASCII whitespace starting at `pos`.
@@ -153,12 +269,17 @@ v/spelledStep/readWord dcs/src u64/pos
             case none: conv dcs: l/dc: }.
     structNew spelledStep: text: /w nextPos: /i }.
 
-: Decodes `disi ... diyend` starting at `pos` (after `disi`).
+: Decodes `disi [format|long|local|uni] ... diyend` starting at `pos`
+: (after `disi`), yielding a 1-character `dcs` holding the decoded
+: `dc` scalar.
 : @dc l8590099551
 pub v/result/spelledStep/scanDisiBody dcs/src u64/pos
     let u64/p skipWs /src /pos.
-    let buf/dc/out bufNew dc: u64:8.
+    let buf/dc/shBuf bufNew dc: u64:16.
     let b/done false.
+    let b/first true.
+    let b/hexMode false.
+    let u64/payCount u64:0.
     while and not /done } lt /p len /src
         immu spelledStep/ws readWord /src /p.
         immu dcs/w field /ws text:.
@@ -167,25 +288,52 @@ pub v/result/spelledStep/scanDisiBody dcs/src u64/pos
             return result/spelledStep:err error:parseFailure.
         if dcsEqAsciiIgnoreCase /w b"diyend"
             set /done true.
+        elif and /first dcsEqAsciiIgnoreCase /w b"format"
+            bufPush /shBuf dcFromU128 u128:102.
+            set /first false.
+        elif and /first dcsEqAsciiIgnoreCase /w b"long"
+            bufPush /shBuf dcFromU128 u128:108.
+            set /first false.
+        elif and /first dcsEqAsciiIgnoreCase /w b"local"
+            bufPush /shBuf dcFromU128 u128:76.
+            set /first false.
+        elif and /first dcsEqAsciiIgnoreCase /w b"uni"
+            bufPush /shBuf dcFromU128 u128:117.
+            set /hexMode true.
+            set /first false.
         else
-            match parseDcShorthand sFromDcs /w
-                case ok dc/d: bufPush /out /d.
-                case err error/_e:
-                    return result/spelledStep:err error:parseFailure.
-    if or not /done } eq len /out } u64:0
+            set /first false.
+            immu option/u8/spDig
+                if /hexMode spokenHexAscii /w } spokenDigit /w.
+            match /spDig
+                case some u8/chB:
+                    bufPush /shBuf dcFromU128 conv u128: /chB.
+                    set /payCount wrapAdd /payCount u64:1.
+                case none:
+                    if ne /payCount u64:0
+                        return
+                            result/spelledStep:err error:parseFailure.
+                    bufExtend /shBuf conv l/dc: /w.
+                    set /payCount wrapAdd /payCount u64:1.
+    if or not /done } eq /payCount u64:0
         return result/spelledStep:err error:parseFailure.
+    immu dcs/shDcs conv dcs: bufFreeze /shBuf.
+    immu dc/decoded parseDcShorthand? sFromDcs /shDcs.
     result/spelledStep:ok
         structNew spelledStep:
-            text: conv dcs: bufFreeze /out
+            text: conv dcs: l/dc: /decoded }
             nextPos: /p
         }.
 
-: Decodes `spelled ident ... endident` starting after `ident`.
-: @dc l8590099552
-pub v/result/spelledStep/scanSpelledIdentBody dcs/src u64/pos
+: Decodes a character-spelled run (`cap`, `caps ... par`, NATO
+: phonetic letters, `zero`..`nine`/`niner`/`0..9`, spoken ASCII
+: punctuation, `disi ... diyend`, and `@shorthand@`) until `endWord`.
+v/result/spelledStep/scanSpelledRunUntil dcs/src u64/pos l/u8/endWord
+        b/requireNonEmpty
     let u64/p skipWs /src /pos.
     let buf/dc/out bufNew dc: u64:16.
     let b/capNext false.
+    let u32/capsDepth u32:0.
     let b/done false.
     while and not /done } lt /p len /src
         immu spelledStep/ws readWord /src /p.
@@ -193,67 +341,131 @@ pub v/result/spelledStep/scanSpelledIdentBody dcs/src u64/pos
         set /p field /ws nextPos:.
         if eq len /w } u64:0
             return result/spelledStep:err error:parseFailure.
-        if dcsEqAsciiIgnoreCase /w b"endident"
+        if dcsEqAsciiIgnoreCase /w /endWord
+            if or /capNext ne /capsDepth u32:0
+                return result/spelledStep:err error:parseFailure.
             set /done true.
-        elif dcsEqAsciiIgnoreCase /w b"capital"
+        elif dcsEqAsciiIgnoreCase /w b"cap"
+            if /capNext
+                return result/spelledStep:err error:parseFailure.
             set /capNext true.
-        elif dcsEqAsciiIgnoreCase /w b"underscore"
-            bufPush /out dcFromU128 u128:95.
-            set /capNext false.
+        elif dcsEqAsciiIgnoreCase /w b"caps"
+            if /capNext
+                return result/spelledStep:err error:parseFailure.
+            set /capsDepth wrapAdd /capsDepth u32:1.
+        elif dcsEqAsciiIgnoreCase /w b"par"
+            if or /capNext eq /capsDepth u32:0
+                return result/spelledStep:err error:parseFailure.
+            set /capsDepth wrapSub /capsDepth u32:1.
         elif dcsEqAsciiIgnoreCase /w b"disi"
+            if /capNext
+                return result/spelledStep:err error:parseFailure.
             immu spelledStep/ds scanDisiBody? /src /p.
             bufExtend /out conv l/dc: field /ds text:.
             set /p field /ds nextPos:.
-            set /capNext false.
-        elif dcsEqAsciiIgnoreCase /w b"digit"
-            immu spelledStep/dw readWord /src /p.
-            set /p field /dw nextPos:.
-            immu u8/dg
-                okOr?
-                    spokenDigit field /dw text:
-                    error:parseFailure.
-            bufPush /out dcFromU128 conv u128: /dg.
-            set /capNext false.
         else
             match natoLetter /w
                 case some u8/ch:
-                    immu u8/outB if /capNext wrapSub /ch u8:32 } /ch.
+                    immu b/isUp or /capNext gt /capsDepth u32:0.
+                    immu u8/outB if /isUp wrapSub /ch u8:32 } /ch.
                     bufPush /out dcFromU128 conv u128: /outB.
                     set /capNext false.
                 case none:
+                    if /capNext
+                        return
+                            result/spelledStep:err error:parseFailure.
                     match spokenDigit /w
                         case some u8/dg:
                             bufPush /out dcFromU128 conv u128: /dg.
-                            set /capNext false.
                         case none:
-                            immu u64/wl len /w.
-                            immu u64/wm1 wrapSub /wl u64:1.
-                            if
-                                and
-                                    ge /wl u64:3
-                                    and
-                                        eq
-                                            get /w u64:0
-                                            option/dc:some dc:u40
-                                        eq
-                                            get /w /wm1
-                                            option/dc:some dc:u40
-                                immu dcs/inner
-                                    okOr?
-                                        slice /w u64:1 /wm1
-                                        error:parseFailure.
-                                immu dc/dcV
-                                    parseDcShorthand? sFromDcs /inner.
-                                bufPush /out /dcV.
-                                set /capNext false.
-                            else
-                                return
-                                    result/spelledStep:err
-                                        error:parseFailure.
-    if or not /done } eq len /out } u64:0
+                            match spokenPunct /w
+                                case some u8/pb:
+                                    bufPush /out
+                                        dcFromU128 conv u128: /pb.
+                                case none:
+                                    immu dc/dcV
+                                        decodeWrappedShorthand? /w.
+                                    bufPush /out /dcV.
+    if or not /done } and /requireNonEmpty eq len /out } u64:0
         return result/spelledStep:err error:parseFailure.
     result/spelledStep:ok
         structNew spelledStep:
             text: conv dcs: bufFreeze /out
             nextPos: /p
         }.
+
+: Decodes a `@shorthand@` token inside a `spelled` run.
+v/result/dc/decodeWrappedShorthand dcs/w
+    immu u64/wl len /w.
+    immu u64/wm1 wrapSub /wl u64:1.
+    if
+        and
+            ge /wl u64:3
+            and
+                eq get /w u64:0 } option/dc:some dc:u40
+                eq get /w /wm1 } option/dc:some dc:u40
+        immu dcs/inner okOr? slice /w u64:1 /wm1 } error:parseFailure.
+        return parseDcShorthand sFromDcs /inner.
+    result/dc:err error:parseFailure.
+
+: Decodes `spelled ident ... endident` starting after `ident`.
+: @dc l8590099552
+pub v/result/spelledStep/scanSpelledIdentBody dcs/src u64/pos
+    scanSpelledRunUntil /src /pos b"endident" true.
+
+: Decodes inline `spelled ... endspelled` starting after `spelled`.
+pub v/result/spelledStep/scanInlineSpelledBody dcs/src u64/pos
+    scanSpelledRunUntil /src /pos b"endspelled" false.
+
+: Verifies canonical `cap`, `caps ... par`, `niner`, `0..9`, spoken
+: punctuation, `disi [format|long|local|uni] ... diyend`, and inline
+: `spelled ... endspelled` decoding.
+v/b/verifySpelledAndDisiDecoders
+    test
+        in
+        out true
+    immu b/idOk
+        match
+            scanSpelledIdentBody
+                dcsFromS
+                    concat
+                        "cap alfa underscore caps uniform"
+                        " tango par 8 niner endident"
+                u64:0
+            case ok spelledStep/ss:
+                eq sFromDcs field /ss text: } } "A_UT89".
+            case err error/_e: false.
+    immu b/inlineOk
+        match
+            scanInlineSpelledBody
+                dcsFromS
+                    concat
+                        "caps uniform tango foxtrot par d"
+                        "ash 8 endspelled rest"
+                u64:0
+            case ok spelledStep/ss:
+                eq sFromDcs field /ss text: } } "UTF-8".
+            case err error/_e: false.
+    immu b/disiFmtOk
+        match
+            scanDisiBody
+                dcsFromS "format six five eight diyend"
+                u64:0
+            case ok spelledStep/ss:
+                and
+                    eq len field /ss text: } } u64:1
+                    eq
+                        get field /ss text: } u64:0
+                        option/dc:some dc:f658.
+            case err error/_e: false.
+    immu b/disiUniOk
+        match
+            scanDisiBody
+                dcsFromS "uni three charlie zero diyend"
+                u64:0
+            case ok spelledStep/ss:
+                eq
+                    get field /ss text: } u64:0
+                    option/dc:some dc:u3c0.
+            case err error/_e: false.
+    and /idOk and /inlineOk and /disiFmtOk /disiUniOk.

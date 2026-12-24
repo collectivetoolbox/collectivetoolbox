@@ -704,13 +704,20 @@ v/sTokStepRes/scanIdentOrPrefixedStrict dcs/src sCur/c0 b/sp b/ls
     if dcsEqAsciiIgnoreCase /nm b"disi"
         match scanDisiBody /src /after
             case ok spelledStep/ss:
-                return
-                    okTok /src
-                        /c0
-                        field /ss nextPos:
-                        sTokKind:dcsLit field /ss text:
-                        /sp
-                        /ls.
+                match get field /ss text: } u64:0
+                    case some dc/d:
+                        return
+                            okTok /src
+                                /c0
+                                field /ss nextPos:
+                                sTokKind:dcLit /d
+                                /sp
+                                /ls.
+                    case none:
+                        return
+                            errTok /c0
+                                /after
+                                em3DiagKind:invalidDcShorthand.
             case err error/_e:
                 return
                     errTok /c0 /after em3DiagKind:invalidDcShorthand.
