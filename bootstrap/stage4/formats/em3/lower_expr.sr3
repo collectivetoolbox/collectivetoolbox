@@ -77,6 +77,7 @@ use std/formats/em3/lower_borrows_cow:
 }.
 
 : Extracts a nominal/struct type name from an [`em3Type`], or `""`.
+: @dc l8590109805
 v/s/em3TypeBaseName em3Type/ty
     match field /ty kind:
         case namedStruct em3Sym/s: symToS /s.
@@ -84,6 +85,7 @@ v/s/em3TypeBaseName em3Type/ty
         else "".
 
 : Extracts the list element [`srType`] of a local variable, or `void`.
+: @dc l8590109806
 v/srType/localListElemSrTy l/em3LocalCapInfo/locals s/varName
     match lookupLocalCap /locals /varName
         case some em3LocalCapInfo/lc:

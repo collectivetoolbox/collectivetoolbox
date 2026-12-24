@@ -50,7 +50,9 @@ pub struct em3LocalCapInfo:
     b/isMut.
     : @dc l8590099563
     b/isBorrow.
+    : @dc l8590109803
     option/srType/srTy.
+    : @dc l8590109804
     s/tyName.
 
 : Returns `true` iff `name` is in `list`.

@@ -164,12 +164,14 @@ pub v/srExpr/lowerCowUnshift s/varName srType/elemTy srExpr/elem
             srValRef /varName.
 
 : Returns `true` iff `p` is a `&mut` (`em3Sigil:mutRef`) parameter.
+: @dc l8590109798
 pub v/b/isMutParam em3Param/p
     match field /p mode:
         case mutRef: true.
         else false.
 
 : Returns `true` iff `ty` is StageR `void`.
+: @dc l8590109799
 pub v/b/isVoidSrType srType/ty
     match field /ty kind:
         case primVoid: true.
@@ -177,6 +179,7 @@ pub v/b/isVoidSrType srType/ty
 
 : Computes the StageR 3 return type for a routine whose parameters may
 : include `&mut` write-back parameters.
+: @dc l8590109800
 pub v/srType/mutFnRetType srType/baseRet l/em3Param/params
     let buf/srType/ts bufNew srType: u64:4.
     if not isVoidSrType /baseRet } } bufPush /ts /baseRet.
@@ -192,6 +195,7 @@ pub v/srType/mutFnRetType srType/baseRet l/em3Param/params
 
 : Wraps a routine body with `let T/p /__in_p` bindings for `&mut`
 : parameters and trailing value/tuple write-back return.
+: @dc l8590109801
 pub v/srExpr/wrapMutFnBody srType/baseRet l/em3Param/params
         srExpr/body
     let buf/srExpr/stmts bufNew srExpr: u64:6.
@@ -229,6 +233,7 @@ pub v/srExpr/wrapMutFnBody srType/baseRet l/em3Param/params
 
 : Wraps a routine call that has `&mut` parameters with value/tuple
 : write-back assignments to each caller place root.
+: @dc l8590109802
 pub v/srExpr/wrapMutCallWriteback srType/baseRet l/em3Param/params
         l/em3CallArg/rawArgs srExpr/callE
     let buf/s/roots bufNew s: u64:4.
