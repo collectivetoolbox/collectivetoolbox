@@ -13,8 +13,6 @@
         "**/vendor/ctb-vendored": true,
         "**/vendor/x11/c_src": true
     },
-    "deno.enable": true,
-    "deno.config": "./deno.json",
     "rust-analyzer.server.path": "rust-analyzer",
     "rust-analyzer.cargo.extraEnv": {
         "RUSTFLAGS": "",
