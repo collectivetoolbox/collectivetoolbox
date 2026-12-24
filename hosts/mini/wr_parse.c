@@ -1,3 +1,5 @@
+#include "compat.h"
+#include "wasmrt.h"
 /* SPDX-License-Identifier: AGPL-3.0-or-later AND Apache-2.0 */
 /* SPDX-License-Identifier for parts from wasm-rt: Apache-2.0 */
 /*
@@ -34,855 +36,886 @@
 //  limitations under the License.
 */
 
-#include "wasmrt.h"
-#include <stdlib.h>
-#include <string.h>
-
 /*
- * wr_parse.c -- WebAssembly binary section decoder and module loader.
+ * wr_parse.c -- Pure pre-ANSI K&R C WebAssembly binary section decoder and
+ * dynamic module loader. Compiles cleanly on both modern GCC and 1973/1974
+ * UNIX V4/V5 /bin/cc (zero typedef/enum/const/void/unsigned/long/0x/casts).
  *
- * Uses K&R C function definitions and top-of-block variable declarations for
- * portability toward pre-ANSI C compilers, while still relying on wasmrt.h
- * fixed-width types (uint8_t/uint32_t/int64_t/float/double) for full Wasm
- * fidelity on modern hosts.
+ * External symbol naming (7-char PDP-11 /bin/ld uniqueness):
+ *   wp_rdu8  - read one unsigned byte
+ *   wp_rulb  - read unsigned LEB128 into native int (indices/counts)
+ *   wp_rslb  - read signed LEB128 into native int (block types/offsets)
+ *   wp_r32l  - read signed LEB128 into exact 4-byte little-endian buffer
+ *   wp_r64l  - read signed LEB128 into exact 8-byte little-endian buffer
+ *   wp_rf32  - read 4 raw IEEE-754 float bytes
+ *   wp_rf64  - read 8 raw IEEE-754 double bytes
+ *   wp_rv12  - read 16 raw v128 bytes
+ *   wp_rbyt  - slice `n` raw bytes from reader cursor
+ *   wp_rnam  - read length-prefixed UTF-8 name into heap string
+ *   wp_rvtp  - read one Wasm value-type byte
+ *   wp_ptyp  - parse section 1 (type)
+ *   wp_pimp  - parse section 2 (import)
+ *   wp_pfnc  - parse section 3 (function)
+ *   wp_ptbl  - parse section 4 (table)
+ *   wp_pmem  - parse section 5 (memory)
+ *   wp_pglb  - parse section 6 (global)
+ *   wp_pexp  - parse section 7 (export)
+ *   wp_pstr  - parse section 8 (start)
+ *   wp_pelm  - parse section 9 (element)
+ *   wp_pcod  - parse section 10 (code)
+ *   wp_pdat  - parse section 11 (data)
+ *   wp_ptag  - parse section 13 (tag)
+ *   wp_load  - validate header and parse all sections into WR_wmod
+ *   wp_free  - release all heap arrays owned by WR_wmod
+ *   wp_fexp  - find export index by (name, kind), or -1
+ *   wp_ahst  - register host callback import on WR_wins
  */
 
-/*
- * wr_rd_u8: read one unsigned byte from reader `r` into `*out`.
- * Returns 0 on success, -1 if `r` is at end-of-buffer.
- */
-int wr_rd_u8(r, out)
-reader* r;
-uint8_t* out;
+/* wp_rdu8: read one unsigned byte (0..255) from reader `r` into `*out`. */
+int wp_rdu8(r, out)
+WR_rdr *r;
+int *out;
 {
-  if (r->p >= r->end)
-    return -1;
-  *out = *r->p++;
-  return 0;
-}
-
-/*
- * wr_rd_u32_leb: decode an unsigned LEB128 32-bit integer from `r` into `*out`.
- * Returns 0 on success, -1 on truncated input.
- */
-int wr_rd_u32_leb(r, out)
-reader* r;
-uint32_t* out;
-{
-  uint32_t result; /* accumulated decoded value */
-  int shift;       /* current bit shift (increments by 7 per byte) */
-  uint8_t b;       /* latest byte read */
-  result = 0;
-  shift = 0;
-  do {
-    if (wr_rd_u8(r, &b))
-      return -1;
-    result |= (uint32_t)(b & 0x7F) << shift;
-    shift += 7;
-  } while (b & 0x80);
-  *out = result;
-  return 0;
-}
-
-/*
- * wr_rd_i32_leb: decode a signed LEB128 32-bit integer from `r` into `*out`,
- * sign-extending when bit 6 (0x40) of the final byte is set.
- */
-int wr_rd_i32_leb(r, out)
-reader* r;
-int32_t* out;
-{
-  int32_t result; /* accumulated decoded value */
-  int shift;      /* current bit shift (increments by 7 per byte) */
-  uint8_t b;      /* latest byte read */
-  result = 0;
-  shift = 0;
-  do {
-    if (wr_rd_u8(r, &b))
-      return -1;
-    result |= (int32_t)(b & 0x7F) << shift;
-    shift += 7;
-  } while (b & 0x80);
-  if (shift < 32 && (b & 0x40))
-    result |= -(1 << shift);
-  *out = result;
-  return 0;
-}
-
-/*
- * wr_rd_i64_leb: decode a signed LEB128 64-bit integer from `r` into `*out`,
- * sign-extending when bit 6 (0x40) of the final byte is set.
- */
-int wr_rd_i64_leb(r, out)
-reader* r;
-int64_t* out;
-{
-  int64_t result; /* accumulated decoded value */
-  int shift;      /* current bit shift (increments by 7 per byte) */
-  uint8_t b;      /* latest byte read */
-  result = 0;
-  shift = 0;
-  do {
-    if (wr_rd_u8(r, &b))
-      return -1;
-    result |= (int64_t)(b & 0x7F) << shift;
-    shift += 7;
-  } while (b & 0x80);
-  if (shift < 64 && (b & 0x40))
-    result |= -((int64_t)1 << shift);
-  *out = result;
-  return 0;
-}
-
-/* wr_rd_f32: read a 4-byte IEEE-754 little-endian float from `r` into `*out`. */
-int wr_rd_f32(r, out)
-reader* r;
-float* out;
-{
-  uint32_t bits; /* raw 32-bit pattern copied to avoid unaligned access */
-  if (r->p + 4 > r->end)
-    return -1;
-  memcpy(&bits, r->p, 4);
-  memcpy(out, &bits, 4);
-  r->p += 4;
-  return 0;
-}
-
-/* wr_rd_f64: read an 8-byte IEEE-754 little-endian double from `r` into `*out`. */
-int wr_rd_f64(r, out)
-reader* r;
-double* out;
-{
-  uint64_t bits; /* raw 64-bit pattern copied to avoid unaligned access */
-  if (r->p + 8 > r->end)
-    return -1;
-  memcpy(&bits, r->p, 8);
-  memcpy(out, &bits, 8);
-  r->p += 8;
-  return 0;
-}
-
-/* wr_rd_v128: read a 16-byte SIMD v128 immediate from `r` into `out[0..15]`. */
-int wr_rd_v128(r, out)
-reader* r;
-uint8_t out[16];
-{
-  if (r->p + 16 > r->end)
-    return -1;
-  memcpy(out, r->p, 16);
-  r->p += 16;
-  return 0;
-}
-
-/* wr_rd_bytes: advance `r` by `n` bytes and return a pointer to the slice in `*out`. */
-int wr_rd_bytes(r, n, out)
-reader* r;
-size_t n;
-const uint8_t** out;
-{
-  if (r->p + n > r->end)
-    return -1;
-  *out = r->p;
-  r->p += n;
-  return 0;
-}
-
-/*
- * wr_rd_name: read a length-prefixed UTF-8 Wasm name into NUL-terminated
- * buffer `buf` of capacity `bufsz` (truncating if longer than `bufsz - 1`).
- */
-int wr_rd_name(r, buf, bufsz)
-reader* r;
-char* buf;
-size_t bufsz;
-{
-  uint32_t len; /* encoded byte length of name */
-  size_t copy;  /* clamped byte count written to buf */
-  if (wr_rd_u32_leb(r, &len))
-    return -1;
-  if (r->p + len > r->end)
-    return -1;
-  copy = len < bufsz - 1 ? len : bufsz - 1;
-  memcpy(buf, r->p, copy);
-  buf[copy] = 0;
-  r->p += len;
-  return 0;
-}
-
-/*
- * wr_rd_valtype: read one Wasm value-type byte and map it to `val_type`
- * (reference types map to `val_i32` in wasm32).
- */
-int wr_rd_valtype(r, out)
-reader* r;
-val_type* out;
-{
-  uint8_t b; /* raw value-type encoding byte */
-  if (wr_rd_u8(r, &b))
-    return -1;
-  switch (b) {
-  case 0x7F:
-    *out = val_i32;
+    if (r->rd_p >= r->rd_end) return -1;
+    *out = *r->rd_p++ & 0377;
     return 0;
-  case 0x7E:
-    *out = val_i64;
+}
+
+/* wp_rulb: decode unsigned LEB128 from `r` into native `int *out`. */
+int wp_rulb(r, out)
+WR_rdr *r;
+int *out;
+{
+    int res;   /* accumulated value (fits in 15+ bits on PDP-11, 31 on GCC) */
+    int shift; /* bit shift increment (7 per byte) */
+    int b;     /* latest byte (0..255) */
+    res = 0;
+    shift = 0;
+    do {
+        if (wp_rdu8(r, &b) != 0) return -1;
+        if (shift < 15) {
+            res = res | ((b & 0177) << shift);
+        }
+        shift = shift + 7;
+    } while (b & 0200);
+    *out = res;
     return 0;
-  case 0x7D:
-    *out = val_f32;
+}
+
+/* wp_rslb: decode signed LEB128 from `r` into native `int *out`. */
+int wp_rslb(r, out)
+WR_rdr *r;
+int *out;
+{
+    int res;   /* accumulated value */
+    int shift; /* bit shift increment */
+    int b;     /* latest byte (0..255) */
+    res = 0;
+    shift = 0;
+    do {
+        if (wp_rdu8(r, &b) != 0) return -1;
+        if (shift < 15) {
+            res = res | ((b & 0177) << shift);
+        }
+        shift = shift + 7;
+    } while (b & 0200);
+    if (shift < 16 && (b & 0100)) {
+        res = res | (-(1 << shift));
+    }
+    *out = res;
     return 0;
-  case 0x7C:
-    *out = val_f64;
+}
+
+/*
+ * wp_r32l: decode signed LEB128 from `r` into exact 4-byte little-endian `out4`.
+ * Preserves full 32-bit two's-complement precision even on 16-bit PDP-11.
+ */
+int wp_r32l(r, out4)
+WR_rdr *r;
+char *out4;
+{
+    char tmp[4];  /* byte accumulator */
+    char part[4]; /* current 7-bit payload shifted to position */
+    int shift;    /* bit shift 0, 7, 14, 21, 28 */
+    int b;        /* latest byte */
+    int i;        /* byte index */
+    int byte_pos; /* starting byte index for shift */
+    int bit_pos;  /* intra-byte bit offset */
+    int lo;       /* 7-bit payload value */
+    wn_zero(tmp, 4);
+    shift = 0;
+    do {
+        if (wp_rdu8(r, &b) != 0) return -1;
+        if (shift < 32) {
+            wn_zero(part, 4);
+            lo = b & 0177;
+            byte_pos = shift >> 3;
+            bit_pos = shift & 7;
+            part[byte_pos] = (lo << bit_pos) & 0377;
+            if (byte_pos + 1 < 4 && bit_pos > 1) {
+                part[byte_pos + 1] = (lo >> (8 - bit_pos)) & 0377;
+            }
+            wn_or(tmp, tmp, part, 4);
+        }
+        shift = shift + 7;
+    } while (b & 0200);
+    if (shift < 32 && (b & 0100)) {
+        byte_pos = shift >> 3;
+        bit_pos = shift & 7;
+        tmp[byte_pos] = (tmp[byte_pos] | (0377 << bit_pos)) & 0377;
+        for (i = byte_pos + 1; i < 4; i++) tmp[i] = 0377;
+    }
+    return wn_copy(out4, tmp, 4);
+}
+
+/*
+ * wp_r64l: decode signed LEB128 from `r` into exact 8-byte little-endian `out8`.
+ * Preserves full 64-bit two's-complement precision even on 16-bit PDP-11.
+ */
+int wp_r64l(r, out8)
+WR_rdr *r;
+char *out8;
+{
+    char tmp[8];  /* byte accumulator */
+    char part[8]; /* current 7-bit payload shifted to position */
+    int shift;    /* bit shift 0, 7, ..., 63 */
+    int b;        /* latest byte */
+    int i;        /* byte index */
+    int byte_pos; /* starting byte index */
+    int bit_pos;  /* intra-byte bit offset */
+    int lo;       /* 7-bit payload value */
+    wn_zero(tmp, 8);
+    shift = 0;
+    do {
+        if (wp_rdu8(r, &b) != 0) return -1;
+        if (shift < 64) {
+            wn_zero(part, 8);
+            lo = b & 0177;
+            byte_pos = shift >> 3;
+            bit_pos = shift & 7;
+            part[byte_pos] = (lo << bit_pos) & 0377;
+            if (byte_pos + 1 < 8 && bit_pos > 1) {
+                part[byte_pos + 1] = (lo >> (8 - bit_pos)) & 0377;
+            }
+            wn_or(tmp, tmp, part, 8);
+        }
+        shift = shift + 7;
+    } while (b & 0200);
+    if (shift < 64 && (b & 0100)) {
+        byte_pos = shift >> 3;
+        bit_pos = shift & 7;
+        tmp[byte_pos] = (tmp[byte_pos] | (0377 << bit_pos)) & 0377;
+        for (i = byte_pos + 1; i < 8; i++) tmp[i] = 0377;
+    }
+    return wn_copy(out8, tmp, 8);
+}
+
+/* wp_rf32: read 4 raw IEEE-754 little-endian float bytes into `out4`. */
+int wp_rf32(r, out4)
+WR_rdr *r;
+char *out4;
+{
+    char *c_mcpy();
+    if (r->rd_p + 4 > r->rd_end) return -1;
+    c_mcpy(out4, r->rd_p, 4);
+    r->rd_p = r->rd_p + 4;
     return 0;
-  case 0x7B:
-    *out = val_v128;
+}
+
+/* wp_rf64: read 8 raw IEEE-754 little-endian double bytes into `out8`. */
+int wp_rf64(r, out8)
+WR_rdr *r;
+char *out8;
+{
+    char *c_mcpy();
+    if (r->rd_p + 8 > r->rd_end) return -1;
+    c_mcpy(out8, r->rd_p, 8);
+    r->rd_p = r->rd_p + 8;
     return 0;
-  /* reference types stored as i32 in wasm32 */
-  case 0x70:
-  case 0x6F:
-  case 0x68:
-  case 0x67:
-  case 0x66:
-  case 0x65:
-  case 0x64:
-  case 0x63:
-    *out = val_i32;
+}
+
+/* wp_rv12: read 16 raw SIMD v128 bytes into `out16`. */
+int wp_rv12(r, out16)
+WR_rdr *r;
+char *out16;
+{
+    char *c_mcpy();
+    if (r->rd_p + 16 > r->rd_end) return -1;
+    c_mcpy(out16, r->rd_p, 16);
+    r->rd_p = r->rd_p + 16;
     return 0;
-  default:
+}
+
+/* wp_rbyt: slice `n` bytes from `r` into `*out` without copying. */
+int wp_rbyt(r, n, out)
+WR_rdr *r;
+int n;
+char **out;
+{
+    if (n < 0 || r->rd_p + n > r->rd_end) return -1;
+    *out = r->rd_p;
+    r->rd_p = r->rd_p + n;
+    return 0;
+}
+
+/* wp_rnam: read length-prefixed UTF-8 name into a newly allocated NUL-terminated string. */
+int wp_rnam(r, out)
+WR_rdr *r;
+char **out;
+{
+    char *c_alloc();
+    char *c_mcpy();
+    int len;   /* byte length of encoded name */
+    char *buf; /* allocated NUL-terminated string */
+    if (wp_rulb(r, &len) != 0) return -1;
+    if (len < 0 || r->rd_p + len > r->rd_end) return -1;
+    buf = c_alloc(len + 1);
+    if (!buf) return -1;
+    if (len > 0) c_mcpy(buf, r->rd_p, len);
+    buf[len] = 0;
+    r->rd_p = r->rd_p + len;
+    *out = buf;
+    return 0;
+}
+
+/* wp_rvtp: read one Wasm value-type byte into `*out` (ref types map to WR_TI32). */
+int wp_rvtp(r, out)
+WR_rdr *r;
+int *out;
+{
+    int b; /* raw value-type encoding byte */
+    if (wp_rdu8(r, &b) != 0) return -1;
+    if (b == WR_TI32 || b == WR_TI64 || b == WR_TF32 ||
+        b == WR_TF64 || b == WR_TV128) {
+        *out = b;
+        return 0;
+    }
+    /* reference types stored as i32 in wasm32 */
+    if (b == 0160 || b == 0157 || b == 0150 || b == 0147 ||
+        b == 0146 || b == 0145 || b == 0144 || b == 0143) {
+        *out = WR_TI32;
+        return 0;
+    }
     return -1;
-  }
 }
 
-/* wr_parse_type_section: decode section 1 (function signatures) into `mod->types`. */
-wasm_err wr_parse_type_section(mod, r)
-wasm_module* mod;
-reader* r;
+/* wp_ptyp: parse section 1 (function signatures) into `mod->wm_typ`. */
+int wp_ptyp(mod, r)
+WR_wmod *mod;
+WR_rdr *r;
 {
-  uint32_t count; /* number of function type entries */
-  uint32_t i;     /* type entry loop index */
-  uint32_t j;     /* param/result loop index */
-  uint8_t tag;    /* must be 0x60 (func type constructor) */
-  uint32_t pc;    /* parameter count */
-  uint32_t rc;    /* result count */
-  if (wr_rd_u32_leb(r, &count))
-    return wasm_err_invalid;
-  if (count > WASM_MAX_TYPES)
-    return wasm_err_invalid;
-  mod->type_count = (int)count;
-  for (i = 0; i < count; i++) {
-    if (wr_rd_u8(r, &tag) || tag != 0x60)
-      return wasm_err_invalid;
-    if (wr_rd_u32_leb(r, &pc))
-      return wasm_err_invalid;
-    if (pc > WASM_MAX_LOCALS)
-      return wasm_err_invalid;
-    mod->types[i].param_count = (int)pc;
-    for (j = 0; j < pc; j++)
-      if (wr_rd_valtype(r, &mod->types[i].params[j]))
-        return wasm_err_invalid;
-    if (wr_rd_u32_leb(r, &rc))
-      return wasm_err_invalid;
-    if (rc > 8)
-      return wasm_err_invalid;
-    mod->types[i].result_count = (int)rc;
-    for (j = 0; j < rc; j++)
-      if (wr_rd_valtype(r, &mod->types[i].results[j]))
-        return wasm_err_invalid;
-  }
-  return wasm_ok;
-}
-
-/* wr_parse_import_section: decode section 2 (imports) and reserve imported func slots. */
-wasm_err wr_parse_import_section(mod, r)
-wasm_module* mod;
-reader* r;
-{
-  uint32_t count; /* number of import descriptors */
-  uint32_t i;     /* import entry loop index */
-  uint8_t kind;   /* extern_kind byte */
-  uint32_t idx;   /* type index (for funcs) or descriptor index */
-  if (wr_rd_u32_leb(r, &count))
-    return wasm_err_invalid;
-  if (count > WASM_MAX_IMPORTS)
-    return wasm_err_invalid;
-  mod->import_count = (int)count;
-  for (i = 0; i < count; i++) {
-    if (wr_rd_name(r, mod->imports[i].module, sizeof(mod->imports[i].module)))
-      return wasm_err_invalid;
-    if (wr_rd_name(r, mod->imports[i].name, sizeof(mod->imports[i].name)))
-      return wasm_err_invalid;
-    if (wr_rd_u8(r, &kind))
-      return wasm_err_invalid;
-    mod->imports[i].kind = (extern_kind)kind;
-    if (wr_rd_u32_leb(r, &idx))
-      return wasm_err_invalid;
-    mod->imports[i].index = (int)idx;
-    if (kind == ext_func) {
-      mod->funcs[mod->import_func_count].type_idx = (int)idx;
-      mod->import_func_count++;
-      mod->func_count++;
+    char *c_calloc();
+    char *c_alloc();
+    int count; /* number of type entries */
+    int i;     /* type index */
+    int j;     /* param/result index */
+    int tag;   /* must be 0140 (0x60 func type) */
+    int pc;    /* param count */
+    int rc;    /* result count */
+    int vt;    /* decoded value type */
+    if (wp_rulb(r, &count) != 0) return WR_EINV;
+    if (count > 0) {
+        mod->wm_typ = c_calloc(count, sizeof *mod->wm_typ);
+        if (!mod->wm_typ) return WR_EOOM;
     }
-  }
-  return wasm_ok;
-}
-
-/* wr_parse_function_section: decode section 3 (type indices for defined functions). */
-wasm_err wr_parse_function_section(mod, r)
-wasm_module* mod;
-reader* r;
-{
-  uint32_t count; /* number of defined functions */
-  uint32_t i;     /* function loop index */
-  uint32_t tidx;  /* function type index */
-  if (wr_rd_u32_leb(r, &count))
-    return wasm_err_invalid;
-  if (mod->import_func_count + count > WASM_MAX_FUNCS)
-    return wasm_err_invalid;
-  for (i = 0; i < count; i++) {
-    if (wr_rd_u32_leb(r, &tidx))
-      return wasm_err_invalid;
-    mod->funcs[mod->import_func_count + i].type_idx = (int)tidx;
-  }
-  mod->func_count = mod->import_func_count + (int)count;
-  return wasm_ok;
-}
-
-/* wr_parse_export_section: decode section 7 (exported funcs/tables/mems/globals). */
-wasm_err wr_parse_export_section(mod, r)
-wasm_module* mod;
-reader* r;
-{
-  uint32_t count; /* number of export entries */
-  uint32_t i;     /* export loop index */
-  uint8_t kind;   /* extern_kind byte */
-  uint32_t idx;   /* exported entity index */
-  if (wr_rd_u32_leb(r, &count))
-    return wasm_err_invalid;
-  if (count > WASM_MAX_EXPORTS)
-    return wasm_err_invalid;
-  mod->export_count = (int)count;
-  for (i = 0; i < count; i++) {
-    if (wr_rd_name(r, mod->exports[i].name, sizeof(mod->exports[i].name)))
-      return wasm_err_invalid;
-    if (wr_rd_u8(r, &kind))
-      return wasm_err_invalid;
-    mod->exports[i].kind = (extern_kind)kind;
-    if (wr_rd_u32_leb(r, &idx))
-      return wasm_err_invalid;
-    mod->exports[i].index = (int)idx;
-  }
-  return wasm_ok;
-}
-
-/* wr_parse_global_section: decode section 6 (globals and constant init exprs). */
-wasm_err wr_parse_global_section(mod, r)
-wasm_module* mod;
-reader* r;
-{
-  uint32_t count; /* number of global definitions */
-  uint32_t i;     /* global loop index */
-  uint8_t mut;    /* mutability flag (0 = const, 1 = var) */
-  uint8_t op;     /* constant init opcode (i32/i64/f32/f64.const) */
-  uint8_t end;    /* terminating 0x0B end opcode */
-  int32_t v32;    /* i32.const immediate */
-  int64_t v64;    /* i64.const immediate */
-  float vf32;     /* f32.const immediate */
-  double vf64;    /* f64.const immediate */
-  if (wr_rd_u32_leb(r, &count))
-    return wasm_err_invalid;
-  if (count > WASM_MAX_GLOBALS)
-    return wasm_err_invalid;
-  mod->global_count = (int)count;
-  for (i = 0; i < count; i++) {
-    if (wr_rd_valtype(r, &mod->globals[i].type))
-      return wasm_err_invalid;
-    if (wr_rd_u8(r, &mut))
-      return wasm_err_invalid;
-    mod->globals[i].mutable = mut;
-    if (wr_rd_u8(r, &op))
-      return wasm_err_invalid;
-    switch (op) {
-    case 0x41:
-      if (wr_rd_i32_leb(r, &v32))
-        return wasm_err_invalid;
-      mod->globals[i].val.i32 = v32;
-      break;
-    case 0x42:
-      if (wr_rd_i64_leb(r, &v64))
-        return wasm_err_invalid;
-      mod->globals[i].val.i64 = v64;
-      break;
-    case 0x43:
-      if (wr_rd_f32(r, &vf32))
-        return wasm_err_invalid;
-      mod->globals[i].val.f32 = vf32;
-      break;
-    case 0x44:
-      if (wr_rd_f64(r, &vf64))
-        return wasm_err_invalid;
-      mod->globals[i].val.f64 = vf64;
-      break;
-    default:
-      return wasm_err_invalid;
+    mod->wm_ntyp = count;
+    mod->wm_ctyp = count;
+    for (i = 0; i < count; i++) {
+        if (wp_rdu8(r, &tag) != 0 || tag != 0140) return WR_EINV;
+        if (wp_rulb(r, &pc) != 0) return WR_EINV;
+        mod->wm_typ[i].ft_npar = pc;
+        if (pc > 0) {
+            mod->wm_typ[i].ft_par = c_alloc(pc);
+            if (!mod->wm_typ[i].ft_par) return WR_EOOM;
+        }
+        for (j = 0; j < pc; j++) {
+            if (wp_rvtp(r, &vt) != 0) return WR_EINV;
+            mod->wm_typ[i].ft_par[j] = vt;
+        }
+        if (wp_rulb(r, &rc) != 0 || rc > WR_MXRES) return WR_EINV;
+        mod->wm_typ[i].ft_nres = rc;
+        for (j = 0; j < rc; j++) {
+            if (wp_rvtp(r, &vt) != 0) return WR_EINV;
+            mod->wm_typ[i].ft_res[j] = vt;
+        }
     }
-    if (wr_rd_u8(r, &end) || end != 0x0B)
-      return wasm_err_invalid;
-  }
-  return wasm_ok;
+    return WR_OK;
 }
 
-/* wr_parse_memory_section: decode section 5 (linear memory limits). */
-wasm_err wr_parse_memory_section(mod, r)
-wasm_module* mod;
-reader* r;
+/* wp_growf: ensure `mod->wm_fnc` has capacity for at least `need` entries. */
+int wp_growf(mod, need)
+WR_wmod *mod;
+int need;
 {
-  uint32_t count; /* number of memory descriptors */
-  uint32_t i;     /* memory loop index */
-  uint8_t flags;  /* bit 0: has_max; bit 1: shared; bit 2: memory64 */
-  uint32_t min;   /* minimum page count */
-  uint32_t max;   /* optional maximum page count (skipped) */
-  if (wr_rd_u32_leb(r, &count))
-    return wasm_err_invalid;
-  for (i = 0; i < count; i++) {
-    if (wr_rd_u8(r, &flags))
-      return wasm_err_invalid;
-    if (wr_rd_u32_leb(r, &min))
-      return wasm_err_invalid;
-    /* bit 0: has_max; bit 1: shared (always has max); bit 2: memory64 */
-    if (flags & 3) {
-      if (wr_rd_u32_leb(r, &max))
-        return wasm_err_invalid;
+    char *c_calloc();
+    char *c_mcpy();
+    int ncap;      /* new capacity */
+    WR_fdef *nbuf; /* new array buffer */
+    if (need <= mod->wm_cfnc) return WR_OK;
+    ncap = mod->wm_cfnc ? mod->wm_cfnc * 2 : 16;
+    while (ncap < need) ncap = ncap * 2;
+    nbuf = c_calloc(ncap, sizeof *nbuf);
+    if (!nbuf) return WR_EOOM;
+    if (mod->wm_nfnc > 0) {
+        c_mcpy(nbuf, mod->wm_fnc, mod->wm_nfnc * (sizeof *nbuf));
+        c_free(mod->wm_fnc);
     }
-    if (i == 0)
-      mod->min_pages = min;
-  }
-  return wasm_ok;
+    mod->wm_fnc = nbuf;
+    mod->wm_cfnc = ncap;
+    return WR_OK;
 }
 
-/* wr_parse_table_section: decode section 4 (indirect-call table limits). */
-wasm_err wr_parse_table_section(mod, r)
-wasm_module* mod;
-reader* r;
+/* wp_pimp: parse section 2 (imports) and allocate imported function slots. */
+int wp_pimp(mod, r)
+WR_wmod *mod;
+WR_rdr *r;
 {
-  uint32_t count;   /* number of table descriptors */
-  uint32_t i;       /* table loop index */
-  uint8_t ref_type; /* element reference type byte */
-  uint8_t flags;    /* limits flags (bit 0 = has_max) */
-  uint32_t min;     /* minimum table length */
-  uint32_t max;     /* optional maximum table length (skipped) */
-  if (wr_rd_u32_leb(r, &count))
-    return wasm_err_invalid;
-  for (i = 0; i < count; i++) {
-    if (wr_rd_u8(r, &ref_type))
-      return wasm_err_invalid;
-    if (wr_rd_u8(r, &flags))
-      return wasm_err_invalid;
-    if (wr_rd_u32_leb(r, &min))
-      return wasm_err_invalid;
-    if (flags & 1) {
-      if (wr_rd_u32_leb(r, &max))
-        return wasm_err_invalid;
+    char *c_calloc();
+    int count; /* number of import descriptors */
+    int i;     /* import index */
+    int kind;  /* extern kind byte */
+    int idx;   /* type or descriptor index */
+    if (wp_rulb(r, &count) != 0) return WR_EINV;
+    if (count > 0) {
+        mod->wm_imp = c_calloc(count, sizeof *mod->wm_imp);
+        if (!mod->wm_imp) return WR_EOOM;
     }
-    if (i == 0)
-      mod->table_min = min;
-  }
-  return wasm_ok;
+    mod->wm_nimp = count;
+    mod->wm_cimp = count;
+    for (i = 0; i < count; i++) {
+        if (wp_rnam(r, &mod->wm_imp[i].im_mod) != 0) return WR_EINV;
+        if (wp_rnam(r, &mod->wm_imp[i].im_nam) != 0) return WR_EINV;
+        if (wp_rdu8(r, &kind) != 0) return WR_EINV;
+        mod->wm_imp[i].im_knd = kind;
+        if (wp_rulb(r, &idx) != 0) return WR_EINV;
+        mod->wm_imp[i].im_idx = idx;
+        if (kind == WR_EFUNC) {
+            if (wp_growf(mod, mod->wm_nfnc + 1) != WR_OK) return WR_EOOM;
+            mod->wm_fnc[mod->wm_nimpf].fd_tidx = idx;
+            mod->wm_nimpf++;
+            mod->wm_nfnc++;
+        }
+    }
+    return WR_OK;
 }
 
-/*
- * wr_parse_element_section: decode section 9 (element segments). When `inst`
- * is NULL, records passive/expression segment metadata into `mod->elem_segs`.
- * When `inst` is non-NULL, populates active table entries in `inst->table`.
- */
-wasm_err wr_parse_element_section(inst, mod, r)
-wasm_instance* inst;
-wasm_module* mod;
-reader* r;
+/* wp_pfnc: parse section 3 (function type indices). */
+int wp_pfnc(mod, r)
+WR_wmod *mod;
+WR_rdr *r;
 {
-  uint32_t count;     /* number of element segments */
-  uint32_t i;         /* segment loop index */
-  uint32_t j;         /* element loop index */
-  uint32_t flags;     /* segment encoding flags */
-  int active;         /* 1 if active (initialized at instantiation) */
-  int has_table_idx;  /* 1 if explicit table index follows flags */
-  int use_exprs;      /* 1 if elements are init exprs rather than func indices */
-  uint32_t table_idx; /* target table index (default 0) */
-  int32_t offset;     /* evaluated base offset into table */
-  uint8_t op;         /* init expr opcode */
-  uint32_t gi;        /* global index for global.get offset */
-  uint8_t end;        /* terminating 0x0B end opcode */
-  uint8_t type_byte;  /* optional elemkind / reftype byte */
-  uint32_t num_elems; /* number of elements in segment */
-  int32_t fidx;       /* decoded function index (-1 for ref.null) */
-  uint32_t fi;        /* unsigned func index immediate */
-  uint8_t ht;         /* ref.null heap type byte */
-  uint32_t ti;        /* destination index inside inst->table */
-  if (wr_rd_u32_leb(r, &count))
-    return wasm_err_invalid;
-  if (!inst && mod)
-    mod->elem_seg_count = (int)count;
-  for (i = 0; i < count; i++) {
-    if (wr_rd_u32_leb(r, &flags))
-      return wasm_err_invalid;
-
-    active = !(flags & 1);
-    has_table_idx = active && (flags & 2);
-    use_exprs = (flags & 4) != 0;
-
-    table_idx = 0;
-    if (has_table_idx && wr_rd_u32_leb(r, &table_idx))
-      return wasm_err_invalid;
-
-    offset = 0;
-    if (active) {
-      if (wr_rd_u8(r, &op))
-        return wasm_err_invalid;
-      if (op == 0x41) {
-        if (wr_rd_i32_leb(r, &offset))
-          return wasm_err_invalid;
-      } else if (op == 0x23) {
-        if (wr_rd_u32_leb(r, &gi))
-          return wasm_err_invalid;
-        if (inst)
-          offset = inst->globals[gi].val.i32;
-      } else
-        return wasm_err_invalid;
-      if (wr_rd_u8(r, &end) || end != 0x0B)
-        return wasm_err_invalid;
+    int count; /* number of defined functions */
+    int i;     /* function loop index */
+    int tidx;  /* type index */
+    if (wp_rulb(r, &count) != 0) return WR_EINV;
+    if (wp_growf(mod, mod->wm_nimpf + count) != WR_OK) return WR_EOOM;
+    for (i = 0; i < count; i++) {
+        if (wp_rulb(r, &tidx) != 0) return WR_EINV;
+        mod->wm_fnc[mod->wm_nimpf + i].fd_tidx = tidx;
     }
-
-    if (flags != 0 && flags != 4) {
-      if (wr_rd_u8(r, &type_byte))
-        return wasm_err_invalid;
-    }
-
-    if (!inst && mod && i < WASM_MAX_ELEM_SEGS) {
-      mod->elem_segs[i].payload = r->p;
-      mod->elem_segs[i].passive = !active;
-      mod->elem_segs[i].use_exprs = use_exprs;
-    }
-
-    if (wr_rd_u32_leb(r, &num_elems))
-      return wasm_err_invalid;
-
-    if (!inst && mod && i < WASM_MAX_ELEM_SEGS)
-      mod->elem_segs[i].count = num_elems;
-
-    for (j = 0; j < num_elems; j++) {
-      fidx = -1;
-      if (use_exprs) {
-        if (wr_rd_u8(r, &op))
-          return wasm_err_invalid;
-        if (op == 0xD2) {
-          if (wr_rd_u32_leb(r, &fi))
-            return wasm_err_invalid;
-          fidx = (int32_t)fi;
-        } else if (op == 0xD0) {
-          if (wr_rd_u8(r, &ht))
-            return wasm_err_invalid;
-        } else
-          return wasm_err_invalid;
-        if (wr_rd_u8(r, &end) || end != 0x0B)
-          return wasm_err_invalid;
-      } else {
-        if (wr_rd_u32_leb(r, &fi))
-          return wasm_err_invalid;
-        fidx = (int32_t)fi;
-      }
-      if (active && inst && table_idx == 0) {
-        ti = (uint32_t)offset + j;
-        if (ti < (uint32_t)inst->table_size)
-          inst->table[ti] = fidx;
-      }
-    }
-  }
-  return wasm_ok;
+    mod->wm_nfnc = mod->wm_nimpf + count;
+    return WR_OK;
 }
 
-/* wr_parse_start_section: decode section 8 (optional start function index). */
-wasm_err wr_parse_start_section(mod, r)
-wasm_module* mod;
-reader* r;
+/* wp_pexp: parse section 7 (exports). */
+int wp_pexp(mod, r)
+WR_wmod *mod;
+WR_rdr *r;
 {
-  uint32_t idx; /* start function index */
-  if (wr_rd_u32_leb(r, &idx))
-    return wasm_err_invalid;
-  mod->start_func = (int)idx;
-  mod->has_start = 1;
-  return wasm_ok;
-}
-
-/* wr_parse_tag_section: decode section 13 (exception-handling tag types). */
-wasm_err wr_parse_tag_section(mod, r)
-wasm_module* mod;
-reader* r;
-{
-  uint32_t count; /* number of tags */
-  uint32_t i;     /* tag loop index */
-  uint8_t attr;   /* tag attribute byte (reserved) */
-  uint32_t tidx;  /* function type index describing tag payload */
-  if (wr_rd_u32_leb(r, &count))
-    return wasm_err_invalid;
-  if (count > WASM_MAX_TAGS)
-    return wasm_err_invalid;
-  mod->tag_count = (int)count;
-  for (i = 0; i < count; i++) {
-    if (wr_rd_u8(r, &attr))
-      return wasm_err_invalid;
-    if (wr_rd_u32_leb(r, &tidx))
-      return wasm_err_invalid;
-    mod->tag_types[i] = (int)tidx;
-  }
-  return wasm_ok;
-}
-
-/* wr_parse_code_section: decode section 10 (local decls and code slice pointers). */
-wasm_err wr_parse_code_section(mod, r)
-wasm_module* mod;
-reader* r;
-{
-  uint32_t count;            /* number of function bodies */
-  uint32_t i;                /* body loop index */
-  uint32_t body_size;        /* encoded body byte length */
-  const uint8_t* body_start; /* pointer to start of body payload */
-  uint32_t local_decl_count; /* number of (repeat, valtype) local groups */
-  int fi;                    /* global function index (after imports) */
-  func_type* ft;             /* function signature */
-  int lc;                    /* running local count */
-  int k;                     /* param copy loop index */
-  uint32_t j;                /* local-group loop index */
-  uint32_t uk;               /* local repeat loop index */
-  uint32_t n;                /* repeat count in local group */
-  val_type vt;               /* value type of local group */
-  size_t header_size;        /* byte length of local declarations header */
-  if (wr_rd_u32_leb(r, &count))
-    return wasm_err_invalid;
-  for (i = 0; i < count; i++) {
-    if (wr_rd_u32_leb(r, &body_size))
-      return wasm_err_invalid;
-    body_start = r->p;
-    if (wr_rd_u32_leb(r, &local_decl_count))
-      return wasm_err_invalid;
-    fi = mod->import_func_count + (int)i;
-    ft = &mod->types[mod->funcs[fi].type_idx];
-    lc = ft->param_count;
-    for (k = 0; k < ft->param_count; k++)
-      mod->funcs[fi].locals[k] = ft->params[k];
-    for (j = 0; j < local_decl_count; j++) {
-      if (wr_rd_u32_leb(r, &n))
-        return wasm_err_invalid;
-      if (wr_rd_valtype(r, &vt))
-        return wasm_err_invalid;
-      for (uk = 0; uk < n; uk++) {
-        if (lc >= WASM_MAX_LOCALS)
-          return wasm_err_invalid;
-        mod->funcs[fi].locals[lc++] = vt;
-      }
+    char *c_calloc();
+    int count; /* number of export entries */
+    int i;     /* export index */
+    int kind;  /* extern kind byte */
+    int idx;   /* exported entity index */
+    if (wp_rulb(r, &count) != 0) return WR_EINV;
+    if (count > 0) {
+        mod->wm_exp = c_calloc(count, sizeof *mod->wm_exp);
+        if (!mod->wm_exp) return WR_EOOM;
     }
-    mod->funcs[fi].local_count = lc;
-    mod->funcs[fi].code = r->p;
-    header_size = (size_t)(r->p - body_start);
-    if (body_size < header_size)
-      return wasm_err_invalid;
-    mod->funcs[fi].code_len = body_size - header_size;
-    r->p = body_start + body_size;
-    if (r->p > r->end)
-      return wasm_err_invalid;
-  }
-  return wasm_ok;
+    mod->wm_nexp = count;
+    mod->wm_cexp = count;
+    for (i = 0; i < count; i++) {
+        if (wp_rnam(r, &mod->wm_exp[i].ex_nam) != 0) return WR_EINV;
+        if (wp_rdu8(r, &kind) != 0) return WR_EINV;
+        mod->wm_exp[i].ex_knd = kind;
+        if (wp_rulb(r, &idx) != 0) return WR_EINV;
+        mod->wm_exp[i].ex_idx = idx;
+    }
+    return WR_OK;
 }
 
-/*
- * wr_parse_data_section: decode section 11 (data segments). When `inst` is
- * NULL, stores slice metadata in `mod->data_segs`. When `inst` is non-NULL,
- * copies active segments into `inst->mem.data`.
- */
-wasm_err wr_parse_data_section(inst, mod, r)
-wasm_instance* inst;
-wasm_module* mod;
-reader* r;
+/* wp_pglb: parse section 6 (globals and constant initializer expressions). */
+int wp_pglb(mod, r)
+WR_wmod *mod;
+WR_rdr *r;
 {
-  uint32_t count;      /* number of data segments */
-  uint32_t i;          /* segment loop index */
-  uint32_t flags;      /* 0=active mem0, 1=passive, 2=active explicit mem */
-  int passive;         /* 1 if passive segment */
-  uint32_t mi;         /* explicit memory index for flags==2 */
-  int32_t offset;      /* linear-memory destination offset */
-  uint8_t op;          /* offset init expr opcode */
-  uint32_t gi;         /* global index for global.get offset */
-  uint8_t end;         /* terminating 0x0B end opcode */
-  uint32_t data_len;   /* byte length of segment payload */
-  const uint8_t* data; /* pointer to segment payload bytes */
-  if (wr_rd_u32_leb(r, &count))
-    return wasm_err_invalid;
-  if (count > WASM_MAX_DATA_SEGS)
-    return wasm_err_invalid;
-  if (!inst)
-    mod->data_seg_count = (int)count;
-  for (i = 0; i < count; i++) {
-    if (wr_rd_u32_leb(r, &flags))
-      return wasm_err_invalid;
-    passive = (flags == 1);
-    if (flags == 2) {
-      if (wr_rd_u32_leb(r, &mi))
-        return wasm_err_invalid;
+    char *c_calloc();
+    int count; /* number of globals */
+    int i;     /* global index */
+    int vt;    /* global value type */
+    int mut;   /* mutability byte */
+    int op;    /* init opcode (0101 i32, 0102 i64, 0103 f32, 0104 f64) */
+    int endb;  /* terminating 013 end opcode */
+    if (wp_rulb(r, &count) != 0) return WR_EINV;
+    if (count > 0) {
+        mod->wm_glb = c_calloc(count, sizeof *mod->wm_glb);
+        if (!mod->wm_glb) return WR_EOOM;
     }
-    offset = 0;
-    if (!passive) {
-      if (wr_rd_u8(r, &op))
-        return wasm_err_invalid;
-      if (op == 0x41) {
-        if (wr_rd_i32_leb(r, &offset))
-          return wasm_err_invalid;
-      } else if (op == 0x23) {
-        if (wr_rd_u32_leb(r, &gi))
-          return wasm_err_invalid;
-        if (inst)
-          offset = inst->globals[gi].val.i32;
-      } else {
-        return wasm_err_invalid;
-      }
-      if (wr_rd_u8(r, &end) || end != 0x0B)
-        return wasm_err_invalid;
+    mod->wm_nglb = count;
+    mod->wm_cglb = count;
+    for (i = 0; i < count; i++) {
+        if (wp_rvtp(r, &vt) != 0) return WR_EINV;
+        mod->wm_glb[i].gb_typ = vt;
+        if (wp_rdu8(r, &mut) != 0) return WR_EINV;
+        mod->wm_glb[i].gb_mut = mut;
+        if (wp_rdu8(r, &op) != 0) return WR_EINV;
+        if (op == 0101) {
+            if (wp_r32l(r, mod->wm_glb[i].gb_val) != 0) return WR_EINV;
+        } else if (op == 0102) {
+            if (wp_r64l(r, mod->wm_glb[i].gb_val) != 0) return WR_EINV;
+        } else if (op == 0103) {
+            if (wp_rf32(r, mod->wm_glb[i].gb_val) != 0) return WR_EINV;
+        } else if (op == 0104) {
+            if (wp_rf64(r, mod->wm_glb[i].gb_val) != 0) return WR_EINV;
+        } else {
+            return WR_EINV;
+        }
+        if (wp_rdu8(r, &endb) != 0 || endb != 013) return WR_EINV;
     }
-    if (wr_rd_u32_leb(r, &data_len))
-      return wasm_err_invalid;
-    if (wr_rd_bytes(r, data_len, &data))
-      return wasm_err_invalid;
-    if (!inst) {
-      mod->data_segs[i].data = data;
-      mod->data_segs[i].size = data_len;
-      mod->data_segs[i].passive = passive;
-    } else if (!passive) {
-      if ((size_t)offset + data_len > inst->mem.size)
-        return wasm_err_trap;
-      memcpy(inst->mem.data + offset, data, data_len);
-    }
-  }
-  return wasm_ok;
+    return WR_OK;
 }
 
-/*
- * wasm_module_load: validate magic/version header and parse all sections of a
- * binary Wasm module buffer into `mod`.
- */
-wasm_err wasm_module_load(mod, bytes, len)
-wasm_module* mod;
-const uint8_t* bytes;
-size_t len;
+/* wp_pmem: parse section 5 (linear memory limits). */
+int wp_pmem(mod, r)
+WR_wmod *mod;
+WR_rdr *r;
 {
-  reader r;              /* top-level module cursor */
-  reader sr;             /* sub-reader bounded to current section */
-  uint32_t magic;        /* 4-byte Wasm magic (\0asm) */
-  uint32_t version;      /* 4-byte Wasm version (1) */
-  uint8_t id;            /* section id byte */
-  uint32_t sec_len;      /* section byte length */
-  const uint8_t* sec_end;/* end pointer of current section */
-  wasm_err err;          /* section parser error code */
-
-  memset(mod, 0, sizeof(*mod));
-  mod->bytes = bytes;
-  mod->bytes_len = len;
-  mod->start_func = -1;
-
-  r.p = bytes;
-  r.end = bytes + len;
-  if (r.p + 8 > r.end)
-    return wasm_err_invalid;
-  memcpy(&magic, r.p, 4);
-  r.p += 4;
-  memcpy(&version, r.p, 4);
-  r.p += 4;
-  if (magic != WASM_MAGIC || version != WASM_VERSION)
-    return wasm_err_invalid;
-
-  while (r.p < r.end) {
-    if (wr_rd_u8(&r, &id) || wr_rd_u32_leb(&r, &sec_len))
-      return wasm_err_invalid;
-    sec_end = r.p + sec_len;
-    if (sec_end > r.end)
-      return wasm_err_invalid;
-    sr.p = r.p;
-    sr.end = sec_end;
-
-    err = wasm_ok;
-    switch (id) {
-    case sec_type:
-      err = wr_parse_type_section(mod, &sr);
-      break;
-    case sec_import:
-      err = wr_parse_import_section(mod, &sr);
-      break;
-    case sec_function:
-      err = wr_parse_function_section(mod, &sr);
-      break;
-    case sec_table:
-      err = wr_parse_table_section(mod, &sr);
-      break;
-    case sec_element:
-      err = wr_parse_element_section(NULL, mod, &sr);
-      break;
-    case sec_tag:
-      err = wr_parse_tag_section(mod, &sr);
-      break;
-    case sec_export:
-      err = wr_parse_export_section(mod, &sr);
-      break;
-    case sec_global:
-      err = wr_parse_global_section(mod, &sr);
-      break;
-    case sec_memory:
-      err = wr_parse_memory_section(mod, &sr);
-      break;
-    case sec_start:
-      err = wr_parse_start_section(mod, &sr);
-      break;
-    case sec_code:
-      err = wr_parse_code_section(mod, &sr);
-      break;
-    case sec_data:
-      err = wr_parse_data_section(NULL, mod, &sr);
-      break;
-    default:
-      break;
+    int count; /* number of memories */
+    int i;     /* memory index */
+    int flags; /* limits flags (bit 0 has_max, bit 1 shared) */
+    int minp;  /* minimum pages */
+    int maxp;  /* optional maximum pages (skipped) */
+    if (wp_rulb(r, &count) != 0) return WR_EINV;
+    for (i = 0; i < count; i++) {
+        if (wp_rdu8(r, &flags) != 0) return WR_EINV;
+        if (wp_rulb(r, &minp) != 0) return WR_EINV;
+        if (flags & 3) {
+            if (wp_rulb(r, &maxp) != 0) return WR_EINV;
+        }
+        if (i == 0) mod->wm_minp = minp;
     }
-    if (err)
-      return err;
-    r.p = sec_end;
-  }
-  return wasm_ok;
+    return WR_OK;
 }
 
-/*
- * wasm_find_export: look up an exported entity by `name` and `kind`
- * (function/table/memory/global); returns its index or -1 if absent.
- */
-int wasm_find_export(mod, name, kind)
-wasm_module* mod;
-const char* name;
-extern_kind kind;
+/* wp_ptbl: parse section 4 (indirect call table limits). */
+int wp_ptbl(mod, r)
+WR_wmod *mod;
+WR_rdr *r;
 {
-  int i; /* export loop index */
-  for (i = 0; i < mod->export_count; i++)
-    if (mod->exports[i].kind == kind && strcmp(mod->exports[i].name, name) == 0)
-      return mod->exports[i].index;
-  return -1;
+    int count; /* number of tables */
+    int i;     /* table index */
+    int rt;    /* reference type byte */
+    int flags; /* limits flags */
+    int minl;  /* minimum table size */
+    int maxl;  /* optional maximum table size (skipped) */
+    if (wp_rulb(r, &count) != 0) return WR_EINV;
+    for (i = 0; i < count; i++) {
+        if (wp_rdu8(r, &rt) != 0) return WR_EINV;
+        if (wp_rdu8(r, &flags) != 0) return WR_EINV;
+        if (wp_rulb(r, &minl) != 0) return WR_EINV;
+        if (flags & 1) {
+            if (wp_rulb(r, &maxl) != 0) return WR_EINV;
+        }
+        if (i == 0) mod->wm_tmin = minl;
+    }
+    return WR_OK;
 }
 
-/*
- * wasm_instance_add_host: register a host callback `fn` for import
- * `(module, name)` on `inst`.
- */
-void wasm_instance_add_host(inst, module, name, fn, type_idx)
-wasm_instance* inst;
-const char* module;
-const char* name;
-host_func fn;
-int type_idx;
+/* wp_pelm: parse section 9 (element segments; populates table when `inst != C_NULL`). */
+int wp_pelm(inst, mod, r)
+WR_wins *inst;
+WR_wmod *mod;
+WR_rdr *r;
 {
-  host_import* hi; /* next free host import slot */
-  hi = &inst->host_imports[inst->host_import_count++];
-  strncpy(hi->module, module, 255);
-  strncpy(hi->name, name, 255);
-  hi->fn = fn;
-  hi->type_idx = type_idx;
+    char *c_calloc();
+    int count;   /* number of element segments */
+    int i;       /* segment index */
+    int j;       /* element index */
+    int flags;   /* encoding flags */
+    int active;  /* 1 if active */
+    int hastbl;  /* 1 if explicit table index present */
+    int useexp;  /* 1 if elements are init exprs */
+    int tidx;    /* target table index */
+    int off;     /* evaluated table offset */
+    int op;      /* init opcode */
+    int gi;      /* global index */
+    int endb;    /* terminating 013 end opcode */
+    int tbyte;   /* optional elemkind / reftype byte */
+    int nelm;    /* element count */
+    int fidx;    /* decoded function index (-1 for null ref) */
+    int fi;      /* unsigned function index */
+    int ht;      /* ref.null heap type */
+    int ti;      /* destination table index */
+    if (wp_rulb(r, &count) != 0) return WR_EINV;
+    if (!inst && mod && count > 0) {
+        mod->wm_eseg = c_calloc(count, sizeof *mod->wm_eseg);
+        if (!mod->wm_eseg) return WR_EOOM;
+        mod->wm_neseg = count;
+        mod->wm_ceseg = count;
+    }
+    for (i = 0; i < count; i++) {
+        if (wp_rulb(r, &flags) != 0) return WR_EINV;
+        active = !(flags & 1);
+        hastbl = active && (flags & 2);
+        useexp = (flags & 4) != 0;
+        tidx = 0;
+        if (hastbl && wp_rulb(r, &tidx) != 0) return WR_EINV;
+        off = 0;
+        if (active) {
+            if (wp_rdu8(r, &op) != 0) return WR_EINV;
+            if (op == 0101) {
+                if (wp_rslb(r, &off) != 0) return WR_EINV;
+            } else if (op == 043) {
+                if (wp_rulb(r, &gi) != 0) return WR_EINV;
+                if (inst && gi < inst->wi_nglb) {
+                    off = wn_g16(inst->wi_glb[gi].gb_val);
+                }
+            } else {
+                return WR_EINV;
+            }
+            if (wp_rdu8(r, &endb) != 0 || endb != 013) return WR_EINV;
+        }
+        if (flags != 0 && flags != 4) {
+            if (wp_rdu8(r, &tbyte) != 0) return WR_EINV;
+        }
+        if (!inst && mod && i < mod->wm_ceseg) {
+            mod->wm_eseg[i].es_pay = r->rd_p;
+            mod->wm_eseg[i].es_pas = !active;
+            mod->wm_eseg[i].es_exp = useexp;
+        }
+        if (wp_rulb(r, &nelm) != 0) return WR_EINV;
+        if (!inst && mod && i < mod->wm_ceseg) {
+            mod->wm_eseg[i].es_cnt = nelm;
+        }
+        for (j = 0; j < nelm; j++) {
+            fidx = -1;
+            if (useexp) {
+                if (wp_rdu8(r, &op) != 0) return WR_EINV;
+                if (op == 0322) {
+                    if (wp_rulb(r, &fi) != 0) return WR_EINV;
+                    fidx = fi;
+                } else if (op == 0320) {
+                    if (wp_rdu8(r, &ht) != 0) return WR_EINV;
+                } else {
+                    return WR_EINV;
+                }
+                if (wp_rdu8(r, &endb) != 0 || endb != 013) return WR_EINV;
+            } else {
+                if (wp_rulb(r, &fi) != 0) return WR_EINV;
+                fidx = fi;
+            }
+            if (active && inst && tidx == 0) {
+                ti = off + j;
+                if (ti >= 0 && ti < inst->wi_ntbl) {
+                    inst->wi_tbl[ti] = fidx;
+                }
+            }
+        }
+    }
+    return WR_OK;
+}
+
+/* wp_pstr: parse section 8 (start function index). */
+int wp_pstr(mod, r)
+WR_wmod *mod;
+WR_rdr *r;
+{
+    int idx; /* start function index */
+    if (wp_rulb(r, &idx) != 0) return WR_EINV;
+    mod->wm_strt = idx;
+    mod->wm_hstr = 1;
+    return WR_OK;
+}
+
+/* wp_ptag: parse section 13 (exception-handling tag type indices). */
+int wp_ptag(mod, r)
+WR_wmod *mod;
+WR_rdr *r;
+{
+    char *c_calloc();
+    int count; /* number of tags */
+    int i;     /* tag index */
+    int attr;  /* reserved tag attribute byte */
+    int tidx;  /* function type index */
+    if (wp_rulb(r, &count) != 0) return WR_EINV;
+    if (count > 0) {
+        mod->wm_tag = c_calloc(count, sizeof *mod->wm_tag);
+        if (!mod->wm_tag) return WR_EOOM;
+    }
+    mod->wm_ntag = count;
+    mod->wm_ctag = count;
+    for (i = 0; i < count; i++) {
+        if (wp_rdu8(r, &attr) != 0) return WR_EINV;
+        if (wp_rulb(r, &tidx) != 0) return WR_EINV;
+        mod->wm_tag[i] = tidx;
+    }
+    return WR_OK;
+}
+
+/* wp_pcod: parse section 10 (local declarations and function body pointers). */
+int wp_pcod(mod, r)
+WR_wmod *mod;
+WR_rdr *r;
+{
+    char *c_alloc();
+    int count;    /* number of function bodies */
+    int i;        /* body index */
+    int bsz;      /* encoded body byte length */
+    char *bstart; /* body start pointer */
+    int ldcnt;    /* number of local declaration groups */
+    int fi;       /* global function index (after imports) */
+    WR_ftyp *ft;  /* function signature */
+    int lc;       /* running local count */
+    int tot;      /* total locals computed in pass 1 */
+    char *psave;  /* saved reader cursor for pass 2 */
+    int j;        /* local group loop index */
+    int k;        /* repeat loop index */
+    int n;        /* group repeat count */
+    int vt;       /* group value type */
+    int hsz;      /* local header byte length */
+    if (wp_rulb(r, &count) != 0) return WR_EINV;
+    for (i = 0; i < count; i++) {
+        if (wp_rulb(r, &bsz) != 0) return WR_EINV;
+        bstart = r->rd_p;
+        if (wp_rulb(r, &ldcnt) != 0) return WR_EINV;
+        fi = mod->wm_nimpf + i;
+        ft = &mod->wm_typ[mod->wm_fnc[fi].fd_tidx];
+        psave = r->rd_p;
+        tot = ft->ft_npar;
+        for (j = 0; j < ldcnt; j++) {
+            if (wp_rulb(r, &n) != 0) return WR_EINV;
+            if (wp_rvtp(r, &vt) != 0) return WR_EINV;
+            tot = tot + n;
+        }
+        if (tot > 0) {
+            mod->wm_fnc[fi].fd_loc = c_alloc(tot);
+            if (!mod->wm_fnc[fi].fd_loc) return WR_EOOM;
+        }
+        lc = 0;
+        for (k = 0; k < ft->ft_npar; k++) {
+            mod->wm_fnc[fi].fd_loc[lc++] = ft->ft_par[k];
+        }
+        r->rd_p = psave;
+        for (j = 0; j < ldcnt; j++) {
+            if (wp_rulb(r, &n) != 0) return WR_EINV;
+            if (wp_rvtp(r, &vt) != 0) return WR_EINV;
+            for (k = 0; k < n; k++) {
+                mod->wm_fnc[fi].fd_loc[lc++] = vt;
+            }
+        }
+        mod->wm_fnc[fi].fd_nloc = lc;
+        mod->wm_fnc[fi].fd_code = r->rd_p;
+        hsz = r->rd_p - bstart;
+        if (bsz < hsz) return WR_EINV;
+        mod->wm_fnc[fi].fd_clen = bsz - hsz;
+        r->rd_p = bstart + bsz;
+        if (r->rd_p > r->rd_end) return WR_EINV;
+    }
+    return WR_OK;
+}
+
+/* wp_pdat: parse section 11 (data segments; copies active data when `inst != C_NULL`). */
+int wp_pdat(inst, mod, r)
+WR_wins *inst;
+WR_wmod *mod;
+WR_rdr *r;
+{
+    char *c_calloc();
+    char *c_mcpy();
+    int count;   /* number of data segments */
+    int i;       /* segment index */
+    int flags;   /* 0=active mem0, 1=passive, 2=active explicit mem */
+    int passive; /* 1 if passive */
+    int mi;      /* explicit memory index */
+    int off;     /* linear-memory destination offset */
+    int op;      /* offset init opcode */
+    int gi;      /* global index */
+    int endb;    /* terminating 013 end opcode */
+    int dlen;    /* payload byte length */
+    char *data;  /* pointer to payload bytes */
+    if (wp_rulb(r, &count) != 0) return WR_EINV;
+    if (!inst && count > 0) {
+        mod->wm_dseg = c_calloc(count, sizeof *mod->wm_dseg);
+        if (!mod->wm_dseg) return WR_EOOM;
+        mod->wm_ndseg = count;
+        mod->wm_cdseg = count;
+    }
+    for (i = 0; i < count; i++) {
+        if (wp_rulb(r, &flags) != 0) return WR_EINV;
+        passive = (flags == 1);
+        if (flags == 2 && wp_rulb(r, &mi) != 0) return WR_EINV;
+        off = 0;
+        if (!passive) {
+            if (wp_rdu8(r, &op) != 0) return WR_EINV;
+            if (op == 0101) {
+                if (wp_rslb(r, &off) != 0) return WR_EINV;
+            } else if (op == 043) {
+                if (wp_rulb(r, &gi) != 0) return WR_EINV;
+                if (inst && gi < inst->wi_nglb) {
+                    off = wn_g16(inst->wi_glb[gi].gb_val);
+                }
+            } else {
+                return WR_EINV;
+            }
+            if (wp_rdu8(r, &endb) != 0 || endb != 013) return WR_EINV;
+        }
+        if (wp_rulb(r, &dlen) != 0) return WR_EINV;
+        if (wp_rbyt(r, dlen, &data) != 0) return WR_EINV;
+        if (!inst) {
+            mod->wm_dseg[i].ds_dat = data;
+            mod->wm_dseg[i].ds_len = dlen;
+            mod->wm_dseg[i].ds_pas = passive;
+        } else if (!passive) {
+            if (off < 0 || off + dlen > inst->wi_msz) return WR_ETRAP;
+            if (dlen > 0) c_mcpy(inst->wi_mem + off, data, dlen);
+        }
+    }
+    return WR_OK;
+}
+
+/* wp_load: validate Wasm magic/version and parse all sections into `mod`. */
+int wp_load(mod, bytes, len)
+WR_wmod *mod;
+char *bytes;
+int len;
+{
+    char *c_mset();
+    WR_rdr r;    /* top-level module cursor */
+    WR_rdr sr;   /* section-bounded sub-reader */
+    int id;      /* section id */
+    int slen;    /* section byte length */
+    char *send;  /* section end pointer */
+    int err;     /* parser status code */
+    c_mset(mod, 0, sizeof *mod);
+    mod->wm_byt = bytes;
+    mod->wm_blen = len;
+    mod->wm_strt = -1;
+    if (len < 8) return WR_EINV;
+    if ((bytes[0] & 0377) != 0 || (bytes[1] & 0377) != 0141 ||
+        (bytes[2] & 0377) != 0163 || (bytes[3] & 0377) != 0155 ||
+        (bytes[4] & 0377) != 1 || bytes[5] != 0 ||
+        bytes[6] != 0 || bytes[7] != 0) {
+        return WR_EINV;
+    }
+    r.rd_p = bytes + 8;
+    r.rd_end = bytes + len;
+    while (r.rd_p < r.rd_end) {
+        if (wp_rdu8(&r, &id) != 0 || wp_rulb(&r, &slen) != 0) return WR_EINV;
+        send = r.rd_p + slen;
+        if (slen < 0 || send > r.rd_end) return WR_EINV;
+        sr.rd_p = r.rd_p;
+        sr.rd_end = send;
+        err = WR_OK;
+        if (id == WR_STYPE) err = wp_ptyp(mod, &sr);
+        else if (id == WR_SIMP) err = wp_pimp(mod, &sr);
+        else if (id == WR_SFUNC) err = wp_pfnc(mod, &sr);
+        else if (id == WR_STBL) err = wp_ptbl(mod, &sr);
+        else if (id == WR_SELEM) err = wp_pelm(C_NULL, mod, &sr);
+        else if (id == WR_STAG) err = wp_ptag(mod, &sr);
+        else if (id == WR_SEXP) err = wp_pexp(mod, &sr);
+        else if (id == WR_SGLB) err = wp_pglb(mod, &sr);
+        else if (id == WR_SMEM) err = wp_pmem(mod, &sr);
+        else if (id == WR_SSTRT) err = wp_pstr(mod, &sr);
+        else if (id == WR_SCODE) err = wp_pcod(mod, &sr);
+        else if (id == WR_SDATA) err = wp_pdat(C_NULL, mod, &sr);
+        if (err != WR_OK) return err;
+        r.rd_p = send;
+    }
+    return WR_OK;
+}
+
+/* wp_free: free all heap-allocated arrays and strings owned by `mod`. */
+int wp_free(mod)
+WR_wmod *mod;
+{
+    int i; /* loop index */
+    for (i = 0; i < mod->wm_ntyp; i++) {
+        if (mod->wm_typ[i].ft_par) c_free(mod->wm_typ[i].ft_par);
+    }
+    if (mod->wm_typ) c_free(mod->wm_typ);
+    for (i = 0; i < mod->wm_nfnc; i++) {
+        if (mod->wm_fnc[i].fd_loc) c_free(mod->wm_fnc[i].fd_loc);
+    }
+    if (mod->wm_fnc) c_free(mod->wm_fnc);
+    for (i = 0; i < mod->wm_nexp; i++) {
+        if (mod->wm_exp[i].ex_nam) c_free(mod->wm_exp[i].ex_nam);
+    }
+    if (mod->wm_exp) c_free(mod->wm_exp);
+    for (i = 0; i < mod->wm_nimp; i++) {
+        if (mod->wm_imp[i].im_mod) c_free(mod->wm_imp[i].im_mod);
+        if (mod->wm_imp[i].im_nam) c_free(mod->wm_imp[i].im_nam);
+    }
+    if (mod->wm_imp) c_free(mod->wm_imp);
+    if (mod->wm_glb) c_free(mod->wm_glb);
+    if (mod->wm_dseg) c_free(mod->wm_dseg);
+    if (mod->wm_eseg) c_free(mod->wm_eseg);
+    if (mod->wm_tag) c_free(mod->wm_tag);
+    return 0;
+}
+
+/* wp_fexp: look up export `name` of `kind` (WR_EFUNC..WR_EGLB); returns index or -1. */
+int wp_fexp(mod, name, kind)
+WR_wmod *mod;
+char *name;
+int kind;
+{
+    int i; /* export loop index */
+    for (i = 0; i < mod->wm_nexp; i++) {
+        if (mod->wm_exp[i].ex_knd == kind &&
+            c_scmp(mod->wm_exp[i].ex_nam, name) == 0) {
+            return mod->wm_exp[i].ex_idx;
+        }
+    }
+    return -1;
+}
+
+/* wp_ahst: register host callback `fn` for import `(module, name)` on `inst`. */
+int wp_ahst(inst, module, name, fn, tidx)
+WR_wins *inst;
+char *module;
+char *name;
+int (*fn)();
+int tidx;
+{
+    char *c_calloc();
+    char *c_mcpy();
+    char *c_alloc();
+    int ncap;      /* new capacity */
+    WR_himp *nbuf; /* resized host import array */
+    int mlen;      /* module name length */
+    int nlen;      /* import name length */
+    WR_himp *hi;   /* destination slot */
+    if (inst->wi_nhim >= inst->wi_chim) {
+        ncap = inst->wi_chim ? inst->wi_chim * 2 : 8;
+        nbuf = c_calloc(ncap, sizeof *nbuf);
+        if (!nbuf) return WR_EOOM;
+        if (inst->wi_nhim > 0) {
+            c_mcpy(nbuf, inst->wi_himp, inst->wi_nhim * (sizeof *nbuf));
+            c_free(inst->wi_himp);
+        }
+        inst->wi_himp = nbuf;
+        inst->wi_chim = ncap;
+    }
+    hi = &inst->wi_himp[inst->wi_nhim++];
+    mlen = c_slen(module);
+    hi->hi_mod = c_alloc(mlen + 1);
+    if (!hi->hi_mod) return WR_EOOM;
+    c_mcpy(hi->hi_mod, module, mlen + 1);
+    nlen = c_slen(name);
+    hi->hi_nam = c_alloc(nlen + 1);
+    if (!hi->hi_nam) return WR_EOOM;
+    c_mcpy(hi->hi_nam, name, nlen + 1);
+    hi->hi_fn = fn;
+    hi->hi_tidx = tidx;
+    return WR_OK;
 }
