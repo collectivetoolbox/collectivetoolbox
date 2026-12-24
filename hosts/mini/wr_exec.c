@@ -293,6 +293,30 @@ WR_frm *f;
             if (t4 == WR_ETHRW) goto do_throw;
             if (t4 != WR_OK) return t4;
             for (i = 0; i < cft->ft_nres; i++) we_push(f, &cres[i]);
+        } else if (op == 022 || op == 023) { /* return_call / return_call_indirect */
+            if (op == 022) {
+                if (wp_rulb(&r, &t2) != 0) return WR_ETRAP;
+            } else {
+                if (wp_rulb(&r, &t2) != 0 || wp_rulb(&r, &t3) != 0) return WR_ETRAP;
+                if (we_pop(f, &a) != WR_OK) return WR_ETRAP;
+                t3 = wn_g16(a.vl_b);
+                if (t3 < 0 || t3 >= inst->wi_ntbl) return WR_ETRAP;
+                t2 = inst->wi_tbl[t3];
+                if (t2 < 0 || t2 >= mod->wm_nfnc) return WR_ETRAP;
+            }
+            if (t2 < 0 || t2 >= mod->wm_nfnc) return WR_ETRAP;
+            cfn = &mod->wm_fnc[t2];
+            cft = &mod->wm_typ[cfn->fd_tidx];
+            for (i = cft->ft_npar - 1; i >= 0; i--) {
+                if (we_pop(f, &cargs[i]) != WR_OK) return WR_ETRAP;
+            }
+            t4 = we_exec(inst, t2, cargs, cft->ft_npar, cres, cft->ft_nres);
+            if (t4 == WR_ETHRW) goto do_throw;
+            if (t4 != WR_OK) return t4;
+            for (i = 0; i < res_c && i < cft->ft_nres; i++) {
+                c_mcpy(&results[i], &cres[i], sizeof *results);
+            }
+            return WR_OK;
         } else if (op == 006) { /* try */
             if (wp_rslb(&r, &t1) != 0) return WR_ETRAP;
             wx_btin(mod, t1, &t2, &t3);

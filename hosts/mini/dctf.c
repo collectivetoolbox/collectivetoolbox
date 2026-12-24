@@ -392,26 +392,42 @@ int n;
     return 0;
 }
 
+/* bb_au32: append 4-byte little-endian integer `v` (16-bit safe on PDP-11, 32-bit on GCC). */
 int bb_au32(b, v)
 bytebuf_t *b;
 int v;
 {
-    char tmp[4];
+    char tmp[4]; /* output byte buffer */
+    int sz;      /* native int byte width (no #ifdef) */
+    sz = sizeof sz;
     tmp[0] = v & 0377;
     tmp[1] = (v >> 8) & 0377;
-    tmp[2] = 0;
-    tmp[3] = 0;
+    if (sz >= 4) {
+        tmp[2] = (v >> 16) & 0377;
+        tmp[3] = (v >> 24) & 0377;
+    } else {
+        tmp[2] = 0;
+        tmp[3] = 0;
+    }
     return bb_app(b, tmp, 4);
 }
 
+/* bb_auleb: append unsigned LEB128 integer `v` (16-bit safe on PDP-11, 31-bit safe on GCC). */
 int bb_auleb(b, v)
 bytebuf_t *b;
 int v;
 {
-    int byte;
+    int byte; /* 7-bit payload + continuation bit */
+    int mask; /* logical right-shift mask for sizeof(int) (no #ifdef) */
+    int sz;   /* native int byte width */
+    sz = sizeof sz;
+    mask = 0777;
+    if (sz >= 4) {
+        mask = (mask << 16) | ((0377 << 8) | 0377);
+    }
     do {
         byte = v & 0177;
-        v = (v >> 7) & 0777;
+        v = (v >> 7) & mask;
         if (v != 0) byte = byte | 0200;
         if (bb_push(b, byte) != 0) return -1;
     } while (v != 0);
