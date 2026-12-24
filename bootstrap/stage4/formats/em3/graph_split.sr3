@@ -217,15 +217,17 @@ v/l/em3RoutineMod/rwMods em3RewriteEnv/env l/em3RoutineMod/ms
             else bufPush /out /m.
     bufFreeze /out.
 
+: Rewrites an optional [`em3Type`].
+v/option/em3Type/rwOptType em3RewriteEnv/env option/em3Type/ot
+    match /ot
+        case none: option/em3Type:none.
+        case some em3Type/t: option/em3Type:some rwType /env /t.
+
 : Rewrites a scoped reference `Base::Member` to `[atom_dc]` IDs.
 : @dc l8590099538
 v/em3ScopedRef/rwScoped em3RewriteEnv/env em3ScopedRef/sr
     structNew em3ScopedRef:
-        baseType:
-            match field /sr baseType:
-                case none: option/em3Type:none.
-                case some em3Type/t:
-                    option/em3Type:some rwType /env /t.
+        baseType: rwOptType /env field /sr baseType:
         baseSym: rwTopSym /env field /sr baseSym:
         baseIsSuper: field /sr baseIsSuper:
         member: rwMemberSym /env field /sr member:
@@ -344,17 +346,12 @@ pub v/em3Expr/rwExpr em3RewriteEnv/env em3Expr/e
                         rhsBox: rwExprBox /env field /ad rhsBox:
                     }.
             case bind em3BindData/bd:
-                immu option/em3Type/bt
-                    match field /bd ty:
-                        case none: option/em3Type:none.
-                        case some em3Type/t:
-                            option/em3Type:some rwType /env /t.
                 em3ExprKind:bind
                     structNew em3BindData:
                         isMut: field /bd isMut:
                         isShadow: field /bd isShadow:
                         mode: field /bd mode:
-                        ty: /bt
+                        ty: rwOptType /env field /bd ty:
                         name: field /bd name:
                         initBox: rwExprBox /env field /bd initBox:
                     }.
@@ -444,14 +441,9 @@ pub v/em3Expr/rwExpr em3RewriteEnv/env em3Expr/e
                         catches: bufFreeze /cs
                     }.
             case listLit em3ListData/ll:
-                immu option/em3Type/et
-                    match field /ll elemType:
-                        case none: option/em3Type:none.
-                        case some em3Type/t:
-                            option/em3Type:some rwType /env /t.
                 em3ExprKind:listLit
                     structNew em3ListData:
-                        elemType: /et
+                        elemType: rwOptType /env field /ll elemType:
                         elems: rwExprBox /env field /ll elems:
                     }.
             case mapLit em3MapData/ml:
@@ -465,18 +457,8 @@ pub v/em3Expr/rwExpr em3RewriteEnv/env em3Expr/e
                         }.
                 em3ExprKind:mapLit
                     structNew em3MapData:
-                        keyType:
-                            match field /ml keyType:
-                                case none: option/em3Type:none.
-                                case some em3Type/t:
-                                    option/em3Type:some
-                                        rwType /env /t.
-                        valType:
-                            match field /ml valType:
-                                case none: option/em3Type:none.
-                                case some em3Type/t:
-                                    option/em3Type:some
-                                        rwType /env /t.
+                        keyType: rwOptType /env field /ml keyType:
+                        valType: rwOptType /env field /ml valType:
                         entries: bufFreeze /es
                     }.
             case tupleLit l/em3Expr/ts:
@@ -484,30 +466,15 @@ pub v/em3Expr/rwExpr em3RewriteEnv/env em3Expr/e
             case optSome em3OptSomeData/os:
                 em3ExprKind:optSome
                     structNew em3OptSomeData:
-                        elemType:
-                            match field /os elemType:
-                                case none: option/em3Type:none.
-                                case some em3Type/t:
-                                    option/em3Type:some
-                                        rwType /env /t.
+                        elemType: rwOptType /env field /os elemType:
                         valBox: rwExprBox /env field /os valBox:
                     }.
             case resCtor em3ResultCtorData/rc:
                 em3ExprKind:resCtor
                     structNew em3ResultCtorData:
                         isErr: field /rc isErr:
-                        okType:
-                            match field /rc okType:
-                                case none: option/em3Type:none.
-                                case some em3Type/t:
-                                    option/em3Type:some
-                                        rwType /env /t.
-                        errType:
-                            match field /rc errType:
-                                case none: option/em3Type:none.
-                                case some em3Type/t:
-                                    option/em3Type:some
-                                        rwType /env /t.
+                        okType: rwOptType /env field /rc okType:
+                        errType: rwOptType /env field /rc errType:
                         valBox: rwExprBox /env field /rc valBox:
                     }.
             case interp em3InterpData/ip:

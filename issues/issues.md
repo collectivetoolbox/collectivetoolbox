@@ -230,8 +230,6 @@ Candidates Ranked by Likelihood:
 
 - :Zone.Identifier I'm looking at from Windows is basically an INI file but uses CRLF between lines, and after the last line there's no CRLF, but there is a null byte.
 
-- Remove unused cooldown & supply-chain dependencies? Rust 100 will provide cooldown when it is available.
-
 - ctoolbox on Mac OS X Public Beta doesn't have a solid entropy source at the moment
 
 - Make source code & dependency source code bundles an installation option

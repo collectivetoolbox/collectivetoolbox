@@ -578,6 +578,7 @@ v/l/s/em3CoreErrNames
         "capabilityDenied"
     }.
 
+: Emits the synthesized `__Em3CoreError` prelude declaration list.
 : @dc l8590107631
 pub v/l/srTopDecl/emitEm3PreludeDecls
     let buf/srEnumVarDecl/vs bufNew srEnumVarDecl: u64:13.

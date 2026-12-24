@@ -24,7 +24,6 @@
 : `[spelled] docblock ... enddoc`, `[spelled] filedoc ... enddoc`)
 : helpers for `std/formats/stager/lint`.
 ns std/formats/stager/lint_em3.
-use std/formats/em3/chars: asciiLowerByte }.
 
 : Active spoken-comment state: not inside a spoken comment.
 : @dc l8590064440
@@ -105,9 +104,17 @@ v/b/startsWithCiAscii l/dc/chars l/u8/prefix
                                 : checked immediately above.
                                 immu u8/cb
                                     unwrapOr conv u8: /cu } u8:0.
-                                eq
-                                    asciiLowerByte /cb
-                                    asciiLowerByte /nb.
+                                immu u8/lc
+                                    if and ge /cb u8:65 } le /cb u8:90
+                                        wrapAdd /cb u8:32.
+                                    else
+                                        /cb.
+                                immu u8/ln
+                                    if and ge /nb u8:65 } le /nb u8:90
+                                        wrapAdd /nb u8:32.
+                                    else
+                                        /nb.
+                                eq /lc /ln.
         if not /ok } return false.
         set /i wrapAdd /i u64:1.
     true.

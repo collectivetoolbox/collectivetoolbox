@@ -898,6 +898,7 @@ v/sTokStepRes/scanCmpOp dcs/src sCur/c0 u128/u0 u128/u1 u128/u2 b/sp
         return okTok /src /c0 /p2 sTokKind:bitNot } /sp /ls.
     errTok /c0 /p1 em3DiagKind:unexpectedCharacter.
 
+: Delegates operator and delimiter scanning to [`scanDelimOp`].
 : @dc l8590107634
 v/sTokStepRes/scanOperatorTok dcs/src sCur/c0 u128/u0 u128/u1 u128/u2
         b/sp b/ls

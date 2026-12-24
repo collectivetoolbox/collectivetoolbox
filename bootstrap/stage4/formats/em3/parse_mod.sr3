@@ -68,6 +68,7 @@ struct pItemStep:
     : @dc l8590099748
     u64/pos.
 
+: Fallible result of parsing one module item.
 : @dc l8590098830
 enum pItemRes:
     : @dc l8590099750
@@ -83,6 +84,7 @@ struct pFnStep:
     : @dc l8590099753
     u64/pos.
 
+: Fallible result of parsing a `fn` declaration.
 : @dc l8590098832
 enum pFnRes:
     : @dc l8590099755
@@ -98,6 +100,7 @@ struct pPathStep:
     : @dc l8590099758
     u64/pos.
 
+: Fallible result of parsing a slash-separated module path.
 : @dc l8590098834
 enum pPathRes:
     : @dc l8590099760
@@ -140,6 +143,7 @@ struct declMetaStep:
     : @dc l8590099765
     u64/pos.
 
+: Scans leading outer docblocks and `@dc` annotations before an item.
 : @dc l8590099766
 v/declMetaStep/collectDeclMeta l/sTok/toks u64/pos
     let u64/p /pos.
@@ -914,6 +918,8 @@ v/pItemRes/parseTestBlockDecl l/sTok/toks u64/pos em3Span/sp
                     em3DiagKind:unclosedDelimiter
                     field tokAt /toks /p } span:.
 
+: Dispatches `brand`, `opaque`, `alias`, `impl`, `const`, `test`, or
+: top-level statement declarations.
 : @dc l8590099771
 v/pItemRes/parseOtherDecl l/sTok/toks u64/pos b/isPub option/dc/dcId
         option/dcs/doc em3Span/sp
