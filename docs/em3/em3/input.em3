@@ -1203,6 +1203,7 @@ let $talonWordCases = [
     string casecamel foo bar par strend,
     string casepasc foo bar par strend,
     string lit cap lit par strend,
+    string encoding spelled caps uniform tango foxtrot par dash 8 endspelled ok strend,
     caseunder("foo", "bar").capfirst()
 ];
 
