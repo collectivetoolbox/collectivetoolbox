@@ -281,6 +281,14 @@ typedef struct {
   int local_count;
 } exec_frame;
 
+/* Extended opcode and bytecode-scanner helpers implemented in wr_ext.c / wr_simd.c. */
 wasm_err wr_exec_simd(wasm_instance* inst, reader* r, exec_frame* frame);
+wasm_err wr_exec_fc(wasm_instance* inst, reader* r, exec_frame* frame);
+wasm_err wr_exec_fe(wasm_instance* inst, reader* r, exec_frame* frame);
+int wr_skip_imm(reader* r, uint8_t op);
+int wr_scan_to_end_or_else(reader* r, int* found_else);
+int wr_scan_n_ends(reader* r, int n);
+int wr_scan_to_catch(reader* r, uint32_t* tag_out);
+void wr_block_type_info(wasm_module* mod, int32_t bt, int* pc, int* rc);
 
 #endif /* WASMRT_H */

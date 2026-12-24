@@ -606,3 +606,106 @@ wasm_err wr_parse_data_section(wasm_instance* inst, wasm_module* mod,
   return wasm_ok;
 }
 
+
+/*
+ * wasm_module_load: validate magic/version header and parse all sections of a
+ * binary Wasm module buffer into `mod`.
+ */
+wasm_err wasm_module_load(wasm_module* mod, const uint8_t* bytes, size_t len) {
+  memset(mod, 0, sizeof(*mod));
+  mod->bytes = bytes;
+  mod->bytes_len = len;
+  mod->start_func = -1;
+
+  reader r = {bytes, bytes + len};
+  uint32_t magic, version;
+  if (r.p + 8 > r.end)
+    return wasm_err_invalid;
+  memcpy(&magic, r.p, 4);
+  r.p += 4;
+  memcpy(&version, r.p, 4);
+  r.p += 4;
+  if (magic != WASM_MAGIC || version != WASM_VERSION)
+    return wasm_err_invalid;
+
+  while (r.p < r.end) {
+    uint8_t id;
+    uint32_t sec_len;
+    if (wr_rd_u8(&r, &id) || wr_rd_u32_leb(&r, &sec_len))
+      return wasm_err_invalid;
+    const uint8_t* sec_end = r.p + sec_len;
+    if (sec_end > r.end)
+      return wasm_err_invalid;
+    reader sr = {r.p, sec_end};
+
+    wasm_err err = wasm_ok;
+    switch (id) {
+    case sec_type:
+      err = wr_parse_type_section(mod, &sr);
+      break;
+    case sec_import:
+      err = wr_parse_import_section(mod, &sr);
+      break;
+    case sec_function:
+      err = wr_parse_function_section(mod, &sr);
+      break;
+    case sec_table:
+      err = wr_parse_table_section(mod, &sr);
+      break;
+    case sec_element:
+      err = wr_parse_element_section(NULL, mod, &sr);
+      break;
+    case sec_tag:
+      err = wr_parse_tag_section(mod, &sr);
+      break;
+    case sec_export:
+      err = wr_parse_export_section(mod, &sr);
+      break;
+    case sec_global:
+      err = wr_parse_global_section(mod, &sr);
+      break;
+    case sec_memory:
+      err = wr_parse_memory_section(mod, &sr);
+      break;
+    case sec_start:
+      err = wr_parse_start_section(mod, &sr);
+      break;
+    case sec_code:
+      err = wr_parse_code_section(mod, &sr);
+      break;
+    case sec_data:
+      err = wr_parse_data_section(NULL, mod, &sr);
+      break;
+    default:
+      break;
+    }
+    if (err)
+      return err;
+    r.p = sec_end;
+  }
+  return wasm_ok;
+}
+
+/*
+ * wasm_find_export: look up an exported entity by `name` and `kind`
+ * (function/table/memory/global); returns its index or -1 if absent.
+ */
+int wasm_find_export(wasm_module* mod, const char* name, extern_kind kind) {
+  for (int i = 0; i < mod->export_count; i++)
+    if (mod->exports[i].kind == kind && strcmp(mod->exports[i].name, name) == 0)
+      return mod->exports[i].index;
+  return -1;
+}
+
+/*
+ * wasm_instance_add_host: register a host callback `fn` for import
+ * `(module, name)` on `inst`.
+ */
+void wasm_instance_add_host(wasm_instance* inst, const char* module,
+                            const char* name, host_func fn, int type_idx) {
+  host_import* hi = &inst->host_imports[inst->host_import_count++];
+  strncpy(hi->module, module, 255);
+  strncpy(hi->name, name, 255);
+  hi->fn = fn;
+  hi->type_idx = type_idx;
+}

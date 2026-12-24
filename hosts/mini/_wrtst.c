@@ -34,15 +34,27 @@
  *     end
  */
 
-static int yld_seen;
-static int yld_val;
+/*
+ * Shared test state inspected after wr_call() returns:
+ *   yld_seen - number of times the host yield callback was invoked
+ *   yld_val  - 16-bit little-endian value read from guest linear memory[0..1]
+ */
+int yld_seen;
+int yld_val;
 
-static int test_yld(in)
+/*
+ * test_yld (test_yield_callback):
+ * Invoked when the guest Wasm module executes `call 0`
+ * (`env.__ctb_capability_yield`). Verifies the guest's store of 1234 at
+ * linear memory offset 0, and writes 100 (little-endian i32) to offset 4
+ * for the guest to read back.
+ */
+int test_yld(in)
 wr_inst_t *in;
 {
-  char *mem;
-  int lo;
-  int hi;
+  char *mem; /* pointer to guest linear memory base */
+  int lo;    /* low byte of 16-bit value at mem[0] */
+  int hi;    /* high byte of 16-bit value at mem[1] */
   char *wr_mptr();
 
   yld_seen = yld_seen + 1;
