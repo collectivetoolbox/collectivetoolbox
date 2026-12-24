@@ -30,10 +30,17 @@ if [ "$#" -eq 0 ]; then
     exit 0
 fi
 
-# Re-entrant guard and fast bypass when disabled (CTB_MAX_LINK_JOBS=0) or when
-# invoked as a C/assembly compiler or version/target probe rather than a linker.
+# Re-entrant guard and fast bypass when disabled (CTB_MAX_LINK_JOBS=0), when
+# flock(1) is unavailable, or when invoked as a C/assembly compiler or
+# version/target probe rather than a linker.
 max_link_jobs="${CTB_MAX_LINK_JOBS:-4}"
-if [ "${CTB_LINK_SLOT_HELD:-0}" = "1" ] || [ "$max_link_jobs" = "0" ] || [ "$#" -le 1 ]; then
+case "$max_link_jobs" in
+    ''|*[!0-9]*)
+        max_link_jobs=4
+        ;;
+esac
+
+if [ "${CTB_LINK_SLOT_HELD:-0}" = "1" ] || [ "$max_link_jobs" -le 0 ] || [ "$#" -le 1 ] || ! command -v flock >/dev/null 2>&1; then
     exec "$@"
 fi
 
@@ -45,63 +52,36 @@ for arg in "${@:2}"; do
     esac
 done
 
-exec python3 -c '
-import fcntl
-import os
-import sys
-import time
+lock_dir="${CTB_LINK_LOCK_DIR:-/tmp/ctb-link-slots}"
+mkdir -p -m 777 "$lock_dir" 2>/dev/null || true
+chmod 777 "$lock_dir" 2>/dev/null || true
 
-argv = sys.argv[1:]
-try:
-    max_jobs = int(os.environ.get("CTB_MAX_LINK_JOBS", "4"))
-except ValueError:
-    max_jobs = 4
+try_acquire_any_slot() {
+    local start=$(( $$ % max_link_jobs ))
+    local off idx lock_file
+    for ((off = 0; off < max_link_jobs; off++)); do
+        idx=$(( (start + off) % max_link_jobs ))
+        lock_file="$lock_dir/slot-${idx}.lock"
+        exec 9>>"$lock_file"
+        chmod 666 "$lock_file" 2>/dev/null || true
+        if flock -n 9; then
+            return 0
+        fi
+        exec 9>&-
+    done
+    return 1
+}
 
-if max_jobs <= 0:
-    os.execvp(argv[0], argv)
+if ! try_acquire_any_slot; then
+    queue_file="$lock_dir/queue.lock"
+    exec 8>>"$queue_file"
+    chmod 666 "$queue_file" 2>/dev/null || true
+    flock 8
+    while ! try_acquire_any_slot; do
+        sleep 0.02
+    done
+    exec 8>&-
+fi
 
-lock_dir = os.environ.get("CTB_LINK_LOCK_DIR", "/tmp/ctb-link-slots")
-os.makedirs(lock_dir, mode=0o777, exist_ok=True)
-try:
-    os.chmod(lock_dir, 0o777)
-except OSError:
-    pass
-
-def open_lock(name: str) -> int:
-    path = os.path.join(lock_dir, name)
-    fd = os.open(path, os.O_CREAT | os.O_RDWR, 0o666)
-    try:
-        os.chmod(path, 0o666)
-    except OSError:
-        pass
-    return fd
-
-def try_acquire_any_slot(n: int):
-    start = os.getpid() % n
-    for off in range(n):
-        idx = (start + off) % n
-        fd = open_lock(f"slot-{idx}.lock")
-        try:
-            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            return fd
-        except BlockingIOError:
-            os.close(fd)
-    return None
-
-slot_fd = try_acquire_any_slot(max_jobs)
-if slot_fd is None:
-    queue_fd = open_lock("queue.lock")
-    try:
-        fcntl.flock(queue_fd, fcntl.LOCK_EX)
-        while True:
-            slot_fd = try_acquire_any_slot(max_jobs)
-            if slot_fd is not None:
-                break
-            time.sleep(0.02)
-    finally:
-        os.close(queue_fd)
-
-os.set_inheritable(slot_fd, True)
-os.environ["CTB_LINK_SLOT_HELD"] = "1"
-os.execvp(argv[0], argv)
-' "$@"
+export CTB_LINK_SLOT_HELD=1
+exec "$@"
