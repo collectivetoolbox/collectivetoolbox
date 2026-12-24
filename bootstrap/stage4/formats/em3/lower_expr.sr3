@@ -318,7 +318,8 @@ v/result/srExpr/lowerBlock em3LowerEnv/env l/em3LocalCapInfo/locals
                         immu option/srType/lst
                             match field /bd ty:
                                 case some em3Type/bt:
-                                    option/srType:some lowerEm3Type /bt.
+                                    option/srType:some
+                                        lowerEm3Type /bt.
                                 case none: option/srType:none.
                         immu s/ltn
                             match field /bd ty:
@@ -423,10 +424,8 @@ v/result/srExpr/lowerMethodCall em3LowerEnv/env
                 immu srType/elT localListElemSrTy /locals /rt.
                 if eq /mname "unshift"
                     return
-                        result/srExpr:ok
-                            lowerCowUnshift /rt /elT /a0.
-                return
-                    result/srExpr:ok lowerCowPush /rt /elT /a0.
+                        result/srExpr:ok lowerCowUnshift /rt /elT /a0.
+                return result/srExpr:ok lowerCowPush /rt /elT /a0.
             case none: nop.
     if
         and
@@ -967,8 +966,7 @@ v/result/srTopDecl/lowerFnDecl em3LowerEnv/env em3FnDecl/fd
     foreach em3Param/p: field /fd params:
         immu s/pnm sFromDcs field /p name:.
         immu srType/pSrTy lowerEm3Type field /p ty:.
-        immu s/srParamNm
-            if isMutParam /p } cat "__in_" /pnm /pnm.
+        immu s/srParamNm if isMutParam /p } cat "__in_" /pnm } /pnm.
         bufPush /ps
             structNew srParam:
                 ty: /pSrTy
@@ -1000,8 +998,7 @@ v/result/srTopDecl/lowerFnDecl em3LowerEnv/env em3FnDecl/fd
             srNopE.
     immu srExpr/finalBody
         wrapMutFnBody /baseRetTy field /fd params: } /rawBody.
-    immu srType/finalRetTy
-        mutFnRetType /baseRetTy field /fd params:.
+    immu srType/finalRetTy mutFnRetType /baseRetTy field /fd params:.
     result/srTopDecl:ok
         srTopDecl:routine
             structNew srRoutineDecl:

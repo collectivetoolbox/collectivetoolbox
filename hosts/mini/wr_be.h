@@ -54,16 +54,44 @@
  *   char *wr_mptr();
  */
 
+/*
+ * struct dc_wmod (wr_mod_t): opaque handle to a parsed/loaded Wasm module.
+ *   wm_impl - backend-specific module state (wasm_module* or struct wv_mod*)
+ */
 struct dc_wmod {
     char *wm_impl;
 };
 
+/*
+ * struct dc_wins (wr_inst_t): opaque handle to an instantiated Wasm module.
+ *   wi_impl - backend-specific instance state (wasm_instance* or struct wv_ins*)
+ *   wi_mod  - owning wr_mod_t*
+ *   wi_yld  - host callback invoked on `env.__ctb_capability_yield`
+ */
 struct dc_wins {
     char *wi_impl;
     wr_mod_t *wi_mod;
     int (*wi_yld)();
 };
 
+/*
+ * Backend API (7-char PDP-11 /bin/ld unique names):
+ *   wr_mnew()  - allocate empty wr_mod_t
+ *   wr_mdel()  - free wr_mod_t
+ *   wr_load()  - parse binary Wasm bytes into wr_mod_t (0=ok, -1=err)
+ *   wr_inew()  - allocate empty wr_inst_t
+ *   wr_idel()  - free wr_inst_t
+ *   wr_init()  - instantiate wr_mod_t into wr_inst_t (0=ok, -1=err)
+ *   wr_ifree() - release instance linear memory / resources
+ *   wr_ayld()  - register yield callback `fn(wr_inst_t*)`
+ *   wr_fexp()  - find export index by (name, WR_KFUNC|WR_KGLOB), or -1
+ *   wr_call()  - call exported 0-arg function, storing i32 result (0=ok, -1=err)
+ *   wr_msiz()  - current linear memory size in bytes
+ *   wr_mptr()  - pointer to base of linear memory
+ *   wr_mgrow() - grow linear memory to at least `need` bytes (0=ok, -1=err)
+ *   wr_gget()  - read i32 global by index
+ *   wr_gset()  - write i32 global by index
+ */
 extern int wr_mdel();
 extern int wr_load();
 extern int wr_idel();

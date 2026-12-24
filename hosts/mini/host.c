@@ -25,8 +25,36 @@
 /*
  * Dc document execution host built on the portable wr_be.h backend.
  * Pure pre-ANSI K&R C (compiles on both modern GCC and UNIX V4/V5 /bin/cc).
+ *
+ * External symbol naming (7-char PDP-11 /bin/ld uniqueness):
+ *   h_al8    - host_align8()
+ *   h_r32    - host_read_le32()   (16-bit safe on PDP-11)
+ *   h_w32    - host_write_le32()  (16-bit safe on PDP-11)
+ *   h_wfbt   - host_write_file_bytes()
+ *   h_prep   - host_prepare_reply()
+ *   h_cyld   - host_capability_yield()
+ *   hst_init - host_init()
+ *   hst_free - host_free()
+ *   h_rmod   - host_run_module()
+ *   hst_rwb  - host_run_wasm_bytes()
+ *   hst_rws  - host_run_wasm_source()
+ *   hst_rdoc - host_run_document()
  */
 
+/*
+ * struct dc_actx (act_ctx_t):
+ * Per-invocation frame pushed onto the global `g_hctx` chain while executing
+ * a guest Wasm module, allowing the C yield callback `h_cyld` to locate the
+ * active host state and guest instance.
+ *   ax_host - owning execution host
+ *   ax_mod  - loaded Wasm module being executed
+ *   ax_inst - active Wasm instance
+ *   ax_hidx - export index of `__heap_ptr` global (-1 if absent)
+ *   ax_dend - initial linear-memory data end offset
+ *   ax_lbl  - human-readable module label for diagnostics (e.g. "kernel-1936")
+ *   ax_err  - set to 1 if a host yield callback encounters a fatal error
+ *   ax_prev - saved outer context for nested module calls
+ */
 struct dc_actx {
     dc_host_t *ax_host;
     wr_mod_t *ax_mod;
@@ -38,6 +66,7 @@ struct dc_actx {
     struct dc_actx *ax_prev;
 };
 
+/* Currently executing module context (used by yield callback h_cyld). */
 act_ctx_t *g_hctx;
 
 extern int h_mfree();
@@ -47,18 +76,27 @@ extern int grp_rsrc();
 extern int grp_xwm();
 extern int grp_gwm();
 
+/* h_al8 (host_align8): round `x` up to the next 8-byte boundary. */
 int h_al8(x)
 int x;
 {
     return (x + 7) & ~7;
 }
 
+/*
+ * h_r32 (host_read_le32): read a little-endian integer from `p[0..3]`.
+ * Only low 16 bits are combined so it stays valid on 16-bit PDP-11 `int`.
+ */
 int h_r32(p)
 char *p;
 {
     return (p[0] & 0377) | ((p[1] & 0377) << 8);
 }
 
+/*
+ * h_w32 (host_write_le32): write non-negative integer `v` as a 4-byte
+ * little-endian value at `p[0..3]` (upper 2 bytes zeroed for 16-bit `int`).
+ */
 int h_w32(p, v)
 char *p;
 int v;
@@ -70,6 +108,10 @@ int v;
     return 0;
 }
 
+/*
+ * h_wfbt (host_write_file_bytes): write `data[0..len-1]` to `path` in binary
+ * mode. Returns 0 on success, -1 on open/write failure.
+ */
 int h_wfbt(path, data, len)
 char *path;
 char *data;
@@ -87,6 +129,12 @@ int len;
     return 0;
 }
 
+/*
+ * h_prep (host_prepare_reply): copy `reply[0..reply_len-1]` into guest linear
+ * memory above the current data/in/out/heap high-water mark, update ABI slots
+ * mem[0..3] (in_ptr), mem[4..7] (in_len), mem[12..15] (out_len = 0), and
+ * advance `__heap_ptr`. Returns 0 on success, -1 if memory growth fails.
+ */
 int h_prep(ctx, reply, reply_len)
 act_ctx_t *ctx;
 char *reply;
@@ -94,14 +142,14 @@ int reply_len;
 {
     char *wr_mptr();
     char *c_mcpy();
-    char *mem;
-    int in_ptr;
-    int in_len;
-    int out_ptr;
-    int out_len;
-    int cur_heap;
-    int base;
-    int new_ptr;
+    char *mem;     /* guest linear memory base pointer */
+    int in_ptr;    /* ABI input slice pointer at mem[0..3] */
+    int in_len;    /* ABI input slice length at mem[4..7] */
+    int out_ptr;   /* ABI output slice pointer at mem[8..11] */
+    int out_len;   /* ABI output slice length at mem[12..15] */
+    int cur_heap;  /* current __heap_ptr global value */
+    int base;      /* highest occupied byte offset in linear memory */
+    int new_ptr;   /* 8-byte aligned destination offset for reply */
 
     mem = wr_mptr(ctx->ax_inst);
     in_ptr = h_r32(mem + 0);
@@ -131,15 +179,22 @@ int reply_len;
     return 0;
 }
 
+/*
+ * h_cyld (host_capability_yield):
+ * Backend callback wired to guest import `env.__ctb_capability_yield`.
+ * Reads the request slice at ABI mem[8..15], dispatches it via h_sreq(),
+ * and writes the reply back into guest linear memory via h_prep().
+ * Sets `ctx->ax_err = 1` on any error.
+ */
 int h_cyld(in)
 wr_inst_t *in;
 {
     char *wr_mptr();
-    act_ctx_t *ctx;
-    char *mem;
-    int out_ptr;
-    int out_len;
-    bytebuf_t reply;
+    act_ctx_t *ctx;  /* active host execution context from g_hctx */
+    char *mem;       /* guest linear memory base pointer */
+    int out_ptr;     /* guest request slice offset at mem[8..11] */
+    int out_len;     /* guest request slice length at mem[12..15] */
+    bytebuf_t reply; /* encoded host reply bytes */
 
     ctx = g_hctx;
     if (!ctx) return 0;
@@ -170,6 +225,11 @@ wr_inst_t *in;
     return 0;
 }
 
+/*
+ * hst_init (host_init):
+ * Zero-initialize `h`, attach opaque graph pointer `g`, and set defaults
+ * (max recursion depth 16, max steps per module 100000).
+ */
 int hst_init(h, g)
 dc_host_t *h;
 char *g;
@@ -184,6 +244,11 @@ char *g;
     return 0;
 }
 
+/*
+ * hst_free (host_free):
+ * Release memoization table entries, byte buffers, and cached active-query
+ * Wasm module owned by `h`.
+ */
 int hst_free(h)
 dc_host_t *h;
 {
@@ -197,6 +262,14 @@ dc_host_t *h;
     return 0;
 }
 
+/*
+ * h_rmod (host_run_module):
+ * Instantiate loaded Wasm module `mod`, populate the ABI header at mem[0..31]
+ * (in_ptr, in_len, out_ptr, out_len, watermark codepoint), and drive exported
+ * `step()` until it returns 0 (done), handling 1 (flush chunk) and 2 (host
+ * capability request via h_sreq/h_prep). Writes collected output to `out_bytes`.
+ * Returns 0 on success, -1 on trap/depth/bounds/step-limit error.
+ */
 int h_rmod(h, label, mod, data_end, in_bytes, in_len, out_bytes)
 dc_host_t *h;
 char *label;
@@ -209,24 +282,24 @@ bytebuf_t *out_bytes;
     wr_inst_t *wr_inew();
     char *wr_mptr();
     char *c_mcpy();
-    cp_t wm_cp;
-    wr_inst_t *inst;
-    char *mem;
-    int step_fn;
-    int heap_idx;
-    int in_ptr;
-    int out_ptr;
-    int reserve;
-    int base;
-    int hp;
-    int steps;
-    int rc;
-    int sret;
-    int cur_op;
-    int cur_ol;
-    act_ctx_t ctx;
-    act_ctx_t *saved;
-    bytebuf_t reply;
+    cp_t wm_cp;      /* graph watermark codepoint copied to mem[16..31] */
+    wr_inst_t *inst; /* live Wasm instance */
+    char *mem;       /* guest linear memory base pointer */
+    int step_fn;     /* export index of `step()` function */
+    int heap_idx;    /* export index of `__heap_ptr` global (-1 if absent) */
+    int in_ptr;      /* aligned offset where in_bytes are staged */
+    int out_ptr;     /* aligned offset reserved for guest output */
+    int reserve;     /* extra headroom bytes reserved past out_ptr */
+    int base;        /* high-water mark before placing in_bytes */
+    int hp;          /* initial __heap_ptr value read from module */
+    int steps;       /* step() iteration counter */
+    int rc;          /* return code (0 = ok, -1 = error) */
+    int sret;        /* return value from step(): 0=done, 1=flush, 2=request */
+    int cur_op;      /* current out_ptr read back from mem[8..11] */
+    int cur_ol;      /* current out_len read back from mem[12..15] */
+    act_ctx_t ctx;   /* activation context pushed onto g_hctx */
+    act_ctx_t *saved;/* previous g_hctx restored on exit */
+    bytebuf_t reply; /* encoded reply for step() == 2 request */
 
     if (h->h_depth >= h->h_mdep) {
         c_eputs("host error: max execution depth exceeded\n");
@@ -351,6 +424,11 @@ bytebuf_t *out_bytes;
     return rc;
 }
 
+/*
+ * hst_rwb (host_run_wasm_bytes):
+ * Load binary Wasm buffer `wasm_bytes[0..wasm_len-1]` into a temporary
+ * wr_mod_t, execute it via h_rmod(), and free the module.
+ */
 int hst_rwb(h, label, wasm_bytes, wasm_len, data_end, in_bytes, in_len, out_bytes)
 dc_host_t *h;
 char *label;
@@ -378,6 +456,12 @@ bytebuf_t *out_bytes;
     return rc;
 }
 
+/*
+ * hst_rws (host_run_wasm_source):
+ * Assemble Dc Wasm source codepoints `src[0..src_len-1]` with wa_asm(),
+ * optionally dump the binary if `--dump-kernel` / `--dump-doc` is set, and
+ * execute the assembled module via hst_rwb().
+ */
 int hst_rws(h, label, src, src_len, in_bytes, in_len, out_bytes)
 dc_host_t *h;
 char *label;
@@ -387,10 +471,10 @@ char *in_bytes;
 int in_len;
 bytebuf_t *out_bytes;
 {
-    bytebuf_t wasm;
-    int has_yield;
-    int data_end;
-    int rc;
+    bytebuf_t wasm; /* assembled binary Wasm output */
+    int has_yield;  /* set by wa_asm if module imports yield */
+    int data_end;   /* initial linear-memory data end offset */
+    int rc;         /* return code (0 = ok, -1 = error) */
 
     bb_init(&wasm);
     has_yield = 0;
@@ -414,6 +498,13 @@ bytebuf_t *out_bytes;
     return rc;
 }
 
+/*
+ * hst_rdoc (host_run_document):
+ * Top-level document runner: resolves and expands Dc 1936 (execution kernel),
+ * runs it on `doc_bytes[0..doc_len-1]` to obtain the document's Dc Wasm
+ * source, decodes that DcTF output, and runs it on `din[0..din_len-1]` into
+ * `doc_output`. Returns 0 on success, -1 on error.
+ */
 int hst_rdoc(h, doc_bytes, doc_len, din, din_len, doc_output)
 dc_host_t *h;
 char *doc_bytes;
@@ -422,12 +513,12 @@ char *din;
 int din_len;
 bytebuf_t *doc_output;
 {
-    cp_t kernel_val;
-    cp_t k1936;
-    cpbuf_t kernel_src;
-    bytebuf_t kernel_out;
-    cpbuf_t doc_wasm_src;
-    int rc;
+    cp_t kernel_val;     /* resolved graph node ID for Dc 1936 kernel */
+    cp_t k1936;          /* short codepoint Dc 1936 */
+    cpbuf_t kernel_src;  /* expanded Dc Wasm source for kernel 1936 */
+    bytebuf_t kernel_out;/* raw DcTF bytes emitted by kernel 1936 */
+    cpbuf_t doc_wasm_src;/* decoded Dc Wasm source for the target document */
+    int rc;              /* return code (0 = ok, -1 = error) */
 
     cb_init(&kernel_src);
     bb_init(&kernel_out);

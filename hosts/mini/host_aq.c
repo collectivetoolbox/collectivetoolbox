@@ -21,10 +21,29 @@
  * with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+/*
+ * host_aq.c -- Execution memoization cache and Dc 1939 active-query
+ * bootstrapping (split out from host.c to fit UNIX V4/V5 /lib/c0's symbol
+ * table capacity).
+ *
+ * External symbol naming (7-char PDP-11 /bin/ld uniqueness):
+ *   h_mhash  - host_memo_hash()
+ *   h_mfree  - host_memo_free()
+ *   h_mlook  - host_memo_lookup()
+ *   h_mins   - host_memo_insert()
+ *   h_rfmt   - host_resolve_format()
+ *   h_bwrap  - host_build_bundler_wrapper()
+ *   hst_eaq  - host_ensure_active_query()
+ */
 extern int grp_rsrc();
 extern int grp_xwm();
 extern int wa_asm();
 
+/*
+ * h_mhash (host_memo_hash):
+ * Compute a non-negative 15-bit DJB2 hash over `(kind, a[0..a_len-1],
+ * b[0..b_len-1])` so it fits safely in a signed 16-bit PDP-11 `int`.
+ */
 int h_mhash(kind, a, a_len, b, b_len)
 int kind;
 char *a;
@@ -32,8 +51,8 @@ int a_len;
 char *b;
 int b_len;
 {
-    int h;
-    int i;
+    int h; /* rolling DJB2 hash */
+    int i; /* byte loop index */
     h = 5381;
     h = ((h << 5) + h) ^ (kind & 0377);
     for (i = 0; i < a_len; i++) {
@@ -46,12 +65,13 @@ int b_len;
     return h & 077777;
 }
 
+/* h_mfree (host_memo_free): free all memoization buckets and entries on `h`. */
 int h_mfree(h)
 dc_host_t *h;
 {
-    int i;
-    memo_entry_t *e;
-    memo_entry_t *nxt;
+    int i;             /* bucket index */
+    memo_entry_t *e;   /* current entry in chain */
+    memo_entry_t *nxt; /* saved next pointer before freeing e */
     if (!h->h_mbuck) return 0;
     for (i = 0; i < h->h_mnbuck; i++) {
         e = h->h_mbuck[i];
@@ -70,6 +90,11 @@ dc_host_t *h;
     return 0;
 }
 
+/*
+ * h_mlook (host_memo_lookup):
+ * Look up `(kind, a, b)` in `h`'s memoization table.
+ * Returns 1 on hit (copying cached bytes into `out`), 0 on miss, -1 on OOM.
+ */
 int h_mlook(h, kind, a, a_len, b, b_len, out)
 dc_host_t *h;
 int kind;
@@ -79,9 +104,9 @@ char *b;
 int b_len;
 bytebuf_t *out;
 {
-    int hash;
-    int idx;
-    memo_entry_t *e;
+    int hash;        /* 15-bit key hash */
+    int idx;         /* bucket index = hash % h->h_mnbuck */
+    memo_entry_t *e; /* bucket chain cursor */
     if (!h->h_mbuck || h->h_mnbuck == 0) return 0;
     hash = h_mhash(kind, a, a_len, b, b_len);
     idx = hash % h->h_mnbuck;
@@ -102,6 +127,12 @@ bytebuf_t *out;
     return 0;
 }
 
+/*
+ * h_mins (host_memo_insert):
+ * Insert `(kind, a, b) -> val` into `h`'s memoization table (lazily
+ * allocating 256 buckets on first insert). Silently skips if already present
+ * or if allocation fails, since memoization is strictly an optimization.
+ */
 int h_mins(h, kind, a, a_len, b, b_len, val, val_len)
 dc_host_t *h;
 int kind;
@@ -115,9 +146,9 @@ int val_len;
     char *c_calloc();
     char *c_alloc();
     char *c_mcpy();
-    int hash;
-    int idx;
-    memo_entry_t *e;
+    int hash;        /* 15-bit key hash */
+    int idx;         /* bucket index */
+    memo_entry_t *e; /* existing or newly allocated entry */
     if (!h->h_mbuck) {
         h->h_mnbuck = 256;
         h->h_mbuck = c_calloc(h->h_mnbuck, sizeof *h->h_mbuck);
@@ -163,13 +194,17 @@ int val_len;
     return 0;
 }
 
+/*
+ * h_rfmt (host_resolve_format):
+ * Resolve format ID `fmt_num` in the graph and expand its Dc Wasm source into `out`.
+ */
 int h_rfmt(h, fmt_num, out)
 dc_host_t *h;
 int fmt_num;
 cpbuf_t *out;
 {
-    cp_t val_id;
-    cp_t fmt_cp;
+    cp_t val_id;  /* resolved graph node ID */
+    cp_t fmt_cp;  /* format codepoint for fmt_num */
     cp_fmt(fmt_num, &fmt_cp);
     if (grp_rsrc(h->h_grp, &fmt_cp, C_NULL, &val_id) != 0) {
         c_eputs("host error: cannot resolve format\n");
@@ -178,14 +213,20 @@ cpbuf_t *out;
     return grp_xwm(h->h_grp, &val_id, C_NULL, out);
 }
 
+/*
+ * h_bwrap (host_build_bundler_wrapper):
+ * Emit a minimal StageL wrapper function `step(input)` invoking the format
+ * routine referenced by `r_cp` on `input`, used when bootstrapping the
+ * StageL bundler/compiler pipeline for Dc 1939 active queries.
+ */
 int h_bwrap(r_cp, out)
 cp_t *r_cp;
 cpbuf_t *out;
 {
-    char *s_step;
-    char *s_input;
-    int i;
-    cp_t t;
+    char *s_step;  /* function name literal "step" */
+    char *s_input; /* parameter name literal "input" */
+    int i;         /* string loop index */
+    cp_t t;        /* temporary codepoint pushed to out */
     s_step = "step";
     s_input = "input";
     cp_short(2192, &t); cb_push(out, &t); cp_short(316, &t);  cb_push(out, &t);
@@ -207,34 +248,41 @@ cpbuf_t *out;
     return 0;
 }
 
+/*
+ * hst_eaq (host_ensure_active_query):
+ * Lazily bootstrap the Dc 1939 active-query Wasm module by assembling and
+ * running the StageL bundler (format 1683) and compiler (format 1680) over
+ * formats 1684 and 1681, then chaining them on a seed `Dc 264, Dc 1939` query
+ * to produce `h->h_aqmod`. Returns 0 if ready, -1 on failure.
+ */
 int hst_eaq(h)
 dc_host_t *h;
 {
     wr_mod_t *wr_mnew();
-    cpbuf_t bsrc;
-    cpbuf_t csrc;
-    bytebuf_t bwasm;
-    bytebuf_t cwasm;
-    bytebuf_t stgin[2];
-    bytebuf_t cur;
-    bytebuf_t next;
-    cpbuf_t qsrc;
-    cpbuf_t wcps;
-    bytebuf_t wbyt;
-    bytebuf_t bnd;
-    bytebuf_t cmpb;
-    cpbuf_t cmpc;
-    cpbuf_t seed;
-    cp_t rcp;
-    cp_t t;
-    wr_mod_t *aqmod;
-    int bend;
-    int cend;
-    int send;
-    int rfmts[2];
-    int ri;
-    int hyld;
-    int rc;
+    cpbuf_t bsrc;       /* bundler (format 1683) Dc Wasm source */
+    cpbuf_t csrc;       /* compiler (format 1680) Dc Wasm source */
+    bytebuf_t bwasm;    /* assembled bundler Wasm binary */
+    bytebuf_t cwasm;    /* assembled compiler Wasm binary */
+    bytebuf_t stgin[2]; /* compiled stage-in Wasm binaries for 1684, 1681 */
+    bytebuf_t cur;      /* current pipeline input bytes */
+    bytebuf_t next;     /* current pipeline output bytes */
+    cpbuf_t qsrc;       /* decoded Dc Wasm source for active query */
+    cpbuf_t wcps;       /* wrapper StageL codepoints for format ri */
+    bytebuf_t wbyt;     /* DcTF-encoded wrapper bytes */
+    bytebuf_t bnd;      /* bundler output bytes */
+    bytebuf_t cmpb;     /* compiler output bytes */
+    cpbuf_t cmpc;       /* decoded compiler output codepoints */
+    cpbuf_t seed;       /* seed query codepoints [264, 1939] */
+    cp_t rcp;           /* format codepoint for rfmts[ri] */
+    cp_t t;             /* temporary codepoint */
+    wr_mod_t *aqmod;    /* loaded active-query Wasm module */
+    int bend;           /* bundler linear-memory data end offset */
+    int cend;           /* compiler linear-memory data end offset */
+    int send;           /* stage-in linear-memory data end offset */
+    int rfmts[2];       /* format IDs to compile: {1684, 1681} */
+    int ri;             /* loop index into rfmts */
+    int hyld;           /* has_yield out-param from wa_asm */
+    int rc;             /* return code (0 = ok, -1 = error) */
 
     if (h->h_aqok) return 0;
     if (h->h_aqfail) return -1;

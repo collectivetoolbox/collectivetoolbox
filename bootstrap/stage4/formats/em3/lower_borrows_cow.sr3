@@ -33,9 +33,9 @@ use std/formats/em3/ast_expr:
     em3Expr em3ExprKind
 }.
 use std/formats/em3/lower_ir:
-    symToS srTupTy srU64E srValRef srUnaryE srBinaryE srTernaryE srImmuE
-    srLetE srSetE srBlockE srPosFieldE srTupNewE srListE srNopE
-    lowerEm3Type
+    symToS srTupTy srU64E srValRef srUnaryE srBinaryE srTernaryE
+    srImmuE srLetE srSetE srBlockE srPosFieldE srTupNewE srListE
+    srNopE lowerEm3Type
 }.
 
 : Extracts the root local variable name from a place expression
@@ -179,7 +179,7 @@ pub v/b/isVoidSrType srType/ty
 : include `&mut` write-back parameters.
 pub v/srType/mutFnRetType srType/baseRet l/em3Param/params
     let buf/srType/ts bufNew srType: u64:4.
-    if not isVoidSrType /baseRet } bufPush /ts /baseRet.
+    if not isVoidSrType /baseRet } } bufPush /ts /baseRet.
     foreach em3Param/p: /params
         if isMutParam /p } bufPush /ts lowerEm3Type field /p ty:.
     immu l/srType/all bufFreeze /ts.
@@ -192,7 +192,8 @@ pub v/srType/mutFnRetType srType/baseRet l/em3Param/params
 
 : Wraps a routine body with `let T/p /__in_p` bindings for `&mut`
 : parameters and trailing value/tuple write-back return.
-pub v/srExpr/wrapMutFnBody srType/baseRet l/em3Param/params srExpr/body
+pub v/srExpr/wrapMutFnBody srType/baseRet l/em3Param/params
+        srExpr/body
     let buf/srExpr/stmts bufNew srExpr: u64:6.
     let buf/s/mnames bufNew s: u64:4.
     foreach em3Param/p: /params
@@ -259,11 +260,13 @@ pub v/srExpr/wrapMutCallWriteback srType/baseRet l/em3Param/params
         match get /rs /ri
             case some s/rt:
                 immu u32/slot
-                    wrapAdd /off match conv u32: /ri
-                        case ok u32/u: /u.
-                        case err error/_e: u32:0.
+                    wrapAdd /off
+                        match conv u32: /ri
+                            case ok u32/u: /u.
+                            case err error/_e: u32:0.
                 bufPush /stmts
-                    srSetE /rt srPosFieldE srValRef "__em3_wb" } /slot.
+                    srSetE /rt
+                        srPosFieldE srValRef "__em3_wb" } /slot.
             case none: nop.
         set /ri wrapAdd /ri u64:1.
     if isVoidSrType /baseRet
