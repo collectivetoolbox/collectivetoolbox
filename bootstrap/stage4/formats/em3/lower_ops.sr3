@@ -28,8 +28,8 @@ use std/dcs: cat }.
 use std/formats/stager/ast:
     srComment srTypeKind srType srIntLit srFieldDecl srEnumVarDecl
     srNamedStructDecl srBrandDecl srEnumDecl srTopDecl srExpr ekInt
-    ekOptionNone ekOptionSome ekPropagate mkPrimType mkUnaryType
-    mkBaseExpr
+    ekErrorTag ekOptionNone ekOptionSome ekPropagate mkPrimType
+    mkUnaryType mkBaseExpr
 }.
 use std/formats/em3/ast:
     em3Sym em3Type em3TypeKind em3IntLit em3RatLit
@@ -140,6 +140,11 @@ pub v/result/srExpr/lowerCoreErrDc dc/errDc
     immu u32/sid dcShortId /errDc.
     match coreErrSidToName /sid
         case some s/vn:
+            if and ne /sid u32:1993 } and ne /sid u32:1996 } ne /sid u32:2003
+                return
+                    result/srExpr:ok
+                        with mkBaseExpr /ekErrorTag zeroSrSpan } }
+                            strVal: /vn.
             result/srExpr:ok
                 srEnumVarE
                     srStructTy "__Em3CoreError"

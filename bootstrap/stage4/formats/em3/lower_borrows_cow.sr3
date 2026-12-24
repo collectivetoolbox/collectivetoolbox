@@ -25,7 +25,7 @@
 : sequence mutator helpers (`std/formats/em3/lower_borrows_cow`).
 ns std/formats/em3/lower_borrows_cow.
 use std/dctf: dcShortId }.
-use std/formats/stager/ast: srExpr }.
+use std/formats/stager/ast: srType srExpr }.
 use std/formats/em3/ast: em3Sym }.
 use std/formats/em3/ast_expr:
     em3CallArg em3UnaryData em3NamedFieldData em3PosFieldData em3Expr
@@ -142,3 +142,18 @@ pub v/srExpr/lowerCowAppend s/varName srExpr/other
 : @dc l8590099560
 pub v/srExpr/lowerCowPrepend s/varName srExpr/other
     srSetE /varName srBinaryE u32:2546 /other srValRef /varName.
+
+: Lowers a CoW `.push(elem)` / `.insert(elem)` (`Dc 2627`) on root
+: variable `varName` via `concat /varName l/T: /elem }`.
+pub v/srExpr/lowerCowPush s/varName srType/elemTy srExpr/elem
+    srSetE /varName
+        srBinaryE u32:2546 srValRef /varName }
+            srListE /elemTy l/srExpr: /elem }.
+
+: Lowers a CoW `.unshift(elem)` (`Dc 2630`) on root variable
+: `varName` via `concat l/T: /elem } /varName`.
+pub v/srExpr/lowerCowUnshift s/varName srType/elemTy srExpr/elem
+    srSetE /varName
+        srBinaryE u32:2546
+            srListE /elemTy l/srExpr: /elem }
+            srValRef /varName.

@@ -272,4 +272,13 @@ wasm_err wr_parse_tag_section(wasm_module* mod, reader* r);
 wasm_err wr_parse_code_section(wasm_module* mod, reader* r);
 wasm_err wr_parse_data_section(wasm_instance* inst, wasm_module* mod, reader* r);
 
+typedef struct {
+  wasm_val stack[WASM_MAX_STACK];
+  int sp;
+  wasm_val locals[WASM_MAX_LOCALS];
+  int local_count;
+} exec_frame;
+
+wasm_err wr_exec_simd(wasm_instance* inst, reader* r, exec_frame* frame);
+
 #endif /* WASMRT_H */
