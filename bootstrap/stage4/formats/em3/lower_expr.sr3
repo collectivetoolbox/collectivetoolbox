@@ -333,7 +333,9 @@ v/result/srExpr/lowerMethodCall em3LowerEnv/env
             case none: nop.
     if
         and
-            or eq /mname "push" } or eq /mname "insert" } eq /mname "unshift"
+            or
+                eq /mname "push"
+                or eq /mname "insert" } eq /mname "unshift"
             gt len field /mc args: } } u64:0
         match extractPlaceRoot /rawRecv
             case some s/rt:
@@ -576,6 +578,52 @@ v/result/srExpr/lowerExprCtrl em3LowerEnv/env l/em3LocalCapInfo/locals
                 case none: result/srExpr:ok srNopE.
         else result/srExpr:ok srNopE.
 
+: Infers the `T` type header for a `result/T:ok` or `result/T:err`
+: constructor from explicit `okType` or expected `result/<T, E>` type.
+v/srType/inferResOkType option/em3Type/okOpt option/em3Type/expTy
+    match /okOpt
+        case some em3Type/t: lowerEm3Type /t.
+        case none:
+            match /expTy
+                case some em3Type/et:
+                    match field /et kind:
+                        case typedResult em3BinaryTypeData/bt:
+                            match get field /bt firstBox: } u64:0
+                                case some em3Type/t0:
+                                    lowerEm3Type /t0.
+                                case none:
+                                    mkPrimType srTypeKind:primVoid.
+                        else mkPrimType srTypeKind:primVoid.
+                case none: mkPrimType srTypeKind:primVoid.
+
+: Lowers struct constructor arguments (named or positional) into
+: StageR 3 `srFieldInit` list.
+v/result/srExpr/lowerStructCtor s/cname em3TypeEntry/te
+        l/em3CallArg/rawArgs l/srExpr/lArgs
+    let buf/srFieldInit/inits bufNew srFieldInit: len /lArgs.
+    let u64/fi u64:0.
+    while lt /fi len /lArgs
+        immu em3CallArg/ca okOr? get /rawArgs /fi } error:outOfBounds.
+        immu srExpr/av okOr? get /lArgs /fi } error:outOfBounds.
+        immu s/fnm
+            match field /ca name:
+                case some em3Sym/ns: symToS /ns.
+                case none:
+                    match get field /te fields: } /fi
+                        case some em3FieldDecl/fd:
+                            symToS field /fd name:.
+                        case none: "".
+        bufPush /inits
+            structNew srFieldInit:
+                name: /fnm
+                fieldDc: option/dc:none
+                val: /av
+                span: zeroSrSpan
+            }.
+        set /fi wrapAdd /fi u64:1.
+    result/srExpr:ok
+        srNamedStructE srStructTy /cname } bufFreeze /inits.
+
 : Lowers any EM3 [`em3Expr`] into a fault-free StageR 3 [`srExpr`].
 : @dc l8590099618
 pub v/result/srExpr/lowerExpr em3LowerEnv/env l/em3LocalCapInfo/locals
@@ -628,21 +676,7 @@ pub v/result/srExpr/lowerExpr em3LowerEnv/env l/em3LocalCapInfo/locals
                     field /rc valBox:
                     option/em3Type:none.
             immu u8/ek if field /rc isErr: } /ekResultErr /ekResultOk.
-            immu srType/okT
-                match field /rc okType:
-                    case some em3Type/t: lowerEm3Type /t.
-                    case none:
-                        match /expTy
-                            case some em3Type/et:
-                                match field /et kind:
-                                    case typedResult em3BinaryTypeData/bt:
-                                        match get field /bt firstBox: } u64:0
-                                            case some em3Type/t0:
-                                                lowerEm3Type /t0.
-                                            case none:
-                                                mkPrimType srTypeKind:primVoid.
-                                    else mkPrimType srTypeKind:primVoid.
-                            case none: mkPrimType srTypeKind:primVoid.
+            immu srType/okT inferResOkType field /rc okType: } /expTy.
             result/srExpr:ok
                 with
                     with
@@ -749,7 +783,10 @@ pub v/result/srExpr/lowerExpr em3LowerEnv/env l/em3LocalCapInfo/locals
                             immu s/vn symToS field /sr member:.
                             return
                                 result/srExpr:ok
-                                    srEnumVarE srStructTy /en } /vn /lArgs.
+                                    srEnumVarE
+                                        srStructTy /en
+                                        /vn
+                                        /lArgs.
                         else nop.
                 case none: nop.
             immu s/rawName
@@ -765,38 +802,19 @@ pub v/result/srExpr/lowerExpr em3LowerEnv/env l/em3LocalCapInfo/locals
             match lookupType /env /rawName
                 case some em3TypeEntry/te:
                     if eq field /te kind: } u8:0
-                        let buf/srFieldInit/inits
-                            bufNew srFieldInit: len /lArgs.
-                        let u64/fi u64:0.
-                        while lt /fi len /lArgs
-                            immu em3CallArg/ca
-                                okOr? get field /cd args: } /fi }
-                                    error:outOfBounds.
-                            immu srExpr/av
-                                okOr? get /lArgs /fi } error:outOfBounds.
-                            immu s/fnm
-                                match field /ca name:
-                                    case some em3Sym/ns: symToS /ns.
-                                    case none:
-                                        match get field /te fields: } /fi
-                                            case some em3FieldDecl/fd:
-                                                symToS field /fd name:.
-                                            case none: "".
-                            bufPush /inits
-                                structNew srFieldInit:
-                                    name: /fnm
-                                    fieldDc: option/dc:none
-                                    val: /av
-                                    span: zeroSrSpan
-                                }.
-                            set /fi wrapAdd /fi u64:1.
                         return
-                            result/srExpr:ok
-                                srNamedStructE srStructTy /cname }
-                                    bufFreeze /inits.
-                    if and eq field /te kind: } u8:2 } eq len /lArgs } u64:1
+                            lowerStructCtor /cname
+                                /te
+                                field /cd args:
+                                /lArgs.
+                    if
+                        and
+                            eq field /te kind: } u8:2
+                            eq len /lArgs } u64:1
                         immu srExpr/a0
-                            okOr? get /lArgs u64:0 } error:outOfBounds.
+                            okOr?
+                                get /lArgs u64:0
+                                error:outOfBounds.
                         return
                             result/srExpr:ok
                                 srWrapE srNominalTy /cname } /a0.
@@ -960,8 +978,10 @@ pub v/result/srModule/lowerEm3ModuleToStageR em3LowerEnv/env
                     foreach em3FnDecl/md: field /id methods:
                         if eq len field /md generics: } } u64:0
                             immu s/mangled
-                                cat /tn cat "__" symToS field /md name:.
-                            bufPush /items lowerFnDecl? /env /md /mangled.
+                                cat /tn
+                                    cat "__" symToS field /md name:.
+                            bufPush /items
+                                lowerFnDecl? /env /md /mangled.
             else nop.
     result/srModule:ok
         structNew srModule:

@@ -91,7 +91,7 @@ struct wv_mod {
 };
 
 struct wv_ins {
-    struct wv_mod *wv_mod;
+    struct wv_mod *wv_mptr;
     char *wv_mem;
     int wv_msz;
     int wv_glb[WV_MGLB];
@@ -477,7 +477,7 @@ wr_mod_t *m;
     wi = in->wi_impl;
     wm = m->wm_impl;
     in->wi_mod = m;
-    wi->wv_mod = wm;
+    wi->wv_mptr = wm;
     /* Conservative initial memory allocation (4 KB) for 16-bit PDP-11 targets. */
     sz = 4096;
     wi->wv_mem = c_calloc(1, sz);
@@ -559,13 +559,17 @@ int *out_val;
     int d;
     int target;
     int nres;
+    int (*yfn)();
     int cargs[8];
     int cnpar;
     int cret;
 
-    wm = wi->wv_mod;
+    wm = wi->wv_mptr;
     if (fidx < wm->wm_nimpf) {
-        if (wi->wv_yld) wi->wv_yld(wi->wv_pub);
+        if (wi->wv_yld) {
+            yfn = wi->wv_yld;
+            (*yfn)(wi->wv_pub);
+        }
         if (out_val) *out_val = 0;
         return 0;
     }
@@ -639,7 +643,10 @@ int *out_val;
         } else if (op == 020) {                /* call */
             if (wv_rulb(wm->wm_buf, end, &p, &idx) != 0) return -1;
             if (idx < wm->wm_nimpf) {
-                if (wi->wv_yld) wi->wv_yld(wi->wv_pub);
+                if (wi->wv_yld) {
+                    yfn = wi->wv_yld;
+                    (*yfn)(wi->wv_pub);
+                }
             } else {
                 cnpar = wm->wm_typ[wm->wm_fnc[idx - wm->wm_nimpf].wf_tidx].wt_npar;
                 nres = wm->wm_typ[wm->wm_fnc[idx - wm->wm_nimpf].wf_tidx].wt_nres;

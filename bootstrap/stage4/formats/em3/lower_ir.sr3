@@ -525,7 +525,8 @@ pub v/srType/lowerEm3Type em3Type/ty
             immu u32/sid dcShortId /f.
             if eq /sid u32:275 } return mkPrimType srTypeKind:primS.
             if eq /sid u32:276 } return mkPrimType srTypeKind:primDc.
-            if eq /sid u32:2676 } return mkPrimType srTypeKind:primError.
+            if eq /sid u32:2676
+                return mkPrimType srTypeKind:primError.
             if eq /sid u32:2684 } return mkPrimType srTypeKind:primDc.
             mkPrimType srTypeKind:primVoid.
         case listElem l/em3Type/bx:
