@@ -75,12 +75,12 @@ int is_u;
 
 /* ws_ext: handle remaining deterministic integer `0xFD` sub-opcodes. */
 int ws_ext(f, sub)
-WR_frm *f;
+struct wr_frm *f;
 int sub;
 {
-    WR_val a;
-    WR_val b;
-    WR_val v;
+    struct wr_val a;
+    struct wr_val b;
+    struct wr_val v;
     int lw;
     int dw;
     int base;

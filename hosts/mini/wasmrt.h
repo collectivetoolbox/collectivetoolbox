@@ -1,14 +1,4 @@
 #include "wr_val.h"
-#define WR_ftyp struct wr_ftyp
-#define WR_fdef struct wr_fdef
-#define WR_exp struct wr_exp
-#define WR_imp struct wr_imp
-#define WR_glb struct wr_glb
-#define WR_dseg struct wr_dseg
-#define WR_eseg struct wr_eseg
-#define WR_himp struct wr_himp
-#define WR_wmod struct wr_wmod
-#define WR_wins struct wr_wins
 /* SPDX-License-Identifier: AGPL-3.0-or-later AND Apache-2.0 */
 /* SPDX-License-Identifier for parts from wasm-rt: Apache-2.0 */
 /*
@@ -47,42 +37,34 @@
 
 /*
  * wasmrt.h -- Float-free, `vmem_t`-paged, explicit-stack `wasmrt` WebAssembly
- * module & instance structures (`wr_parse.c`, `wr_prs2.c`, `wr_init.c`,
- * `wr_ckpt.c`, `wr_exec.c`, `wr_xfc.c`, `wr_std.c`).
+ * module & instance structures.
  * Requires `compat.h` and `vmem.h` included before `wasmrt.h`.
  */
 
-/* Function signature from Section 1 (Type). */
+/* Function signature from Section 1 (Type; max 8 results). */
 struct wr_ftyp {
     char *ft_par;
     int ft_npar;
-    char ft_res[WR_MXRES];
+    char ft_res[8];
     int ft_nres;
 };
 
-/* Imported or defined function metadata. */
+/* Imported or defined function metadata (`fidx < wm_nif` = imported). */
 struct wr_fdef {
     char fd_cof4[4];
     char fd_cln4[4];
     int fd_tidx;
     char *fd_loc;
     int fd_nloc;
-    int fd_imp;
 };
 
-/* Export entry from Section 7. */
-struct wr_exp {
-    char *ex_nam;
-    int ex_knd;
-    int ex_idx;
-};
-
-/* Import entry from Section 2. */
-struct wr_imp {
-    char *im_mod;
-    char *im_nam;
-    int im_knd;
-    int im_idx;
+/* Import / export / host-binding symbol entry. */
+struct wr_sym {
+    char *sy_mod;
+    char *sy_nam;
+    int sy_knd;
+    int sy_idx;
+    int (*sy_fn)();
 };
 
 /* Global variable definition / live instance slot. */
@@ -92,83 +74,64 @@ struct wr_glb {
     char gb_val[16];
 };
 
-/* Data segment metadata from Section 11 (`ds_dof4` / `ds_dln4` in `wm_vbyt`). */
-struct wr_dseg {
-    char ds_dof4[4];
-    char ds_dln4[4];
-    int ds_pas;
-};
-
-/* Element segment metadata from Section 9 (`es_pof4` in `wm_vbyt`). */
-struct wr_eseg {
-    char es_pof4[4];
-    int es_cnt;
-    int es_pas;
-    int es_exp;
-};
-
-/* Host function import binding registered on an instance. */
-struct wr_himp {
-    char *hi_mod;
-    char *hi_nam;
-    int (*hi_fn)();
-    int hi_tidx;
+/* Data / element segment metadata (`sg_off4` in `wm_vbyt`). */
+struct wr_seg {
+    char sg_off4[4];
+    char sg_len4[4];
+    int sg_cnt;
+    int sg_pas;
+    int sg_exp;
 };
 
 /* Parsed WebAssembly binary module backed by `vmem_t wm_vbyt`. */
 struct wr_wmod {
-    WR_ftyp *wm_typ;
+    struct wr_ftyp *wm_typ;
     int wm_ntyp;
 
-    WR_fdef *wm_fnc;
+    struct wr_fdef *wm_fnc;
     int wm_nfnc;
     int wm_cfnc;
     int wm_nif;
 
-    WR_exp *wm_exp;
+    struct wr_sym *wm_exp;
     int wm_nexp;
 
-    WR_imp *wm_imp;
+    struct wr_sym *wm_imp;
     int wm_nimp;
 
-    WR_glb *wm_glb;
+    struct wr_glb *wm_glb;
     int wm_nglb;
 
-    int wm_strt;
-    int wm_hstr;
+    int wm_strt; /* -1 when absent */
 
     char wm_min4[4];
-    char wm_max4[4];
-    int wm_hmax;
+    char wm_max4[4]; /* -1 when absent (wm_max4[3] & 0200) */
     int wm_tmin;
-    int wm_tmax;
-    int wm_htmx;
+    int wm_tmax; /* -1 when absent */
 
-    WR_dseg *wm_dseg;
+    struct wr_seg *wm_dseg;
     int wm_ndseg;
 
-    WR_eseg *wm_eseg;
+    struct wr_seg *wm_eseg;
     int wm_neseg;
 
     vmem_t wm_vbyt;
-    int wm_ownv;
 };
 
 /* Live WebAssembly module instance with `vmem_t` linear memory and frame stack. */
 struct wr_wins {
-    WR_wmod *wi_wmod;
+    struct wr_wmod *wi_wmod;
     vmem_t wi_mem;
     char wi_mpgs[4];
-    WR_glb *wi_glb;
+    struct wr_glb *wi_glb;
     int wi_nglb;
-    WR_himp *wi_himp;
+    struct wr_sym *wi_himp;
     int wi_nhim;
-    int wi_chim;
     char *wi_ddrp;
     char *wi_edrp;
     int *wi_tbl;
     int wi_ntbl;
-    WR_frm **wi_frm;
+    struct wr_frm **wi_frm;
     int wi_nfrm;
     int wi_cfrm;
     int wi_ychn;

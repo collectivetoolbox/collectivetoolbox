@@ -45,14 +45,14 @@
 
 /* wp_eof: return `1` if reader `r` has reached or passed `r->rd_end4`. */
 int wp_eof(r)
-WR_rdr *r;
+struct wr_rdr *r;
 {
     return (wn_cmpu(r->rd_pos4, r->rd_end4, 4) >= 0) ? 1 : 0;
 }
 
 /* wp_rdu8: read one unsigned byte (0..255) from `r` into `*out`. */
 int wp_rdu8(r, out)
-WR_rdr *r;
+struct wr_rdr *r;
 int *out;
 {
     char ch;
@@ -100,7 +100,7 @@ int *out;
 
 /* wp_skp4: advance `r->rd_pos4` by 32-bit `len4` (bounds-checked in 64 bits). */
 int wp_skp4(r, len4)
-WR_rdr *r;
+struct wr_rdr *r;
 char *len4;
 {
     char p8[8];
@@ -121,7 +121,7 @@ char *len4;
 
 /* wp_skp: advance `r` by non-negative native `int n` bytes. */
 int wp_skp(r, n)
-WR_rdr *r;
+struct wr_rdr *r;
 int n;
 {
     char n4[4];
@@ -135,7 +135,7 @@ int n;
  * rejecting >5-byte encodings and bits 32..34 overflow.
  */
 int wp_ru32(r, out4)
-WR_rdr *r;
+struct wr_rdr *r;
 char *out4;
 {
     char tmp[4];
@@ -180,7 +180,7 @@ char *out4;
 
 /* wp_rulb: decode unsigned LEB128 from `r` into validated native `int *out`. */
 int wp_rulb(r, out)
-WR_rdr *r;
+struct wr_rdr *r;
 int *out;
 {
     char u4[4];
@@ -217,7 +217,7 @@ int *out;
 
 /* wp_r32l: decode 1..5 byte signed LEB128 from `r` into exact 4-byte `out4`. */
 int wp_r32l(r, out4)
-WR_rdr *r;
+struct wr_rdr *r;
 char *out4;
 {
     char tmp[4];
@@ -274,7 +274,7 @@ char *out4;
 
 /* wp_rslb: decode signed LEB128 into native `int *out` (checking 16-bit fit). */
 int wp_rslb(r, out)
-WR_rdr *r;
+struct wr_rdr *r;
 int *out;
 {
     char s4[4];
@@ -292,7 +292,7 @@ int *out;
 
 /* wp_r64l: decode 1..10 byte signed LEB128 from `r` into exact 8-byte `out8`. */
 int wp_r64l(r, out8)
-WR_rdr *r;
+struct wr_rdr *r;
 char *out8;
 {
     char tmp[8];
@@ -339,7 +339,7 @@ char *out8;
 
 /* wp_rv12: read 16 raw SIMD v128 bytes from `r` into `out16`. */
 int wp_rv12(r, out16)
-WR_rdr *r;
+struct wr_rdr *r;
 char *out16;
 {
     int i;
@@ -356,7 +356,7 @@ char *out16;
  * Requires `memidx == 0` and stores 4-byte LE `offset` into `out_off4`.
  */
 int wp_rmem(r, out_al, out_off4)
-WR_rdr *r;
+struct wr_rdr *r;
 int *out_al;
 char *out_off4;
 {
@@ -374,7 +374,7 @@ char *out_off4;
 
 /* wp_rnam: read length-prefixed UTF-8 name into a newly allocated string. */
 int wp_rnam(r, out)
-WR_rdr *r;
+struct wr_rdr *r;
 char **out;
 {
     char *c_alloc();
@@ -402,7 +402,7 @@ char **out;
  * or `funcref`/`externref` -> `WR_TI32`). Rejects `f32`/`f64` (`0175`/`0174`)!
  */
 int wp_rvtp(r, out)
-WR_rdr *r;
+struct wr_rdr *r;
 int *out;
 {
     int b;

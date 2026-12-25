@@ -162,7 +162,7 @@ bytebuf_t *nb;
  *     optional `g` System-block `l<id>` string expansion!
  */
 int wa_ridt(g, pin, src, len, pos, out_name, max_name, out_kk, out_vt, out_sig)
-graph_t *g;
+char *g;
 cp_t *pin;
 cp_t *src;
 int len;
@@ -582,7 +582,7 @@ char *s;
 /* wa_emit: encode Pass-2 instruction bodies and emit Wasm Sections 1..12. */
 int wa_emit(m, g, pin, src, out)
 asm_mod_t *m;
-graph_t *g;
+char *g;
 cp_t *pin;
 cp_t *src;
 bytebuf_t *out;
@@ -776,7 +776,7 @@ bytebuf_t *out;
  * `out_dend4[0..3]` (if non-NULL) with the 32-bit end offset of active data.
  */
 int wa_asmg(g, in_pin, in_src, in_len, out, out_hyld, out_dend4, verbose)
-graph_t *g;
+char *g;
 cp_t *in_pin;
 cp_t *in_src;
 int in_len;

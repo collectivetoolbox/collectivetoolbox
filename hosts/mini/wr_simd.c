@@ -78,8 +78,8 @@ int is_u;
 /* ws_mem: handle `0xFD` memory loads/stores (`000..013`, `0124..0135`). */
 int ws_mem(mem, r, f, sub)
 vmem_t *mem;
-WR_rdr *r;
-WR_frm *f;
+struct wr_rdr *r;
+struct wr_frm *f;
 int sub;
 {
     char *c_mcpy();
@@ -92,8 +92,8 @@ int sub;
     int i;
     int sw;
     int dw;
-    WR_val a;
-    WR_val v;
+    struct wr_val a;
+    struct wr_val v;
 
     if (wp_rmem(r, &al, off4) != 0) return WR_ETRAP;
 
@@ -166,12 +166,12 @@ int sub;
  *   `i64x2`  : `0326..0333` (`214..219`, 6 signed ops: eq, ne, lt_s, gt_s, le_s, ge_s)
  */
 int ws_cmp(f, sub)
-WR_frm *f;
+struct wr_frm *f;
 int sub;
 {
-    WR_val a;
-    WR_val b;
-    WR_val r;
+    struct wr_val a;
+    struct wr_val b;
+    struct wr_val r;
     int lw;
     int op;
     int i;
@@ -220,8 +220,8 @@ int sub;
 /* ws_simd: top-level dispatcher for deterministic `0xFD` SIMD instructions. */
 int ws_simd(mem, r, f)
 vmem_t *mem;
-WR_rdr *r;
-WR_frm *f;
+struct wr_rdr *r;
+struct wr_frm *f;
 {
     char *c_mcpy();
     int sub;
@@ -231,10 +231,10 @@ WR_frm *f;
     int sw;
     int s;
     int any;
-    WR_val a;
-    WR_val b;
-    WR_val c;
-    WR_val v;
+    struct wr_val a;
+    struct wr_val b;
+    struct wr_val c;
+    struct wr_val v;
 
     if (wp_rulb(r, &sub) != 0) return WR_ETRAP;
     if (sub <= 013 || (sub >= 0124 && sub <= 0135)) {

@@ -44,7 +44,7 @@
 
 /* wx_skip: advance bytecode reader `r` past immediate(s) of deterministic `op`. */
 int wx_skip(r, op)
-WR_rdr *r;
+struct wr_rdr *r;
 int op;
 {
     int u;
@@ -131,7 +131,7 @@ struct wx_brc {
 struct wx_brc g_wxbc[256];
 
 int wx_bhsh(r, n)
-WR_rdr *r;
+struct wr_rdr *r;
 int n;
 {
     int h;
@@ -142,7 +142,7 @@ int n;
 
 /* wx_send: scan forward to matching `else` (`005`) or `end` (`013`). */
 int wx_send(r, found_else)
-WR_rdr *r;
+struct wr_rdr *r;
 int *found_else;
 {
     struct wx_brc *ce;
@@ -199,7 +199,7 @@ int *found_else;
 
 /* wx_snes: scan forward past `n` unmatched `end` (`013`) opcodes. */
 int wx_snes(r, n)
-WR_rdr *r;
+struct wr_rdr *r;
 int n;
 {
     struct wx_brc *ce;

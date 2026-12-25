@@ -696,7 +696,7 @@ bytebuf_t *out;
  */
 int wa_eise(m, g, pin, src, end_pos, pos, until_end, allow_els, code)
 asm_mod_t *m;
-graph_t *g;
+char *g;
 cp_t *pin;
 cp_t *src;
 int end_pos;
@@ -932,7 +932,7 @@ bytebuf_t *code;
 /* wa_ebdy: RLE-encode `f`'s locals and assemble its instruction body + `0x0B`. */
 int wa_ebdy(m, g, pin, f, src, code)
 asm_mod_t *m;
-graph_t *g;
+char *g;
 cp_t *pin;
 asm_fnc_t *f;
 cp_t *src;

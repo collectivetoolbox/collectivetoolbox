@@ -45,12 +45,12 @@
 
 /* wo_i32: execute i32 unary, binary, comparison, or sign-extend opcode `op`. */
 int wo_i32(f, op)
-WR_frm *f;
+struct wr_frm *f;
 int op;
 {
-    WR_val a;
-    WR_val b;
-    WR_val r;
+    struct wr_val a;
+    struct wr_val b;
+    struct wr_val r;
     int cmp;
     int cond;
     int sh;
@@ -120,12 +120,12 @@ int op;
 
 /* wo_i64: execute i64 unary, binary, comparison, or sign-extend opcode `op`. */
 int wo_i64(f, op)
-WR_frm *f;
+struct wr_frm *f;
 int op;
 {
-    WR_val a;
-    WR_val b;
-    WR_val r;
+    struct wr_val a;
+    struct wr_val b;
+    struct wr_val r;
     int cmp;
     int cond;
     int sh;
@@ -197,11 +197,11 @@ int op;
 
 /* wo_conv: i32.wrap_i64 (0247), i64.extend_i32_s (0254), i64.extend_i32_u (0255). */
 int wo_conv(f, op)
-WR_frm *f;
+struct wr_frm *f;
 int op;
 {
-    WR_val a;
-    WR_val r;
+    struct wr_val a;
+    struct wr_val r;
     if (we_pop(f, &a) != WR_OK) return WR_ETRAP;
     wn_zero(r.vl_b, 16);
     if (op == 0247) {
@@ -220,4 +220,67 @@ int op;
         return we_push(f, &r);
     }
     return WR_EINV;
+}
+
+/* we_push: push `WR_val *v` onto frame `f`'s operand stack (growing lazily). */
+int we_push(f, v)
+struct wr_frm *f;
+struct wr_val *v;
+{
+    char *c_calloc();
+    char *c_mcpy();
+    int ncap;
+    struct wr_val *nbuf;
+    if (f->fr_sp >= f->fr_cstk) {
+        if (f->fr_cstk >= 4096) return WR_EOOM;
+        ncap = f->fr_cstk ? (f->fr_cstk * 2) : 16;
+        if (ncap > 4096) ncap = 4096;
+        nbuf = c_calloc(ncap, sizeof *nbuf);
+        if (!nbuf) return WR_EOOM;
+        if (f->fr_sp > 0) {
+            c_mcpy(nbuf, f->fr_stk, f->fr_sp * (sizeof *nbuf));
+            c_free(f->fr_stk);
+        }
+        f->fr_stk = nbuf;
+        f->fr_cstk = ncap;
+    }
+    c_mcpy(&f->fr_stk[f->fr_sp], v, sizeof *v);
+    f->fr_sp++;
+    return WR_OK;
+}
+
+/* we_pop: pop top `WR_val` from frame `f`'s operand stack into `*out`. */
+int we_pop(f, out)
+struct wr_frm *f;
+struct wr_val *out;
+{
+    char *c_mcpy();
+    if (f->fr_sp <= 0) return WR_ETRAP;
+    f->fr_sp--;
+    c_mcpy(out, &f->fr_stk[f->fr_sp], sizeof *out);
+    return WR_OK;
+}
+
+/* we_bgro: grow `f->fr_blk` so block index `bd` is valid. */
+int we_bgro(f, bd)
+struct wr_frm *f;
+int bd;
+{
+    char *c_calloc();
+    char *c_mcpy();
+    int ncap;
+    struct wr_blk *nbuf;
+    if (bd < f->fr_cblk) return WR_OK;
+    if (bd >= 256) return WR_EOOM;
+    ncap = f->fr_cblk ? (f->fr_cblk * 2) : 8;
+    while (ncap <= bd) ncap = ncap * 2;
+    nbuf = c_calloc(ncap, sizeof *nbuf);
+    if (!nbuf) return WR_EOOM;
+    if (f->fr_cblk > 0) {
+        c_mcpy(nbuf, f->fr_blk, f->fr_cblk * (sizeof *nbuf));
+        c_free(f->fr_blk);
+    }
+    f->fr_blk = nbuf;
+    f->fr_cblk = ncap;
+    return WR_OK;
 }
