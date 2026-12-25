@@ -78,29 +78,51 @@ struct dc_wins {
  * Backend API (7-char PDP-11 /bin/ld unique names):
  *   wr_mnew()  - allocate empty wr_mod_t
  *   wr_mdel()  - free wr_mod_t
- *   wr_load()  - parse binary Wasm bytes into wr_mod_t (0=ok, -1=err)
+ *   wr_load()  - parse binary Wasm bytes in RAM into wr_mod_t (0=ok, -1=err)
+ *   wr_ldfl()  - stream-parse binary Wasm file on disk into wr_mod_t
  *   wr_inew()  - allocate empty wr_inst_t
  *   wr_idel()  - free wr_inst_t
  *   wr_init()  - instantiate wr_mod_t into wr_inst_t (0=ok, -1=err)
  *   wr_ifree() - release instance linear memory / resources
  *   wr_ayld()  - register yield callback `fn(wr_inst_t*)`
+ *   wr_syld()  - enable/disable checkpoint-on-yield mode (`ychn = 1` on V4/V5)
  *   wr_fexp()  - find export index by (name, WR_KFUNC|WR_KGLOB), or -1
- *   wr_call()  - call exported 0-arg function, storing i32 result (0=ok, -1=err)
- *   wr_msiz()  - current linear memory size in bytes
- *   wr_mptr()  - pointer to base of linear memory
- *   wr_mgrow() - grow linear memory to at least `need` bytes (0=ok, -1=err)
- *   wr_gget()  - read i32 global by index
- *   wr_gset()  - write i32 global by index
+ *   wr_call()  - call exported 0-arg function (0=ok, 2=yielded, -1=err)
+ *   wr_resm()  - resume yielded instance (0=ok, 2=yielded, -1=err)
+ *   wr_isav()  - serialize yielded instance state & detach memory shards
+ *   wr_irst()  - restore yielded instance state & re-attach memory shards
+ *   wr_msiz()  - current linear memory size (low 16/32 bits)
+ *   wr_msz4()  - write exact 4-byte LE u32 linear memory size into `out4`
+ *   wr_mptr()  - RAM base pointer when unpaged (or C_NULL when disk-paged)
+ *   wr_mrd()   - read `len` bytes from linear memory at 32-bit `off4`
+ *   wr_mwr()   - write `len` bytes into linear memory at 32-bit `off4`
+ *   wr_mgrow() - grow linear memory to at least `need` (`int`) bytes
+ *   wr_mgr4()  - grow linear memory to at least 32-bit `need4` bytes
+ *   wr_gget()  - read i32 global (native int)
+ *   wr_gset()  - write i32 global (native int)
+ *   wr_gg32()  - read exact 4-byte LE i32 global into `out4`
+ *   wr_gs32()  - write exact 4-byte LE i32 global from `in4`
  */
 extern int wr_mdel();
 extern int wr_load();
+extern int wr_ldfl();
 extern int wr_idel();
 extern int wr_init();
 extern int wr_ifree();
 extern int wr_ayld();
+extern int wr_syld();
 extern int wr_fexp();
 extern int wr_call();
+extern int wr_resm();
+extern int wr_isav();
+extern int wr_irst();
 extern int wr_msiz();
+extern int wr_msz4();
+extern int wr_mrd();
+extern int wr_mwr();
 extern int wr_mgrow();
+extern int wr_mgr4();
 extern int wr_gget();
 extern int wr_gset();
+extern int wr_gg32();
+extern int wr_gs32();

@@ -688,3 +688,23 @@ int n;
     if (sa) wn_neg(out, ur, n); else wn_copy(out, ur, n);
     return 0;
 }
+
+/*
+ * wn_fiti: check if unsigned 4-byte `a4` fits in a non-negative native `int`.
+ * Returns `1` (storing `*out_int`) if `a4 <= INT_MAX`, else `0`.
+ */
+int wn_fiti(a4, out_int)
+char *a4;
+int *out_int;
+{
+    int sz;
+    sz = sizeof sz;
+    if (sz < 4) {
+        if (a4[2] != 0 || a4[3] != 0 || (a4[1] & 0200) != 0) return 0;
+        *out_int = (a4[0] & 0377) | ((a4[1] & 0177) << 8);
+        return 1;
+    }
+    if ((a4[3] & 0200) != 0) return 0;
+    *out_int = wn_g16(a4);
+    return 1;
+}

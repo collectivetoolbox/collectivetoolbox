@@ -4,8 +4,6 @@
 #define WR_VER_PAT 0
 #define WR_TI32 127
 #define WR_TI64 126
-#define WR_TF32 125
-#define WR_TF64 124
 #define WR_TV128 123
 #define WR_SCUST 0
 #define WR_STYPE 1
@@ -19,7 +17,7 @@
 #define WR_SELEM 9
 #define WR_SCODE 10
 #define WR_SDATA 11
-#define WR_STAG 13
+#define WR_SDCNT 12
 #define WR_EFUNC 0
 #define WR_ETBL 1
 #define WR_EMEM 2
@@ -30,7 +28,7 @@
 #define WR_ETRAP 3
 #define WR_ENF 4
 #define WR_ETYP 5
-#define WR_ETHRW 6
+#define WR_EYLD 7
 #define WR_MXLOC 4096
 #define WR_MXSTK 4096
 #define WR_MXBLK 256
@@ -87,31 +85,29 @@
 */
 
 /*
- * Pure pre-ANSI K&R C header for the unified wasmrt engine
- * (wr_num.c + wr_parse.c + wr_ext.c + wr_exec.c + wr_simd.c).
- * Requires compat.h to be included before this header.
+ * Pure pre-ANSI K&R C header for the float-free, paged, explicit-stack `wasmrt`
+ * deterministic WebAssembly engine (`wr_num.c`, `wr_parse.c`, `wr_init.c`,
+ * `wr_exec.c`, `wr_ops.c`, `wr_ext.c`, `wr_simd.c`, `wr_sim2.c`).
+ * Requires `compat.h` and `vmem.h` included before `wasmrt.h`.
  *
- * Uses dynamic heap-allocated arrays for module/instance tables so structs
- * stay small enough for 16-bit PDP-11 UNIX V4/V5 /bin/cc while supporting
- * full-size Collective Toolbox Dc modules on modern hosts.
- *
- * All Wasm scalar/SIMD values are stored as little-endian bytes in `v_b[16]`
- * so i32 (4 bytes), i64 (8 bytes), f32 (4 bytes), f64 (8 bytes), and v128
- * (16 bytes) preserve exact bit widths on both 16-bit and 64-bit targets.
- *
- * External symbol naming (7-char PDP-11 /bin/ld uniqueness):
- *   wp_*  - wr_parse.c (binary reader, section parsers, module load/free)
- *   wn_*  - wr_num.c   (exact 32-bit/64-bit K&R integer arithmetic)
- *   wx_*  - wr_ext.c   (bytecode scanner helpers, 0xFC & 0xFE handlers)
- *   we_*  - wr_exec.c  (interpreter loop, instance init/free/call)
- *   ws_*  - wr_simd.c  (0xFD SIMD handlers)
+ * Key Portability & Progressive-Enhancement Properties:
+ *   1. Float-Free Determinism: Only `i32`, `i64`, `v128`, and `funcref` (`i32`
+ *      table/func index, `-1` = null) exist; all floating-point, GC, atomic,
+ *      and exception-handling encodings fail closed with `WR_EINV`.
+ *   2. Paged Module & Linear Memory (`vmem_t`): Both the raw `.wasm` binary
+ *      (`wm_vbyt`) and guest linear memory (`wi_mem`) live in `vmem_t` arenas
+ *      (direct RAM pointers on 32/64-bit hosts; `512`-byte LRU cache over
+ *      `512 KiB` disk shards on 16-bit PDP-11 UNIX V4/V5 or `--ram-kb`).
+ *   3. Explicit Call-Frame Stack (`wi_frm`): Zero C-stack recursion on Wasm
+ *      `call`, true `O(1)` frame reuse on `return_call` / `return_call_indirect`
+ *      / `return_call_ref`, and full disk checkpoint/resume (`we_isav`/`we_ires`)
+ *      across capability yields on 16-bit multi-pass UNIX V4/V5.
  */
 
 /*
  * struct wr_val (WR_val):
- * Tagged Wasm runtime value.
- *   vl_typ - WR_TI32 (127), WR_TI64 (126), WR_TF32 (125), WR_TF64 (124), WR_TV128 (123)
- *   vl_b   - little-endian raw bytes (4 for i32/f32, 8 for i64/f64, 16 for v128)
+ * Tagged Wasm runtime value (`vl_typ` in `{WR_TI32, WR_TI64, WR_TV128}`).
+ * `vl_b` holds little-endian bytes (`4` for i32/ref, `8` for i64, `16` for v128).
  */
 struct wr_val {
     int vl_typ;
@@ -120,11 +116,7 @@ struct wr_val {
 
 /*
  * struct wr_ftyp (WR_ftyp):
- * Function signature from section 1 (type section).
- *   ft_par  - heap-allocated array of parameter value types
- *   ft_npar - number of parameters
- *   ft_res  - result value types (max WR_MXRES)
- *   ft_nres - number of results
+ * Function signature from Section 1 (Type).
  */
 struct wr_ftyp {
     char *ft_par;
@@ -136,41 +128,30 @@ struct wr_ftyp {
 /*
  * struct wr_fdef (WR_fdef):
  * Imported or defined function metadata.
- *   fd_code - pointer into module binary bytes (C_NULL for imports)
- *   fd_clen - byte length of function body (excluding locals header)
- *   fd_tidx - index into module's wm_typ[] array
+ *   fd_cof4 - 32-bit byte offset of bytecode body in `mod->wm_vbyt`
+ *   fd_cln4 - 32-bit byte length of bytecode body
+ *   fd_tidx - index into `mod->wm_typ[]`
  *   fd_loc  - heap-allocated array of local value types (params + locals)
  *   fd_nloc - total local count
+ *   fd_imp  - 1 for imported function, 0 for module-defined function
  */
 struct wr_fdef {
-    char *fd_code;
-    int fd_clen;
+    char fd_cof4[4];
+    char fd_cln4[4];
     int fd_tidx;
     char *fd_loc;
     int fd_nloc;
+    int fd_imp;
 };
 
-/*
- * struct wr_exp (WR_exp):
- * Export entry from section 7.
- *   ex_nam - heap-allocated NUL-terminated export name
- *   ex_knd - WR_EFUNC (0), WR_ETBL (1), WR_EMEM (2), WR_EGLB (3)
- *   ex_idx - exported entity index
- */
+/* Export entry from Section 7. */
 struct wr_exp {
     char *ex_nam;
     int ex_knd;
     int ex_idx;
 };
 
-/*
- * struct wr_imp (WR_imp):
- * Import entry from section 2.
- *   im_mod - heap-allocated NUL-terminated module name
- *   im_nam - heap-allocated NUL-terminated import name
- *   im_knd - WR_EFUNC (0), WR_ETBL (1), WR_EMEM (2), WR_EGLB (3)
- *   im_idx - type index (for funcs) or descriptor index
- */
+/* Import entry from Section 2. */
 struct wr_imp {
     char *im_mod;
     char *im_nam;
@@ -178,57 +159,29 @@ struct wr_imp {
     int im_idx;
 };
 
-/*
- * struct wr_glb (WR_glb):
- * Global variable definition / runtime slot.
- *   gb_typ - value type (WR_TI32..WR_TV128)
- *   gb_mut - 0 = immutable, 1 = mutable
- *   gb_val - little-endian 16-byte value payload
- */
+/* Global variable definition / live instance slot. */
 struct wr_glb {
     int gb_typ;
     int gb_mut;
     char gb_val[16];
 };
 
-/*
- * struct wr_dseg (WR_dseg):
- * Data segment metadata from section 11.
- *   ds_dat  - pointer into module binary bytes
- *   ds_len  - byte length of payload
- *   ds_pas  - 1 if passive segment, 0 if active
- *   ds_drop - 1 if already dropped by memory.init/data.drop
- */
+/* Data segment metadata from Section 11 (`ds_dof4` / `ds_dln4` in `wm_vbyt`). */
 struct wr_dseg {
-    char *ds_dat;
-    int ds_len;
+    char ds_dof4[4];
+    char ds_dln4[4];
     int ds_pas;
-    int ds_drop;
 };
 
-/*
- * struct wr_eseg (WR_eseg):
- * Element segment metadata from section 9.
- *   es_pay - pointer to element count LEB128 in module binary bytes
- *   es_cnt - number of elements
- *   es_pas - 1 if passive, 0 if active
- *   es_exp - 1 if elements are init expressions (vs func indices)
- */
+/* Element segment metadata from Section 9 (`es_pof4` in `wm_vbyt`). */
 struct wr_eseg {
-    char *es_pay;
+    char es_pof4[4];
     int es_cnt;
     int es_pas;
     int es_exp;
 };
 
-/*
- * struct wr_himp (WR_himp):
- * Host function import binding registered on an instance.
- *   hi_mod  - heap-allocated NUL-terminated module name
- *   hi_nam  - heap-allocated NUL-terminated import name
- *   hi_fn   - C callback `int fn(inst, args, argc, res)`
- *   hi_tidx - optional type index (-1 if unchecked)
- */
+/* Host function import binding registered on an instance. */
 struct wr_himp {
     char *hi_mod;
     char *hi_nam;
@@ -238,7 +191,7 @@ struct wr_himp {
 
 /*
  * struct wr_wmod (WR_wmod):
- * Parsed WebAssembly binary module (dynamic arrays allocated by wp_load).
+ * Parsed WebAssembly binary module backed by `vmem_t wm_vbyt`.
  */
 struct wr_wmod {
     WR_ftyp *wm_typ;
@@ -265,8 +218,12 @@ struct wr_wmod {
     int wm_strt;
     int wm_hstr;
 
-    int wm_minp;
+    char wm_min4[4];
+    char wm_max4[4];
+    int wm_hmax;
     int wm_tmin;
+    int wm_tmax;
+    int wm_htmx;
 
     WR_dseg *wm_dseg;
     int wm_ndseg;
@@ -276,91 +233,30 @@ struct wr_wmod {
     int wm_neseg;
     int wm_ceseg;
 
-    int *wm_tag;
-    int wm_ntag;
-    int wm_ctag;
-
-    char *wm_byt;
-    int wm_blen;
-};
-
-/*
- * struct wr_wins (WR_wins):
- * Live WebAssembly module instance.
- *   wi_mod  - owning WR_wmod*
- *   wi_mem  - heap-allocated linear memory buffer
- *   wi_msz  - current linear memory size in bytes (stored as 4-byte LEB/u32 via wi_msz4)
- *   wi_msz4 - exact 32-bit unsigned byte size of linear memory
- *   wi_glb  - mutable global slots (cloned from wm_glb at init)
- *   wi_nglb - count of globals in wi_glb
- *   wi_himp - registered host function imports
- *   wi_nhim - count of host imports
- *   wi_chim - capacity of wi_himp
- *   wi_ddrp - per-data-segment dropped flags
- *   wi_edrp - per-elem-segment dropped flags
- *   wi_tbl  - indirect call function-index table (-1 = null ref)
- *   wi_ntbl - number of entries in wi_tbl
- *   wi_ttag - thrown exception tag index (-1 = none)
- *   wi_tval - thrown exception payload values
- *   wi_ntvl - number of thrown values
- */
-struct wr_wins {
-    WR_wmod *wi_wmod;
-    char *wi_mem;
-    int wi_msz;
-    char wi_msz4[4];
-    WR_glb *wi_glb;
-    int wi_nglb;
-    WR_himp *wi_himp;
-    int wi_nhim;
-    int wi_chim;
-    char *wi_ddrp;
-    char *wi_edrp;
-    int *wi_tbl;
-    int wi_ntbl;
-    int wi_ttag;
-    WR_val wi_tval[WR_MXRES];
-    int wi_ntvl;
-};
-
-/*
- * struct wr_rdr (WR_rdr):
- * Bounds-checked bytecode / binary section reader cursor.
- *   rd_p   - current read pointer
- *   rd_end - one-past-end pointer
- */
-struct wr_rdr {
-    char *rd_p;
-    char *rd_end;
+    vmem_t wm_vbyt;
+    int wm_ownv;
 };
 
 /*
  * struct wr_blk (WR_blk):
- * Structured control-flow block stack entry.
- *   bk_typ - opcode (002 block, 003 loop, 004 if, 006 try, 031 catch_all)
- *   bk_sp  - operand stack depth upon entering block
- *   bk_ari - branch arity (params for loop, results for block/if/try)
- *   bk_ear - end arity (results produced when exiting at end)
- *   bk_cnt - bytecode continuation pointer
+ * Structured control-flow block stack entry (`bk_cof4` = 32-bit offset in `wm_vbyt`).
  */
 struct wr_blk {
     int bk_typ;
     int bk_sp;
     int bk_ari;
     int bk_ear;
-    char *bk_cnt;
+    char bk_cof4[4];
 };
 
 /*
  * struct wr_frm (WR_frm):
- * Per-invocation execution frame (heap-allocated & pooled to avoid stack overflow).
- *   fr_stk  - operand stack array (dynamically sized to WR_MXSTK)
- *   fr_sp   - current operand stack pointer
- *   fr_loc  - local variable array (dynamically sized to fn->fd_nloc)
- *   fr_nloc - number of locals in fr_loc
- *   fr_blk  - control-flow block stack (dynamically sized to WR_MXBLK)
+ * Explicit call-stack activation frame (zero C-stack recursion; serializable).
  */
 struct wr_frm {
+    int fr_fidx;
+    char fr_pc4[4];
+    int fr_bd;
     WR_val *fr_stk;
     int fr_sp;
     int fr_cstk;
@@ -372,18 +268,119 @@ struct wr_frm {
 };
 
 /*
- * All module functions return int in pre-ANSI K&R C (declare only
- * pointer-returning functions at function scope for UNIX V4):
- *   wr_num.c   - wn_zero wn_copy wn_s32i wn_u32i wn_g16 wn_isneg wn_ismin
- *                wn_eqz wn_eq wn_ne wn_cmpu wn_cmps wn_add wn_sub wn_neg
- *                wn_and wn_or wn_xor wn_mul wn_shl wn_shru wn_shrs wn_rotl
- *                wn_rotr wn_clz wn_ctz wn_popc wn_exts wn_extu wn_drem
- *                wn_divs wn_rems
- *   wr_parse.c - wp_rdu8 wp_rulb wp_rslb wp_r32l wp_r64l wp_rf32 wp_rf64
- *                wp_rv12 wp_rbyt wp_rnam wp_rvtp wp_ptyp wp_pimp wp_pfnc
- *                wp_pexp wp_pglb wp_pmem wp_ptbl wp_pelm wp_pstr wp_ptag
- *                wp_pcod wp_pdat wp_load wp_free wp_fexp wp_ahst
- *   wr_ext.c   - wx_skip wx_send wx_snes wx_scth wx_btin wx_xfc wx_xfe
- *   wr_exec.c  - we_init we_free we_call we_exec
- *   wr_simd.c  - ws_simd
+ * struct wr_wins (WR_wins):
+ * Live WebAssembly module instance with `vmem_t` linear memory and explicit
+ * call stack (`wi_frm[0..wi_nfrm-1]`).
  */
+struct wr_wins {
+    WR_wmod *wi_wmod;
+    vmem_t wi_mem;
+    char wi_mpgs[4];
+    WR_glb *wi_glb;
+    int wi_nglb;
+    WR_himp *wi_himp;
+    int wi_nhim;
+    int wi_chim;
+    char *wi_ddrp;
+    char *wi_edrp;
+    int *wi_tbl;
+    int wi_ntbl;
+    WR_frm **wi_frm;
+    int wi_nfrm;
+    int wi_cfrm;
+    int wi_ychn;
+};
+
+/*
+ * struct wr_rdr (WR_rdr):
+ * Bounds-checked bytecode / section reader cursor over `vmem_t *rd_vm`.
+ */
+struct wr_rdr {
+    vmem_t *rd_vm;
+    char rd_pos4[4];
+    char rd_end4[4];
+};
+
+extern int wn_zero();
+extern int wn_copy();
+extern int wn_s32i();
+extern int wn_u32i();
+extern int wn_g16();
+extern int wn_fiti();
+extern int wn_isneg();
+extern int wn_ismin();
+extern int wn_eqz();
+extern int wn_eq();
+extern int wn_ne();
+extern int wn_cmpu();
+extern int wn_cmps();
+extern int wn_add();
+extern int wn_sub();
+extern int wn_neg();
+extern int wn_and();
+extern int wn_or();
+extern int wn_xor();
+extern int wn_mul();
+extern int wn_shl();
+extern int wn_shru();
+extern int wn_shrs();
+extern int wn_rotl();
+extern int wn_rotr();
+extern int wn_clz();
+extern int wn_ctz();
+extern int wn_popc();
+extern int wn_exts();
+extern int wn_extu();
+extern int wn_drem();
+extern int wn_divs();
+extern int wn_rems();
+
+extern int wp_eof();
+extern int wp_rdu8();
+extern int wp_ru32();
+extern int wp_rulb();
+extern int wp_rslb();
+extern int wp_r32l();
+extern int wp_r64l();
+extern int wp_rv12();
+extern int wp_skp();
+extern int wp_skp4();
+extern int wp_rmem();
+extern int wp_rnam();
+extern int wp_rvtp();
+extern int wp_pelm();
+extern int wp_pdat();
+extern int wp_load();
+extern int wp_ldfl();
+extern int wp_free();
+extern int wp_fexp();
+extern int wp_ahst();
+
+extern int wx_skip();
+extern int wx_send();
+extern int wx_snes();
+extern int wx_btin();
+extern int wx_xfc();
+
+extern int wo_i32();
+extern int wo_i64();
+extern int wo_conv();
+
+extern int ws_sat();
+extern int ws_simd();
+extern int ws_ext();
+
+extern int we_push();
+extern int we_pop();
+extern int we_ea();
+extern int we_mgr4();
+extern int we_mgro();
+extern int we_teq();
+extern int we_fget();
+extern int we_fput();
+extern int we_init();
+extern int we_free();
+extern int we_call();
+extern int we_run();
+extern int we_isav();
+extern int we_ires();
