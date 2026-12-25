@@ -2,6 +2,7 @@
 #include "vmem.h"
 #include "dctf.h"
 #include "graph.h"
+#include "wasm_asm.h"
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
 /*
  * This file is part of Collective Toolbox, a database and document workspace and utilities.
@@ -191,7 +192,10 @@ int main()
     /* 5. Streaming multi-part graph loader, pin-aware 591/592/646, save/open, & Dc 1961 */
     if (tst_grp() != 0) return 1;
 
-    c_puts("compat+vmem+dctf+graph ok\n");
+    /* 6. Deterministic Dc-WASM assembler (typed keys, RLE locals, shuffle, float reject) */
+    if (tst_asm() != 0) return 1;
+
+    c_puts("compat+vmem+dctf+graph+asm ok\n");
     return 0;
 }
 
@@ -556,5 +560,108 @@ int tst_grp()
 {
     if (tst_gp1(0) != 0) return 1;
     if (tst_gp1(1) != 0) return 1;
+    return 0;
+}
+
+int ps_sh(cb, n)
+cpbuf_t *cb;
+int n;
+{
+    cp_t c;
+    cp_short(n, &c);
+    return cb_push(cb, &c);
+}
+
+int ps_fm(cb, n)
+cpbuf_t *cb;
+int n;
+{
+    cp_t c;
+    cp_fmt(n, &c);
+    return cb_push(cb, &c);
+}
+
+int ps_st(cb, s)
+cpbuf_t *cb;
+char *s;
+{
+    cp_t c;
+    int i;
+    for (i = 0; s[i]; i++) {
+        cp_from_int(s[i] & 0377, &c);
+        cb_push(cb, &c);
+    }
+    return 0;
+}
+
+int tst_asm()
+{
+    cpbuf_t cb;
+    bytebuf_t out;
+    cp_t sys1;
+    cp_t u32m;
+    char dend4[4];
+    int hyld;
+    int i;
+
+    cb_init(&cb);
+    bb_init(&out);
+    mk_sys(10, &sys1);
+
+    /* Leading Dc 1965..1966 pin header + nested block comment */
+    ps_sh(&cb, 1965); ps_sh(&cb, 641); cb_push(&cb, &sys1); ps_sh(&cb, 1966);
+    ps_sh(&cb, 249); ps_sh(&cb, 250); ps_st(&cb, "cmt"); ps_sh(&cb, 251); ps_sh(&cb, 251);
+
+    /* 1927 559 275 275 */
+    ps_sh(&cb, 1927); ps_sh(&cb, 559); ps_sh(&cb, 275); ps_sh(&cb, 275);
+
+    /* Pair 1: routine with key signature `270 262 280 f208 310 275 270 f208 "x" 271 311 263 "f" 271` */
+    ps_sh(&cb, 514);
+    ps_sh(&cb, 270); ps_sh(&cb, 262); ps_sh(&cb, 280); ps_fm(&cb, 208);
+    ps_sh(&cb, 310); ps_sh(&cb, 275);
+    ps_sh(&cb, 270); ps_fm(&cb, 208); ps_st(&cb, "x"); ps_sh(&cb, 271);
+    ps_sh(&cb, 311); ps_sh(&cb, 263); ps_st(&cb, "f"); ps_sh(&cb, 271);
+    ps_sh(&cb, 312);
+    /* Body: 260 262 280 263 [locals: 310 275 f208 312 f208 311]
+     *       local.get 0, i32.const 0xFFFFFFFF (unsigned bit pattern!), i32.add,
+     *       v128.const 0, v128.const 0, i8x16.shuffle [0..15], drop, 261 */
+    ps_sh(&cb, 260); ps_sh(&cb, 262); ps_sh(&cb, 280); ps_sh(&cb, 263);
+    ps_sh(&cb, 310); ps_sh(&cb, 275); ps_fm(&cb, 208); ps_sh(&cb, 312); ps_fm(&cb, 208); ps_sh(&cb, 311);
+    ps_sh(&cb, 679); dc_wint(0, &cb);
+    ps_sh(&cb, 712);
+    cp_zero(&u32m); u32m.b[0] = 0377; u32m.b[1] = 0377; u32m.b[2] = 0377; u32m.b[3] = 0377;
+    dc_wnum(&u32m, 0, &cb);
+    ps_sh(&cb, 753);
+    ps_sh(&cb, 1427); dc_wint(0, &cb);
+    ps_sh(&cb, 1427); dc_wint(0, &cb);
+    ps_sh(&cb, 1428); ps_sh(&cb, 310); ps_sh(&cb, 275);
+    for (i = 0; i < 16; i++) {
+        if (i > 0) ps_sh(&cb, 312);
+        dc_wint(i, &cb);
+    }
+    ps_sh(&cb, 311);
+    ps_sh(&cb, 673);
+    ps_sh(&cb, 261);
+    ps_sh(&cb, 515);
+
+    ps_sh(&cb, 560); ps_sh(&cb, 1928);
+
+    hyld = 0;
+    if (wa_asm(cb.cdata, cb.clen, &out, &hyld, dend4, 0) != 0 ||
+        out.len < 24 || (out.data[0] & 0377) != 0 || (out.data[1] & 0377) != 0141) {
+        c_eputs("FAIL: wa_asm deterministic module\n");
+        return 1;
+    }
+
+    /* Non-deterministic f32.const (Dc 714) MUST be rejected fail-closed! */
+    cb_clear(&cb);
+    ps_sh(&cb, 1927); ps_sh(&cb, 714); dc_wint(0, &cb); ps_sh(&cb, 673); ps_sh(&cb, 1928);
+    if (wa_asm(cb.cdata, cb.clen, &out, &hyld, dend4, 0) == 0) {
+        c_eputs("FAIL: wa_asm accepted non-deterministic f32.const\n");
+        return 1;
+    }
+
+    cb_free(&cb);
+    bb_free(&out);
     return 0;
 }

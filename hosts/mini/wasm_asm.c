@@ -1,16 +1,8 @@
 #include "compat.h"
+#include "vmem.h"
 #include "dctf.h"
+#include "graph.h"
 #include "wasm_asm.h"
-#define WA_MSYM 64
-#define WA_MPAR 64
-#define WA_MRES 8
-#define WA_MLOC 512
-#define asm_par_t struct dc_apar
-#define asm_typ_t struct dc_atyp
-#define asm_glb_t struct dc_aglb
-#define asm_dat_t struct dc_adat
-#define asm_fnc_t struct dc_afnc
-#define asm_mod_t struct dc_amod
 /* SPDX-License-Identifier: AGPL-3.0-or-later AND Apache-2.0 */
 /* SPDX-License-Identifier for parts from wasm-rt: Apache-2.0 */
 /*
@@ -48,84 +40,36 @@
 */
 
 /*
- * Minimal Dc Wasm source -> WebAssembly binary assembler.
- * Pure pre-ANSI K&R C (compiles on modern GCC and UNIX V4/V5 /bin/cc).
- * Struct fields and public names are unique in their first 8 characters.
+ * wasm_asm.c -- Deterministic Dc-WASM intermediate tables, frozen
+ * `BootstrapKernelVersion::V1` token allowlist, LEB128 immediate encoders,
+ * and structured instruction-sequence assembler (`wa_ebdy`).
+ *
+ * Companion module `wasm_as2.c` holds top-level Dc-WASM parsing (typed keys,
+ * routine headers, binary data segments, and Section 1..12 emission).
  */
 
-struct dc_apar {
-    char ap_name[WA_MSYM];
-    char ap_type; /* 0 = none, 0177..0173 */
-};
+extern int wn_zero();
+extern int wn_copy();
+extern int wn_u32i();
+extern int wn_eqz();
+extern int wn_cmpu();
+extern int wn_add();
+extern int wn_shru();
 
-struct dc_atyp {
-    char at_par[WA_MPAR];
-    int at_npar;
-    char at_res[WA_MRES];
-    int at_nres;
-};
-
-struct dc_aglb {
-    char ag_name[WA_MSYM];
-    char ag_type;
-    int ag_mut;
-    int ag_isdo;
-    int ag_u32;
-    cp_t ag_mag;
-    int ag_neg;
-};
-
-struct dc_adat {
-    int ad_off;
-    char *ad_byt;
-    int ad_len;
-};
-
-struct dc_afnc {
-    char af_name[WA_MSYM];
-    char af_rt; /* 0 if none */
-    asm_par_t *af_par;
-    int af_npar;
-    int af_cpar;
-    char *af_loc;
-    int af_nloc;
-    int af_cloc;
-    int af_tidx;
-    int af_bs;
-    int af_be;
-    int af_yld;
-};
-
-struct dc_amod {
-    asm_typ_t *am_typ;
-    int am_ntyp;
-    int am_ctyp;
-    asm_glb_t *am_glb;
-    int am_nglb;
-    int am_cglb;
-    asm_dat_t *am_dat;
-    int am_ndat;
-    int am_cdat;
-    int am_dcur;
-    asm_fnc_t *am_fnc;
-    int am_nfnc;
-    int am_cfnc;
-    int am_yfnc; /* original def index, or -1 */
-    int am_ytyp; /* type index of ()->(), or -1 */
-};
-
-int wa_minit(m)
+/* wa_mini: initialize empty `asm_mod_t` (starting active data at offset 32). */
+int wa_mini(m)
 asm_mod_t *m;
 {
     char *c_mset();
     c_mset(m, 0, sizeof *m);
-    m->am_dcur = 32;
+    wn_u32i(m->am_dcur, 32, 4);
     m->am_yfnc = -1;
     m->am_ytyp = -1;
     return 0;
 }
 
-int wa_mfree(m)
+/* wa_mfre: release all heap arrays owned by `asm_mod_t`. */
+int wa_mfre(m)
 asm_mod_t *m;
 {
     int i;
@@ -133,31 +77,17 @@ asm_mod_t *m;
         if (m->am_dat[i].ad_byt) c_free(m->am_dat[i].ad_byt);
     }
     for (i = 0; i < m->am_nfnc; i++) {
-        if (m->am_fnc[i].af_par) c_free(m->am_fnc[i].af_par);
         if (m->am_fnc[i].af_loc) c_free(m->am_fnc[i].af_loc);
     }
     if (m->am_typ) c_free(m->am_typ);
     if (m->am_glb) c_free(m->am_glb);
     if (m->am_dat) c_free(m->am_dat);
     if (m->am_fnc) c_free(m->am_fnc);
-    wa_minit(m);
+    wa_mini(m);
     return 0;
 }
 
-int wa_pvtp(c, out)
-cp_t *c;
-char *out;
-{
-    int n;
-    if (!cp_is_fmt(c, &n)) return -1;
-    if (n == 208) { *out = 0177; return 0; } /* i32 */
-    if (n == 210) { *out = 0176; return 0; } /* i64 */
-    if (n == 216) { *out = 0175; return 0; } /* f32 */
-    if (n == 217) { *out = 0174; return 0; } /* f64 */
-    if (n == 212) { *out = 0173; return 0; } /* v128 */
-    return -1;
-}
-
+/* wa_issh: return `1` if `src[pos]` is `Short Dc expected`, else `0`. */
 int wa_issh(src, len, pos, expected)
 cp_t *src;
 int len;
@@ -165,153 +95,275 @@ int pos;
 int expected;
 {
     int n;
-    if (pos >= len) return 0;
+    if (pos < 0 || pos >= len) return 0;
     return cp_is_short(&src[pos], &n) && n == expected;
 }
 
-int wa_rnam(src, len, pos, out_name, max_name, has_type, out_type)
+/*
+ * wa_skcm: advance `*pos` past any single-line (`Dc 246`/`247`..`Dc 248`) or
+ * nested block (`Dc 249`/`250`..`Dc 251`) comment frames, respecting `Dc 255`.
+ * Returns `0` on success, `-1` on unclosed comment.
+ */
+int wa_skcm(src, len, pos)
 cp_t *src;
 int len;
 int *pos;
-char *out_name;
-int max_name;
-int *has_type;
-char *out_type;
 {
     int p;
-    int ni;
-    char vt;
+    int n;
+    int dep;
+    int closed;
+
     p = *pos;
-    if (!wa_issh(src, len, p, 270)) return -1;
-    p++;
-    if (has_type) *has_type = 0;
-    if (p < len && wa_pvtp(&src[p], &vt) == 0) {
-        if (has_type) *has_type = 1;
-        if (out_type) *out_type = vt;
-        p++;
-    }
-    ni = 0;
-    while (p < len && !wa_issh(src, len, p, 271)) {
-        if (cp_fits_int(&src[p]) && ni + 1 < max_name) {
-            out_name[ni++] = cp_to_int(&src[p]) & 0177;
+    while (p < len && cp_is_short(&src[p], &n)) {
+        if (n == 246 || n == 247) {
+            p++;
+            closed = 0;
+            while (p < len) {
+                if (wa_issh(src, len, p, 255)) {
+                    p = p + 2;
+                    continue;
+                }
+                if (wa_issh(src, len, p, 248)) {
+                    p++;
+                    closed = 1;
+                    break;
+                }
+                p++;
+            }
+            if (!closed) return -1;
+        } else if (n == 249 || n == 250) {
+            p++;
+            dep = 1;
+            while (p < len && dep > 0) {
+                if (wa_issh(src, len, p, 255)) {
+                    p = p + 2;
+                    continue;
+                }
+                if (cp_is_short(&src[p], &n)) {
+                    if (n == 249 || n == 250) dep++;
+                    else if (n == 251) dep--;
+                }
+                p++;
+            }
+            if (dep != 0) return -1;
+        } else {
+            break;
         }
-        p++;
     }
-    if (!wa_issh(src, len, p, 271)) return -1;
-    p++;
-    out_name[ni] = '\0';
     *pos = p;
     return 0;
 }
 
-int wa_b64d(c)
+/* wa_sktp: skip one `<type>` token (either single token or balanced `262..263`). */
+int wa_sktp(src, len, pos)
+cp_t *src;
+int len;
+int *pos;
+{
+    int p;
+    int dep;
+    int n;
+    if (wa_skcm(src, len, pos) != 0) return -1;
+    p = *pos;
+    if (p >= len) return -1;
+    if (!wa_issh(src, len, p, 262)) {
+        *pos = p + 1;
+        return 0;
+    }
+    p++;
+    dep = 1;
+    while (p < len && dep > 0) {
+        if (wa_issh(src, len, p, 255)) {
+            p = p + 2;
+            continue;
+        }
+        if (cp_is_short(&src[p], &n)) {
+            if (n == 262) dep++;
+            else if (n == 263) dep--;
+        }
+        p++;
+    }
+    if (dep != 0) return -1;
+    *pos = p;
+    return 0;
+}
+
+/*
+ * wa_skls: consume `Dc 310 [number:len]? <elem_type>` opening header of a
+ * typed Dc list (`[list:T]`). Leaves `*pos` at the first element (or `Dc 311`).
+ */
+int wa_skls(src, len, pos)
+cp_t *src;
+int len;
+int *pos;
+{
+    int neg;
+    cp_t mag;
+    if (wa_skcm(src, len, pos) != 0) return -1;
+    if (!wa_issh(src, len, *pos, 310)) return -1;
+    (*pos)++;
+    if (wa_skcm(src, len, pos) != 0) return -1;
+    if (wa_issh(src, len, *pos, 6)) {
+        if (dc_rnum(src, len, pos, &neg, &mag) != 0) return -1;
+    }
+    return wa_sktp(src, len, pos);
+}
+
+/*
+ * wa_pvtp: map a single deterministic Format Dc (`f199..f212`, `f351`, `f1424`)
+ * to its Wasm binary value type (`0177`=i32, `0176`=i64, `0173`=v128).
+ * Rejects float (`f32`/`f64`) and non-deterministic formats fail-closed (`-1`).
+ */
+int wa_pvtp(c, out)
 cp_t *c;
+char *out;
 {
     int n;
-    if (!cp_is_short(c, &n)) return -1;
-    if (n >= 127 && n <= 190) return n - 127;
-    if (n == 195) return -2; /* padding */
+    if (!cp_is_fmt(c, &n)) return -1;
+    if ((n >= 199 && n <= 208) || n == 351 || n == 1424) {
+        *out = 0177;
+        return 0;
+    }
+    if (n == 209 || n == 210) {
+        *out = 0176;
+        return 0;
+    }
+    if (n == 211 || n == 212) {
+        *out = 0173;
+        return 0;
+    }
     return -1;
 }
 
-int wa_rbin(src, len, pos, out_bytes, out_len)
+/*
+ * wa_rvtp: read a Wasm value type at `src[*pos]`:
+ *   - bare deterministic Format Dc (`f208` -> `i32`, etc.)
+ *   - `Dc 262 Dc 280 ... Dc 263` -> `0160` (`funcref`)
+ *   - `Dc 262 <FormatDc> Dc 263` -> mapped value type
+ */
+int wa_rvtp(src, len, pos, out)
 cp_t *src;
 int len;
 int *pos;
-char **out_bytes;
-int *out_len;
+char *out;
 {
-    char *c_alloc();
     int p;
-    int neg;
-    cp_t plen_cp;
-    int plen;
-    char *bytes;
-    int bi;
-    int d0;
-    int d1;
-    int d2;
-    int d3;
-
+    int dep;
+    int n;
+    if (wa_skcm(src, len, pos) != 0) return -1;
     p = *pos;
-    if (!wa_issh(src, len, p, 203)) return -1;
-    p++;
-    while (p < len && !wa_issh(src, len, p, 6)) {
-        if (wa_issh(src, len, p, 204)) return -1;
+    if (p >= len) return -1;
+    if (wa_issh(src, len, p, 262)) {
         p++;
-    }
-    if (dc_rnum(src, len, &p, &neg, &plen_cp) != 0) return -1;
-    if (neg || !cp_fits_int(&plen_cp)) return -1;
-    plen = cp_to_int(&plen_cp);
-
-    bytes = c_alloc(plen ? plen : 1);
-    if (!bytes) return -1;
-    bi = 0;
-
-    while (p < len && !wa_issh(src, len, p, 204)) {
-        if (p + 3 >= len) break;
-        d0 = wa_b64d(&src[p]);
-        d1 = wa_b64d(&src[p + 1]);
-        d2 = wa_b64d(&src[p + 2]);
-        d3 = wa_b64d(&src[p + 3]);
-        if (d0 < 0 || d1 < 0) {
-            c_free(bytes);
-            return -1;
+        if (wa_skcm(src, len, &p) != 0 || p >= len) return -1;
+        if (wa_issh(src, len, p, 280)) {
+            p++;
+            dep = 1;
+            while (p < len && dep > 0) {
+                if (cp_is_short(&src[p], &n)) {
+                    if (n == 262) dep++;
+                    else if (n == 263) dep--;
+                }
+                p++;
+            }
+            if (dep != 0) return -1;
+            *out = 0160;
+            *pos = p;
+            return 0;
         }
-        if (bi < plen) bytes[bi++] = ((d0 << 2) | ((d1 >> 4) & 3)) & 0377;
-        if (d2 >= 0 && bi < plen) bytes[bi++] = (((d1 & 15) << 4) | ((d2 >> 2) & 15)) & 0377;
-        if (d3 >= 0 && bi < plen) bytes[bi++] = (((d2 & 3) << 6) | (d3 & 63)) & 0377;
-        p = p + 4;
+        if (wa_pvtp(&src[p], out) != 0) return -1;
+        p++;
+        if (wa_skcm(src, len, &p) != 0 || !wa_issh(src, len, p, 263)) return -1;
+        *pos = p + 1;
+        return 0;
     }
-    if (!wa_issh(src, len, p, 204)) {
-        c_free(bytes);
-        return -1;
-    }
-    p++;
-    *out_bytes = bytes;
-    *out_len = plen;
-    *pos = p;
+    if (wa_pvtp(&src[p], out) != 0) return -1;
+    *pos = p + 1;
     return 0;
 }
 
-int wa_atyp(m, params, nparams, results, nresults)
+/*
+ * wa_detk: return `1` iff Short Dc `n` is in the frozen
+ * `BootstrapKernelVersion::V1` deterministic WebAssembly instruction allowlist.
+ */
+int wa_detk(n)
+int n;
+{
+    if (n >= 647 && n <= 652) return 1;
+    if (n >= 658 && n <= 668) return 1;
+    if (n >= 673 && n <= 675) return 1;
+    if (n >= 679 && n <= 685) return 1;
+    if (n == 687 || n == 688) return 1;
+    if (n >= 691 && n <= 702) return 1;
+    if (n >= 705 && n <= 713) return 1;
+    if (n >= 716 && n <= 737) return 1;
+    if (n >= 750 && n <= 785) return 1;
+    if (n == 814 || n == 819 || n == 820) return 1;
+    if (n >= 839 && n <= 843) return 1;
+    if (n >= 855 && n <= 861) return 1;
+    if (n >= 1167 && n <= 1176) return 1;
+    if (n >= 1415 && n <= 1433) return 1;
+    if (n >= 1436 && n <= 1445) return 1;
+    if (n >= 1450 && n <= 1479) return 1;
+    if (n >= 1492 && n <= 1508) return 1;
+    if (n >= 1511 && n <= 1517) return 1;
+    if (n >= 1522 && n <= 1530) return 1;
+    if (n >= 1533 && n <= 1536) return 1;
+    if (n >= 1538 && n <= 1562) return 1;
+    if (n >= 1564 && n <= 1568) return 1;
+    if (n >= 1570 && n <= 1576) return 1;
+    if (n == 1578 || n == 1579) return 1;
+    if (n >= 1582 && n <= 1589) return 1;
+    if (n == 1592) return 1;
+    if (n >= 1596 && n <= 1601) return 1;
+    if (n >= 1603 && n <= 1608) return 1;
+    if (n == 1610 || n == 1611) return 1;
+    if (n >= 1614 && n <= 1621) return 1;
+    if (n == 1624) return 1;
+    if (n >= 1628 && n <= 1638) return 1;
+    return 0;
+}
+
+/* wa_atyp: intern `(params, results)` in `m->am_typ` and return type index. */
+int wa_atyp(m, sig)
 asm_mod_t *m;
-char *params;
-int nparams;
-char *results;
-int nresults;
+asm_sig_t *sig;
 {
     char *c_reallc();
     char *c_mcpy();
     int i;
     int nc;
-    asm_typ_t *t;
-    asm_typ_t *nt;
-    if (nparams > WA_MPAR || nresults > WA_MRES) return -1;
+    asm_sig_t *t;
+    asm_sig_t *nt;
+    if (sig->as_npar > WA_MPAR || sig->as_nres > WA_MRES) return -1;
     for (i = 0; i < m->am_ntyp; i++) {
         t = &m->am_typ[i];
-        if (t->at_npar == nparams && t->at_nres == nresults) {
-            if ((nparams == 0 || c_mcmp(t->at_par, params, nparams) == 0) &&
-                (nresults == 0 || c_mcmp(t->at_res, results, nresults) == 0)) {
+        if (t->as_npar == sig->as_npar && t->as_nres == sig->as_nres) {
+            if ((sig->as_npar == 0 ||
+                 c_mcmp(t->as_par, sig->as_par, sig->as_npar) == 0) &&
+                (sig->as_nres == 0 ||
+                 c_mcmp(t->as_res, sig->as_res, sig->as_nres) == 0)) {
                 return i;
             }
         }
     }
     if (m->am_ntyp >= m->am_ctyp) {
-        nc = m->am_ctyp ? m->am_ctyp * 2 : 16;
+        nc = m->am_ctyp ? (m->am_ctyp * 2) : 16;
         nt = c_reallc(m->am_typ, m->am_ctyp * sizeof *nt, nc * sizeof *nt);
         if (!nt) return -1;
         m->am_typ = nt;
         m->am_ctyp = nc;
     }
     t = &m->am_typ[m->am_ntyp];
-    t->at_npar = nparams;
-    t->at_nres = nresults;
-    if (nparams > 0) c_mcpy(t->at_par, params, nparams);
-    if (nresults > 0) c_mcpy(t->at_res, results, nresults);
+    t->as_npar = sig->as_npar;
+    t->as_nres = sig->as_nres;
+    if (sig->as_npar > 0) c_mcpy(t->as_par, sig->as_par, sig->as_npar);
+    if (sig->as_nres > 0) c_mcpy(t->as_res, sig->as_res, sig->as_nres);
     return m->am_ntyp++;
 }
 
+/* wa_aglb: append global `g` (rejecting duplicate symbol names). */
 int wa_aglb(m, g)
 asm_mod_t *m;
 asm_glb_t *g;
@@ -321,8 +373,9 @@ asm_glb_t *g;
     int nc;
     asm_glb_t *ng;
     asm_glb_t *dst;
+    if (wa_fglb(m, g->ag_name) >= 0) return -1;
     if (m->am_nglb >= m->am_cglb) {
-        nc = m->am_cglb ? m->am_cglb * 2 : 16;
+        nc = m->am_cglb ? (m->am_cglb * 2) : 16;
         ng = c_reallc(m->am_glb, m->am_cglb * sizeof *ng, nc * sizeof *ng);
         if (!ng) return -1;
         m->am_glb = ng;
@@ -333,66 +386,63 @@ asm_glb_t *g;
     dst->ag_type = g->ag_type;
     dst->ag_mut = g->ag_mut;
     dst->ag_isdo = g->ag_isdo;
-    dst->ag_u32 = g->ag_u32;
+    c_mcpy(dst->ag_off4, g->ag_off4, 4);
     cp_copy(&dst->ag_mag, &g->ag_mag);
     dst->ag_neg = g->ag_neg;
     return m->am_nglb++;
 }
 
-int wa_adat(m, offset, bytes, len)
+/* wa_adat: append active data segment `(off4, bytes, len)` to `m->am_dat`. */
+int wa_adat(m, off4, bytes, len)
 asm_mod_t *m;
-int offset;
+char *off4;
 char *bytes;
 int len;
 {
     char *c_reallc();
+    char *c_mcpy();
     int nc;
     asm_dat_t *nd;
     if (m->am_ndat >= m->am_cdat) {
-        nc = m->am_cdat ? m->am_cdat * 2 : 16;
+        nc = m->am_cdat ? (m->am_cdat * 2) : 16;
         nd = c_reallc(m->am_dat, m->am_cdat * sizeof *nd, nc * sizeof *nd);
         if (!nd) return -1;
         m->am_dat = nd;
         m->am_cdat = nc;
     }
-    m->am_dat[m->am_ndat].ad_off = offset;
+    c_mcpy(m->am_dat[m->am_ndat].ad_off4, off4, 4);
     m->am_dat[m->am_ndat].ad_byt = bytes;
     m->am_dat[m->am_ndat].ad_len = len;
     return m->am_ndat++;
 }
 
+/* wa_afnc: append routine `f` to `m->am_fnc` (rejecting duplicate symbol names). */
 int wa_afnc(m, f)
 asm_mod_t *m;
 asm_fnc_t *f;
 {
     char *c_reallc();
     char *c_mcpy();
+    int i;
     int nc;
     asm_fnc_t *nf;
     asm_fnc_t *dst;
+    for (i = 0; i < m->am_nfnc; i++) {
+        if (c_scmp(m->am_fnc[i].af_name, f->af_name) == 0) return -1;
+    }
     if (m->am_nfnc >= m->am_cfnc) {
-        nc = m->am_cfnc ? m->am_cfnc * 2 : 16;
+        nc = m->am_cfnc ? (m->am_cfnc * 2) : 16;
         nf = c_reallc(m->am_fnc, m->am_cfnc * sizeof *nf, nc * sizeof *nf);
         if (!nf) return -1;
         m->am_fnc = nf;
         m->am_cfnc = nc;
     }
     dst = &m->am_fnc[m->am_nfnc];
-    c_mcpy(dst->af_name, f->af_name, WA_MSYM);
-    dst->af_rt = f->af_rt;
-    dst->af_par = f->af_par;
-    dst->af_npar = f->af_npar;
-    dst->af_cpar = f->af_cpar;
-    dst->af_loc = f->af_loc;
-    dst->af_nloc = f->af_nloc;
-    dst->af_cloc = f->af_cloc;
-    dst->af_tidx = f->af_tidx;
-    dst->af_bs = f->af_bs;
-    dst->af_be = f->af_be;
-    dst->af_yld = f->af_yld;
+    c_mcpy(dst, f, sizeof *dst);
     return m->am_nfnc++;
 }
 
+/* wa_fglb: resolve global symbol `name` to global index (`-1` if absent). */
 int wa_fglb(m, name)
 asm_mod_t *m;
 char *name;
@@ -404,6 +454,7 @@ char *name;
     return -1;
 }
 
+/* wa_ffnc: resolve function symbol `name` to Wasm func index (`-1` if absent). */
 int wa_ffnc(m, name)
 asm_mod_t *m;
 char *name;
@@ -415,13 +466,12 @@ char *name;
         return 0;
     }
     for (i = 0; i < m->am_nfnc; i++) {
-        if (c_scmp(m->am_fnc[i].af_name, name) == 0) {
-            return i + shift;
-        }
+        if (c_scmp(m->am_fnc[i].af_name, name) == 0) return i + shift;
     }
     return -1;
 }
 
+/* wa_mfid: remap pre-import local function index `orig_idx` when yield is imported. */
 int wa_mfid(m, orig_idx)
 asm_mod_t *m;
 int orig_idx;
@@ -431,41 +481,138 @@ int orig_idx;
     return orig_idx + 1;
 }
 
-int wa_fi32(neg, mag)
+/*
+ * wa_snlb: encode `(neg, mag)` as an `nbytes`-wide (`4` for i32, `8` for i64)
+ * signed two's-complement LEB128, accepting both signed (`-2^(8n-1)..2^(8n-1)-1`)
+ * and unsigned bit-pattern (`0..2^(8n)-1`) literals identically to `wasm.rs`.
+ */
+int wa_snlb(neg, mag, nbytes, out)
 int neg;
 cp_t *mag;
+int nbytes;
+bytebuf_t *out;
 {
+    char val[8];
     int i;
-    for (i = 4; i < 16; i++) {
-        if (mag->b[i] != 0) return 0;
+    int carry;
+    int s;
+    int allz;
+    int more;
+    int byte;
+    int sfill;
+    int same;
+    int exp;
+
+    for (i = nbytes; i < 16; i++) {
+        if (mag->b[i] != 0) return -1;
     }
-    if (!neg) return (mag->b[3] & 0377) <= 0177;
-    if ((mag->b[3] & 0377) < 0200) return 1;
-    if ((mag->b[3] & 0377) == 0200 &&
-        mag->b[0] == 0 && mag->b[1] == 0 && mag->b[2] == 0) return 1;
+    if (neg && !cp_is_zero(mag)) {
+        if ((mag->b[nbytes - 1] & 0200) != 0) {
+            allz = 1;
+            for (i = 0; i < nbytes - 1; i++) {
+                if (mag->b[i] != 0) allz = 0;
+            }
+            if (!allz || (mag->b[nbytes - 1] & 0377) != 0200) return -1;
+        }
+        carry = 1;
+        for (i = 0; i < nbytes; i++) {
+            s = ((~mag->b[i]) & 0377) + carry;
+            val[i] = s & 0377;
+            carry = (s >> 8) & 1;
+        }
+    } else {
+        for (i = 0; i < nbytes; i++) val[i] = mag->b[i];
+    }
+
+    more = 1;
+    while (more) {
+        byte = val[0] & 0177;
+        sfill = (val[nbytes - 1] & 0200) ? 0376 : 0;
+        for (i = 0; i < nbytes - 1; i++) {
+            val[i] = (((val[i] & 0377) >> 7) |
+                      ((val[i + 1] & 0177) << 1)) & 0377;
+        }
+        val[nbytes - 1] = (((val[nbytes - 1] & 0377) >> 7) | sfill) & 0377;
+        same = 1;
+        exp = (byte & 0100) ? 0377 : 0;
+        for (i = 0; i < nbytes; i++) {
+            if ((val[i] & 0377) != exp) {
+                same = 0;
+                break;
+            }
+        }
+        if (same) more = 0;
+        else byte = byte | 0200;
+        if (bb_push(out, byte) != 0) return -1;
+    }
     return 0;
 }
 
-int wa_wsec(out, id, payload)
+/* wa_s32c: read `[number]` and emit 32-bit two's-complement `i32.const` SLEB128. */
+int wa_s32c(src, len, pos, out)
+cp_t *src;
+int len;
+int *pos;
 bytebuf_t *out;
-int id;
-bytebuf_t *payload;
 {
-    if (bb_push(out, id) != 0) return -1;
-    if (bb_auleb(out, payload->len) != 0) return -1;
-    return bb_app(out, payload->data, payload->len);
+    int neg;
+    cp_t mag;
+    if (wa_skcm(src, len, pos) != 0) return -1;
+    if (dc_rnum(src, len, pos, &neg, &mag) != 0) return -1;
+    return wa_snlb(neg, &mag, 4, out);
 }
 
-int wa_wnam(out, s)
+/* wa_s64c: read `[number]` and emit 64-bit two's-complement `i64.const` SLEB128. */
+int wa_s64c(src, len, pos, out)
+cp_t *src;
+int len;
+int *pos;
 bytebuf_t *out;
-char *s;
 {
-    int l;
-    l = c_slen(s);
-    if (bb_auleb(out, l) != 0) return -1;
-    return bb_app(out, s, l);
+    int neg;
+    cp_t mag;
+    if (wa_skcm(src, len, pos) != 0) return -1;
+    if (dc_rnum(src, len, pos, &neg, &mag) != 0) return -1;
+    return wa_snlb(neg, &mag, 8, out);
 }
 
+/* wa_v128: read `[number]` and emit 16 little-endian bytes for `v128.const`. */
+int wa_v128(src, len, pos, out)
+cp_t *src;
+int len;
+int *pos;
+bytebuf_t *out;
+{
+    int neg;
+    int i;
+    int carry;
+    int s;
+    int allz;
+    cp_t mag;
+    char raw[16];
+
+    if (wa_skcm(src, len, pos) != 0) return -1;
+    if (dc_rnum(src, len, pos, &neg, &mag) != 0) return -1;
+    if (neg && !cp_is_zero(&mag)) {
+        if ((mag.b[15] & 0200) != 0) {
+            allz = 1;
+            for (i = 0; i < 15; i++) {
+                if (mag.b[i] != 0) allz = 0;
+            }
+            if (!allz || (mag.b[15] & 0377) != 0200) return -1;
+        }
+        carry = 1;
+        for (i = 0; i < 16; i++) {
+            s = ((~mag.b[i]) & 0377) + carry;
+            raw[i] = s & 0377;
+            carry = (s >> 8) & 1;
+        }
+        return bb_app(out, raw, 16);
+    }
+    return bb_app(out, mag.b, 16);
+}
+
+/* wa_eulb: read non-negative `u32` `[number]` and emit unsigned LEB128. */
 int wa_eulb(src, len, pos, out)
 cp_t *src;
 int len;
@@ -474,23 +621,36 @@ bytebuf_t *out;
 {
     int neg;
     cp_t mag;
+    char u4[4];
+    if (wa_skcm(src, len, pos) != 0) return -1;
     if (dc_rnum(src, len, pos, &neg, &mag) != 0) return -1;
-    if (neg || !cp_fits_int(&mag)) return -1;
-    return bb_auleb(out, cp_to_int(&mag));
+    if (neg || !cp_u32(&mag, u4)) return -1;
+    return bb_aucp(out, &mag);
 }
 
-int wa_eslb(src, len, pos, out)
+/* wa_elan: read `[number]` lane index `0..255` and emit 1 raw byte. */
+int wa_elan(src, len, pos, out)
 cp_t *src;
 int len;
 int *pos;
 bytebuf_t *out;
 {
     int neg;
+    int i;
     cp_t mag;
+    if (wa_skcm(src, len, pos) != 0) return -1;
     if (dc_rnum(src, len, pos, &neg, &mag) != 0) return -1;
-    return bb_ascp(out, neg, &mag);
+    if (neg) return -1;
+    for (i = 1; i < 16; i++) {
+        if (mag.b[i] != 0) return -1;
+    }
+    return bb_push(out, mag.b[0] & 0377);
 }
 
+/*
+ * wa_emem: read 3-number Wasm `memarg` (`memidx`, `align_exp`, `offset`) and
+ * emit standard multi-memory binary `memarg` (`align[|0x40] [memidx] offset`).
+ */
 int wa_emem(src, len, pos, out)
 cp_t *src;
 int len;
@@ -498,678 +658,312 @@ int *pos;
 bytebuf_t *out;
 {
     int neg;
+    int i;
+    int aln;
+    char u4[4];
     cp_t mem_idx;
-    cp_t align_exp;
+    cp_t align_cp;
     cp_t offset;
-    if (dc_rnum(src, len, pos, &neg, &mem_idx) != 0) return -1;
-    if (dc_rnum(src, len, pos, &neg, &align_exp) != 0) return -1;
-    if (dc_rnum(src, len, pos, &neg, &offset) != 0) return -1;
-    if (!cp_is_zero(&mem_idx)) {
-        if (bb_auleb(out, cp_to_int(&mem_idx)) != 0) return -1;
+
+    if (wa_skcm(src, len, pos) != 0 ||
+        dc_rnum(src, len, pos, &neg, &mem_idx) != 0 ||
+        neg || !cp_u32(&mem_idx, u4)) return -1;
+    if (wa_skcm(src, len, pos) != 0 ||
+        dc_rnum(src, len, pos, &neg, &align_cp) != 0 || neg) return -1;
+    for (i = 1; i < 16; i++) {
+        if (align_cp.b[i] != 0) return -1;
     }
-    if (bb_auleb(out, cp_to_int(&align_exp)) != 0) return -1;
-    return bb_auleb(out, cp_to_int(&offset));
+    aln = align_cp.b[0] & 0377;
+    if (aln >= 64) return -1;
+    if (wa_skcm(src, len, pos) != 0 ||
+        dc_rnum(src, len, pos, &neg, &offset) != 0 || neg) return -1;
+    for (i = 8; i < 16; i++) {
+        if (offset.b[i] != 0) return -1;
+    }
+
+    if (cp_is_zero(&mem_idx)) {
+        if (bb_auleb(out, aln) != 0) return -1;
+    } else {
+        if (bb_auleb(out, aln | 0100) != 0) return -1;
+        if (bb_aucp(out, &mem_idx) != 0) return -1;
+    }
+    return bb_aucp(out, &offset);
 }
 
-int wa_ebdy(m, f, src, len, code)
+/*
+ * wa_eise: assemble Dc-WASM instructions from `src[*pos .. end_pos)` until
+ * either `end_pos` (when `until_end == 0`) or matching `Dc 658` (`WASM end`,
+ * when `until_end != 0`), enforcing balanced structured control flow and the
+ * frozen `BootstrapKernelVersion::V1` deterministic opcode allowlist.
+ */
+int wa_eise(m, g, pin, src, end_pos, pos, until_end, allow_els, code)
 asm_mod_t *m;
-asm_fnc_t *f;
+graph_t *g;
+cp_t *pin;
 cp_t *src;
-int len;
+int end_pos;
+int *pos;
+int until_end;
+int allow_els;
 bytebuf_t *code;
 {
+    extern int wa_ridt();
     int p;
-    int i;
     int n;
     int op;
     int sub;
     int neg;
     int idx;
     int li;
+    int seen_els;
+    int kkind;
+    int nlane;
     char vt;
-    char rt;
     char nm[WA_MSYM];
+    char u4[4];
+    char y4[4];
+    char one4[4];
+    char lanes[16];
+    asm_sig_t dsig;
     cp_t mag;
-    cpbuf_t labels;
+    cpbuf_t lbls;
 
-    /* locals */
-    if (bb_auleb(code, f->af_nloc) != 0) return -1;
-    for (i = 0; i < f->af_nloc; i++) {
-        if (bb_auleb(code, 1) != 0) return -1;
-        if (bb_push(code, f->af_loc[i]) != 0) return -1;
-    }
-
-    /* instructions */
-    p = f->af_bs;
-    while (p < f->af_be) {
-        if (!cp_is_short(&src[p], &n)) {
-            c_eputs("asm error: expected opcode in ");
-            c_eputs(f->af_name);
-            c_eputs("\n");
-            return -1;
+    seen_els = 0;
+    p = *pos;
+    for (;;) {
+        if (wa_skcm(src, end_pos, &p) != 0) return -1;
+        if (!until_end && p >= end_pos) {
+            *pos = p;
+            return 0;
         }
+        if (p >= end_pos) return -1;
+        if (!cp_is_short(&src[p], &n)) return -1;
+        if (n == 658) {
+            if (!until_end) return -1;
+            *pos = p + 1;
+            return 0;
+        }
+        if (n == 652) {
+            if (!allow_els || seen_els) return -1;
+            seen_els = 1;
+            p++;
+            if (bb_push(code, 005) != 0) return -1;
+            continue;
+        }
+        if (!wa_detk(n)) return -1;
         p++;
 
         if (n >= 647 && n <= 902) {
             op = n - 647;
             if (bb_push(code, op) != 0) return -1;
 
-            switch (op) {
-            case 002: /* block */
-            case 003: /* loop */
-            case 004: /* if */
-                if (wa_issh(src, len, p, 316)) {
+            if (op == 002 || op == 003 || op == 004) {
+                if (wa_skcm(src, end_pos, &p) != 0 || p >= end_pos) return -1;
+                if (wa_issh(src, end_pos, p, 316)) {
                     p++;
                     if (bb_push(code, 0100) != 0) return -1;
-                } else if (p < len && wa_pvtp(&src[p], &vt) == 0) {
-                    p++;
-                    if (bb_push(code, vt) != 0) return -1;
-                } else if (wa_eslb(src, len, &p, code) != 0) {
-                    return -1;
+                } else if (wa_issh(src, end_pos, p, 6)) {
+                    if (dc_rnum(src, end_pos, &p, &neg, &mag) != 0 ||
+                        neg || !cp_u32(&mag, u4) ||
+                        wa_snlb(0, &mag, 8, code) != 0) return -1;
+                } else {
+                    if (wa_rvtp(src, end_pos, &p, &vt) != 0 ||
+                        bb_push(code, vt) != 0) return -1;
                 }
-                break;
-
-            case 014: /* br */
-            case 015: /* br_if */
-            case 040: /* local.get */
-            case 041: /* local.set */
-            case 042: /* local.tee */
-            case 045: /* table.get */
-            case 046: /* table.set */
-            case 077: /* memory.size */
-            case 0100: /* memory.grow */
-                if (wa_eulb(src, len, &p, code) != 0) return -1;
-                break;
-
-            case 016: /* br_table: 310 elemtype nums-sep-by-312 311 default */
-                if (!wa_issh(src, len, p, 310)) return -1;
-                p++;
-                if (p < len) p++;
-                cb_init(&labels);
-                while (p < len && !wa_issh(src, len, p, 311)) {
-                    if (wa_issh(src, len, p, 312)) {
+                if (wa_eise(m, g, pin, src, end_pos, &p, 1,
+                            (op == 004) ? 1 : 0, code) != 0) return -1;
+                if (bb_push(code, 013) != 0) return -1;
+            } else if (op == 014 || op == 015 || op == 024 || op == 025 ||
+                       op == 040 || op == 041 || op == 042 || op == 045 ||
+                       op == 046 || op == 077 || op == 0100 ||
+                       op == 0325 || op == 0326) {
+                if (wa_eulb(src, end_pos, &p, code) != 0) return -1;
+            } else if (op == 016) {
+                /* br_table: `[list:number] [number:default]` */
+                if (wa_skls(src, end_pos, &p) != 0) return -1;
+                cb_init(&lbls);
+                for (;;) {
+                    if (wa_skcm(src, end_pos, &p) != 0 || p >= end_pos) {
+                        cb_free(&lbls);
+                        return -1;
+                    }
+                    if (wa_issh(src, end_pos, p, 311)) {
+                        p++;
+                        break;
+                    }
+                    if (wa_issh(src, end_pos, p, 312)) {
                         p++;
                         continue;
                     }
-                    if (dc_rnum(src, len, &p, &neg, &mag) != 0) {
-                        cb_free(&labels);
-                        return -1;
-                    }
-                    if (cb_push(&labels, &mag) != 0) {
-                        cb_free(&labels);
+                    if (dc_rnum(src, end_pos, &p, &neg, &mag) != 0 ||
+                        neg || !cp_u32(&mag, u4) ||
+                        cb_push(&lbls, &mag) != 0) {
+                        cb_free(&lbls);
                         return -1;
                     }
                 }
-                if (!wa_issh(src, len, p, 311)) {
-                    cb_free(&labels);
+                if (bb_auleb(code, lbls.clen) != 0) {
+                    cb_free(&lbls);
                     return -1;
                 }
-                p++;
-                if (bb_auleb(code, labels.clen) != 0) {
-                    cb_free(&labels);
-                    return -1;
-                }
-                for (li = 0; li < labels.clen; li++) {
-                    if (bb_auleb(code, cp_to_int(&labels.cdata[li])) != 0) {
-                        cb_free(&labels);
+                for (li = 0; li < lbls.clen; li++) {
+                    if (bb_aucp(code, &lbls.cdata[li]) != 0) {
+                        cb_free(&lbls);
                         return -1;
                     }
                 }
-                cb_free(&labels);
-                if (wa_eulb(src, len, &p, code) != 0) return -1;
-                break;
-
-            case 020: /* call */
-            case 022: /* return_call */
-            case 0322: /* ref.func */
-                if (wa_issh(src, len, p, 270)) {
-                    if (wa_rnam(src, len, &p, nm, WA_MSYM, C_NULL, C_NULL) != 0) return -1;
+                cb_free(&lbls);
+                if (wa_eulb(src, end_pos, &p, code) != 0) return -1;
+            } else if (op == 020 || op == 022 || op == 0322) {
+                /* call / return_call / ref.func */
+                if (wa_skcm(src, end_pos, &p) != 0 || p >= end_pos) return -1;
+                if (wa_issh(src, end_pos, p, 270)) {
+                    if (wa_ridt(g, pin, src, end_pos, &p, nm, WA_MSYM,
+                                &kkind, &vt, &dsig) != 0 || kkind != 0) {
+                        return -1;
+                    }
                     idx = wa_ffnc(m, nm);
-                    if (idx < 0) {
-                        c_eputs("asm error: unknown func ");
-                        c_eputs(nm);
-                        c_eputs("\n");
+                    if (idx < 0 || bb_auleb(code, idx) != 0) return -1;
+                } else {
+                    if (dc_rnum(src, end_pos, &p, &neg, &mag) != 0 ||
+                        neg || !cp_u32(&mag, u4)) return -1;
+                    if (m->am_yfnc >= 0) {
+                        wn_u32i(y4, m->am_yfnc, 4);
+                        if (wn_cmpu(u4, y4, 4) == 0) {
+                            wn_zero(u4, 4);
+                        } else {
+                            wn_u32i(one4, 1, 4);
+                            wn_add(u4, u4, one4, 4);
+                        }
+                        cp_f32(u4, &mag);
+                    }
+                    if (bb_aucp(code, &mag) != 0) return -1;
+                }
+            } else if (op == 021 || op == 023) {
+                /* call_indirect / return_call_indirect */
+                if (wa_eulb(src, end_pos, &p, code) != 0 ||
+                    wa_eulb(src, end_pos, &p, code) != 0) return -1;
+            } else if (op == 034) {
+                /* select t: `0x01 <valtype>` */
+                if (wa_rvtp(src, end_pos, &p, &vt) != 0 ||
+                    bb_push(code, 001) != 0 ||
+                    bb_push(code, vt) != 0) return -1;
+            } else if (op == 043 || op == 044) {
+                /* global.get / global.set */
+                if (wa_skcm(src, end_pos, &p) != 0 || p >= end_pos) return -1;
+                if (wa_issh(src, end_pos, p, 270)) {
+                    if (wa_ridt(g, pin, src, end_pos, &p, nm, WA_MSYM,
+                                &kkind, &vt, &dsig) != 0 || kkind != 0) {
                         return -1;
                     }
-                    if (bb_auleb(code, idx) != 0) return -1;
-                } else {
-                    if (dc_rnum(src, len, &p, &neg, &mag) != 0) return -1;
-                    if (bb_auleb(code, wa_mfid(m, cp_to_int(&mag))) != 0) return -1;
-                }
-                break;
-
-            case 021: /* call_indirect */
-            case 023: /* return_call_indirect */
-                if (wa_eulb(src, len, &p, code) != 0) return -1;
-                if (wa_eulb(src, len, &p, code) != 0) return -1;
-                break;
-
-            case 043: /* global.get */
-            case 044: /* global.set */
-                if (wa_issh(src, len, p, 270)) {
-                    if (wa_rnam(src, len, &p, nm, WA_MSYM, C_NULL, C_NULL) != 0) return -1;
                     idx = wa_fglb(m, nm);
-                    if (idx < 0) {
-                        c_eputs("asm error: unknown global ");
-                        c_eputs(nm);
-                        c_eputs("\n");
-                        return -1;
-                    }
-                    if (bb_auleb(code, idx) != 0) return -1;
+                    if (idx < 0 || bb_auleb(code, idx) != 0) return -1;
                 } else {
-                    if (wa_eulb(src, len, &p, code) != 0) return -1;
+                    if (wa_eulb(src, end_pos, &p, code) != 0) return -1;
                 }
-                break;
-
-            case 034: /* select t* */
-                if (wa_eulb(src, len, &p, code) != 0) return -1;
-                break;
-
-            case 0101: /* i32.const */
-            case 0102: /* i64.const */
-                if (wa_eslb(src, len, &p, code) != 0) return -1;
-                break;
-
-            case 0103: /* f32.const */
-                if (dc_rnum(src, len, &p, &neg, &mag) != 0) return -1;
-                if (bb_app(code, mag.b, 4) != 0) return -1;
-                break;
-
-            case 0104: /* f64.const */
-                if (dc_rnum(src, len, &p, &neg, &mag) != 0) return -1;
-                if (bb_app(code, mag.b, 8) != 0) return -1;
-                break;
-
-            case 0320: /* ref.null */
-                if (p < len && wa_pvtp(&src[p], &rt) == 0) {
-                    p++;
-                    if (bb_push(code, rt) != 0) return -1;
-                } else if (wa_eulb(src, len, &p, code) != 0) {
-                    return -1;
+            } else if (op == 0101) {
+                if (wa_s32c(src, end_pos, &p, code) != 0) return -1;
+            } else if (op == 0102) {
+                if (wa_s64c(src, end_pos, &p, code) != 0) return -1;
+            } else if (op == 0320) {
+                /* ref.null <heaptype/valtype> */
+                if (wa_skcm(src, end_pos, &p) != 0 || p >= end_pos) return -1;
+                if (wa_issh(src, end_pos, p, 6)) {
+                    if (wa_eulb(src, end_pos, &p, code) != 0) return -1;
+                } else {
+                    if (wa_rvtp(src, end_pos, &p, &vt) != 0 ||
+                        bb_push(code, vt) != 0) return -1;
                 }
-                break;
-
-            default:
-                if (op >= 050 && op <= 076) {
-                    if (wa_emem(src, len, &p, code) != 0) return -1;
-                }
-                break;
+            } else if (op >= 050 && op <= 076) {
+                if (wa_emem(src, end_pos, &p, code) != 0) return -1;
             }
-        } else if (n >= 903 && n <= 1158) {
-            sub = n - 903;
-            if (bb_push(code, 0373) != 0 || bb_auleb(code, sub) != 0) return -1;
-        } else if (n >= 1159 && n <= 1414) {
+        } else if (n >= 1167 && n <= 1176) {
+            /* 0xFC bulk memory & table instructions (`sub = 8..17`) */
             sub = n - 1159;
             if (bb_push(code, 0374) != 0 || bb_auleb(code, sub) != 0) return -1;
-            if (sub == 8) { /* memory.init */
-                if (wa_eulb(src, len, &p, code) != 0) return -1;
-                if (wa_eulb(src, len, &p, code) != 0) return -1;
-            } else if (sub == 9) { /* data.drop */
-                if (wa_eulb(src, len, &p, code) != 0) return -1;
-            } else if (sub == 10) { /* memory.copy */
-                if (wa_eulb(src, len, &p, code) != 0) return -1;
-                if (wa_eulb(src, len, &p, code) != 0) return -1;
-            } else if (sub == 11) { /* memory.fill */
-                if (wa_eulb(src, len, &p, code) != 0) return -1;
+            if (sub == 8 || sub == 10 || sub == 12 || sub == 14) {
+                if (wa_eulb(src, end_pos, &p, code) != 0 ||
+                    wa_eulb(src, end_pos, &p, code) != 0) return -1;
+            } else {
+                if (wa_eulb(src, end_pos, &p, code) != 0) return -1;
             }
-        } else if (n >= 1415 && n <= 1926) {
+        } else if (n >= 1415 && n <= 1638) {
+            /* 0xFD deterministic integer SIMD instructions */
             sub = n - 1415;
             if (bb_push(code, 0375) != 0 || bb_auleb(code, sub) != 0) return -1;
             if (sub <= 11 || sub == 92 || sub == 93) {
-                if (wa_emem(src, len, &p, code) != 0) return -1;
-            } else if (sub == 12 || sub == 13) {
-                if (dc_rnum(src, len, &p, &neg, &mag) != 0) return -1;
-                if (bb_app(code, mag.b, 16) != 0) return -1;
+                if (wa_emem(src, end_pos, &p, code) != 0) return -1;
+            } else if (sub == 12) {
+                if (wa_v128(src, end_pos, &p, code) != 0) return -1;
+            } else if (sub == 13) {
+                /* i8x16.shuffle: `[list:number]` of exact length 16 */
+                if (wa_skls(src, end_pos, &p) != 0) return -1;
+                nlane = 0;
+                for (;;) {
+                    if (wa_skcm(src, end_pos, &p) != 0 || p >= end_pos) return -1;
+                    if (wa_issh(src, end_pos, p, 311)) {
+                        p++;
+                        break;
+                    }
+                    if (wa_issh(src, end_pos, p, 312)) {
+                        p++;
+                        continue;
+                    }
+                    if (nlane >= 16) return -1;
+                    if (dc_rnum(src, end_pos, &p, &neg, &mag) != 0 || neg) {
+                        return -1;
+                    }
+                    for (li = 1; li < 16; li++) {
+                        if (mag.b[li] != 0) return -1;
+                    }
+                    lanes[nlane++] = mag.b[0];
+                }
+                if (nlane != 16 || bb_app(code, lanes, 16) != 0) return -1;
+            } else if (sub >= 21 && sub <= 30) {
+                if (wa_elan(src, end_pos, &p, code) != 0) return -1;
+            } else if (sub >= 84 && sub <= 91) {
+                if (wa_emem(src, end_pos, &p, code) != 0 ||
+                    wa_elan(src, end_pos, &p, code) != 0) return -1;
             }
         } else {
-            c_eputs("asm error: unexpected token in ");
-            c_eputs(f->af_name);
-            c_eputs("\n");
             return -1;
         }
     }
-
-    return bb_push(code, 013);
 }
 
-int wa_asm(src, src_len, out, out_has_yield, out_data_end, verbose)
+/* wa_ebdy: RLE-encode `f`'s locals and assemble its instruction body + `0x0B`. */
+int wa_ebdy(m, g, pin, f, src, code)
+asm_mod_t *m;
+graph_t *g;
+cp_t *pin;
+asm_fnc_t *f;
 cp_t *src;
-int src_len;
-bytebuf_t *out;
-int *out_has_yield;
-int *out_data_end;
-int verbose;
+bytebuf_t *code;
 {
-    char *c_mset();
-    char *c_mcpy();
-    char *c_reallc();
-    asm_mod_t m;
-    asm_glb_t g;
-    asm_fnc_t f;
-    asm_par_t *npar;
-    asm_typ_t *t;
-    asm_glb_t *gp;
-    bytebuf_t sec;
-    bytebuf_t body;
-    char mname[WA_MSYM];
-    char ptypes[WA_MPAR];
-    char rtypes[1];
-    char mtype;
-    char vt;
-    char pt;
-    char lt;
-    char *bytes;
-    char *nloc;
-    int blen;
-    int off;
-    int has_type;
-    int ht;
-    int nr;
-    int depth;
-    int p;
+    int nruns;
     int i;
-    int nc;
-    int idx;
-    int shift;
-    int pages;
+    int run_len;
+    int p;
 
-    wa_minit(&m);
-    p = 0;
-
-    /* Expect: 1927 559 275 275 member* 560 1928 */
-    if (!wa_issh(src, src_len, p, 1927)) {
-        c_eputs("asm error: expected 1927 at start of module\n");
-        return -1;
+    nruns = 0;
+    for (i = 0; i < f->af_nloc; i++) {
+        if (i == 0 || f->af_loc[i] != f->af_loc[i - 1]) nruns++;
     }
-    p++;
-    if (!wa_issh(src, src_len, p, 559) ||
-        !wa_issh(src, src_len, p + 1, 275) ||
-        !wa_issh(src, src_len, p + 2, 275)) {
-        c_eputs("asm error: expected 559 275 275 after 1927\n");
-        return -1;
-    }
-    p = p + 3;
-
-    /* Pass 1: parse all members */
-    while (p < src_len && !wa_issh(src, src_len, p, 560)) {
-        if (!wa_issh(src, src_len, p, 514)) {
-            c_eputs("asm error: expected 514 member\n");
-            wa_mfree(&m);
-            return -1;
+    if (bb_auleb(code, nruns) != 0) return -1;
+    i = 0;
+    while (i < f->af_nloc) {
+        run_len = 1;
+        while (i + run_len < f->af_nloc &&
+               f->af_loc[i + run_len] == f->af_loc[i]) {
+            run_len++;
         }
-        p++;
-        mtype = 0177;
-        if (wa_rnam(src, src_len, &p, mname, WA_MSYM, &has_type, &mtype) != 0) {
-            c_eputs("asm error: bad member name\n");
-            wa_mfree(&m);
-            return -1;
-        }
-        if (!wa_issh(src, src_len, p, 312)) {
-            c_eputs("asm error: expected 312 after member\n");
-            wa_mfree(&m);
-            return -1;
-        }
-        p++;
-
-        if (wa_issh(src, src_len, p, 6)) {
-            /* number global */
-            c_mset(&g, 0, sizeof g);
-            c_mcpy(g.ag_name, mname, WA_MSYM);
-            if (dc_rnum(src, src_len, &p, &g.ag_neg, &g.ag_mag) != 0) {
-                wa_mfree(&m);
-                return -1;
-            }
-            g.ag_type = has_type ? mtype : (wa_fi32(g.ag_neg, &g.ag_mag) ? 0177 : 0176);
-            g.ag_mut = 1;
-            if (wa_aglb(&m, &g) < 0) {
-                wa_mfree(&m);
-                return -1;
-            }
-        } else if (wa_issh(src, src_len, p, 203)) {
-            /* binary data segment + immutable i32 offset global */
-            if (wa_rbin(src, src_len, &p, &bytes, &blen) != 0) {
-                c_eputs("asm error: bad binary member\n");
-                wa_mfree(&m);
-                return -1;
-            }
-            off = m.am_dcur;
-            if (wa_adat(&m, off, bytes, blen) < 0) {
-                c_free(bytes);
-                wa_mfree(&m);
-                return -1;
-            }
-            m.am_dcur = m.am_dcur + blen;
-            c_mset(&g, 0, sizeof g);
-            c_mcpy(g.ag_name, mname, WA_MSYM);
-            g.ag_type = 0177;
-            g.ag_mut = 0;
-            g.ag_isdo = 1;
-            g.ag_u32 = off;
-            if (wa_aglb(&m, &g) < 0) {
-                wa_mfree(&m);
-                return -1;
-            }
-        } else if (wa_issh(src, src_len, p, 260)) {
-            /* function: 260 262 280 [type | 316] [params] 263 [locals] instructions 261 */
-            c_mset(&f, 0, sizeof f);
-            c_mcpy(f.af_name, mname, WA_MSYM);
-
-            if (!wa_issh(src, src_len, p, 260) ||
-                !wa_issh(src, src_len, p + 1, 262) ||
-                !wa_issh(src, src_len, p + 2, 280)) {
-                c_eputs("asm error: bad function header\n");
-                wa_mfree(&m);
-                return -1;
-            }
-            p = p + 3;
-
-            nr = 0;
-            if (wa_issh(src, src_len, p, 316)) {
-                p++;
-            } else if (p < src_len && wa_pvtp(&src[p], &vt) == 0) {
-                f.af_rt = vt;
-                rtypes[0] = vt;
-                nr = 1;
-                p++;
-            }
-
-            if (wa_issh(src, src_len, p, 310)) {
-                p++;
-                if (wa_issh(src, src_len, p, 275)) p++;
-                while (p < src_len && !wa_issh(src, src_len, p, 311)) {
-                    if (wa_issh(src, src_len, p, 312)) {
-                        p++;
-                        continue;
-                    }
-                    pt = 0177;
-                    if (f.af_npar >= WA_MPAR) {
-                        c_eputs("asm error: too many params\n");
-                        if (f.af_par) c_free(f.af_par);
-                        wa_mfree(&m);
-                        return -1;
-                    }
-                    if (f.af_npar >= f.af_cpar) {
-                        nc = f.af_cpar ? f.af_cpar * 2 : 8;
-                        npar = c_reallc(f.af_par, f.af_cpar * sizeof *npar, nc * sizeof *npar);
-                        if (!npar) {
-                            if (f.af_par) c_free(f.af_par);
-                            wa_mfree(&m);
-                            return -1;
-                        }
-                        f.af_par = npar;
-                        f.af_cpar = nc;
-                    }
-                    if (wa_rnam(src, src_len, &p, f.af_par[f.af_npar].ap_name,
-                                WA_MSYM, &ht, &pt) != 0) {
-                        c_eputs("asm error: bad param name\n");
-                        if (f.af_par) c_free(f.af_par);
-                        wa_mfree(&m);
-                        return -1;
-                    }
-                    f.af_par[f.af_npar].ap_type = pt;
-                    ptypes[f.af_npar] = pt;
-                    f.af_npar++;
-                }
-                if (!wa_issh(src, src_len, p, 311)) {
-                    c_eputs("asm error: unclosed params\n");
-                    if (f.af_par) c_free(f.af_par);
-                    wa_mfree(&m);
-                    return -1;
-                }
-                p++;
-            }
-
-            if (!wa_issh(src, src_len, p, 263)) {
-                c_eputs("asm error: expected 263 in func\n");
-                if (f.af_par) c_free(f.af_par);
-                wa_mfree(&m);
-                return -1;
-            }
-            p++;
-
-            /* optional locals: 310 565 type (312 type)* 311 */
-            if (wa_issh(src, src_len, p, 310) && wa_issh(src, src_len, p + 1, 565)) {
-                p = p + 2;
-                while (p < src_len && !wa_issh(src, src_len, p, 311)) {
-                    if (wa_issh(src, src_len, p, 312)) {
-                        p++;
-                        continue;
-                    }
-                    if (wa_pvtp(&src[p], &lt) != 0) {
-                        c_eputs("asm error: bad local type\n");
-                        if (f.af_par) c_free(f.af_par);
-                        if (f.af_loc) c_free(f.af_loc);
-                        wa_mfree(&m);
-                        return -1;
-                    }
-                    if (f.af_nloc >= f.af_cloc) {
-                        nc = f.af_cloc ? f.af_cloc * 2 : 16;
-                        nloc = c_reallc(f.af_loc, f.af_cloc, nc);
-                        if (!nloc) {
-                            if (f.af_par) c_free(f.af_par);
-                            if (f.af_loc) c_free(f.af_loc);
-                            wa_mfree(&m);
-                            return -1;
-                        }
-                        f.af_loc = nloc;
-                        f.af_cloc = nc;
-                    }
-                    f.af_loc[f.af_nloc++] = lt;
-                    p++;
-                }
-                if (!wa_issh(src, src_len, p, 311)) {
-                    c_eputs("asm error: unclosed locals\n");
-                    if (f.af_par) c_free(f.af_par);
-                    if (f.af_loc) c_free(f.af_loc);
-                    wa_mfree(&m);
-                    return -1;
-                }
-                p++;
-            }
-
-            f.af_bs = p;
-            depth = 1;
-            while (p < src_len && depth > 0) {
-                if (wa_issh(src, src_len, p, 260)) depth++;
-                else if (wa_issh(src, src_len, p, 261)) {
-                    depth--;
-                    if (depth == 0) break;
-                }
-                p++;
-            }
-            if (depth != 0) {
-                c_eputs("asm error: unclosed func\n");
-                if (f.af_par) c_free(f.af_par);
-                if (f.af_loc) c_free(f.af_loc);
-                wa_mfree(&m);
-                return -1;
-            }
-            f.af_be = p;
-            p++; /* consume 261 */
-
-            f.af_tidx = wa_atyp(&m, ptypes, f.af_npar, rtypes, nr);
-            if (f.af_tidx < 0) {
-                if (f.af_par) c_free(f.af_par);
-                if (f.af_loc) c_free(f.af_loc);
-                wa_mfree(&m);
-                return -1;
-            }
-            if (c_scmp(f.af_name, "__ctb_capability_yield") == 0) {
-                f.af_yld = 1;
-                m.am_yfnc = m.am_nfnc;
-                m.am_ytyp = f.af_tidx;
-            }
-            if (wa_afnc(&m, &f) < 0) {
-                if (f.af_par) c_free(f.af_par);
-                if (f.af_loc) c_free(f.af_loc);
-                wa_mfree(&m);
-                return -1;
-            }
-        } else {
-            c_eputs("asm error: unknown member value for ");
-            c_eputs(mname);
-            c_eputs("\n");
-            wa_mfree(&m);
-            return -1;
-        }
-
-        if (!wa_issh(src, src_len, p, 515)) {
-            c_eputs("asm error: expected 515 after member\n");
-            wa_mfree(&m);
-            return -1;
-        }
-        p++;
+        if (bb_auleb(code, run_len) != 0) return -1;
+        if (bb_push(code, f->af_loc[i]) != 0) return -1;
+        i = i + run_len;
     }
 
-    shift = (m.am_yfnc >= 0) ? 1 : 0;
-    if (out_has_yield) *out_has_yield = (m.am_yfnc >= 0) ? 1 : 0;
-    if (out_data_end) *out_data_end = m.am_dcur;
-
-    /* Emit Wasm binary header */
-    bb_clear(out);
-    bb_push(out, 000); bb_push(out, 0141); bb_push(out, 0163); bb_push(out, 0155);
-    bb_push(out, 001); bb_push(out, 000);  bb_push(out, 000);  bb_push(out, 000);
-
-    bb_init(&sec);
-
-    /* Section 1: Type */
-    bb_clear(&sec);
-    bb_auleb(&sec, m.am_ntyp);
-    for (i = 0; i < m.am_ntyp; i++) {
-        t = &m.am_typ[i];
-        bb_push(&sec, 0140);
-        bb_auleb(&sec, t->at_npar);
-        if (t->at_npar > 0) bb_app(&sec, t->at_par, t->at_npar);
-        bb_auleb(&sec, t->at_nres);
-        if (t->at_nres > 0) bb_app(&sec, t->at_res, t->at_nres);
-    }
-    wa_wsec(out, 1, &sec);
-
-    /* Section 2: Import (if __ctb_capability_yield present) */
-    if (m.am_yfnc >= 0) {
-        bb_clear(&sec);
-        bb_auleb(&sec, 1);
-        wa_wnam(&sec, "env");
-        wa_wnam(&sec, "__ctb_capability_yield");
-        bb_push(&sec, 000);
-        bb_auleb(&sec, m.am_ytyp);
-        wa_wsec(out, 2, &sec);
-    }
-
-    /* Section 3: Function */
-    bb_clear(&sec);
-    bb_auleb(&sec, m.am_nfnc);
-    for (i = 0; i < m.am_nfnc; i++) {
-        bb_auleb(&sec, m.am_fnc[i].af_tidx);
-    }
-    wa_wsec(out, 3, &sec);
-
-    /* Section 5: Memory */
-    pages = (m.am_dcur + 32767) / 32768;
-    pages = (pages + 1) / 2;
-    if (pages < 1) pages = 1;
-    bb_clear(&sec);
-    bb_auleb(&sec, 1);
-    bb_push(&sec, 000);
-    bb_auleb(&sec, pages);
-    wa_wsec(out, 5, &sec);
-
-    /* Section 6: Global */
-    if (m.am_nglb > 0) {
-        bb_clear(&sec);
-        bb_auleb(&sec, m.am_nglb);
-        for (i = 0; i < m.am_nglb; i++) {
-            gp = &m.am_glb[i];
-            bb_push(&sec, gp->ag_type);
-            bb_push(&sec, gp->ag_mut ? 1 : 0);
-            if (gp->ag_isdo) {
-                bb_push(&sec, 0101);
-                bb_asleb(&sec, gp->ag_u32);
-            } else if ((gp->ag_type & 0377) == 0177) {
-                bb_push(&sec, 0101);
-                bb_ascp(&sec, gp->ag_neg, &gp->ag_mag);
-            } else if ((gp->ag_type & 0377) == 0176) {
-                bb_push(&sec, 0102);
-                bb_ascp(&sec, gp->ag_neg, &gp->ag_mag);
-            } else if ((gp->ag_type & 0377) == 0175) {
-                bb_push(&sec, 0103);
-                bb_app(&sec, gp->ag_mag.b, 4);
-            } else if ((gp->ag_type & 0377) == 0174) {
-                bb_push(&sec, 0104);
-                bb_app(&sec, gp->ag_mag.b, 8);
-            } else {
-                bb_push(&sec, 0101);
-                bb_push(&sec, 000);
-            }
-            bb_push(&sec, 013);
-        }
-        wa_wsec(out, 6, &sec);
-    }
-
-    /* Section 7: Export (memory + all globals + all funcs) */
-    bb_clear(&sec);
-    bb_auleb(&sec, 1 + m.am_nglb + m.am_nfnc);
-    wa_wnam(&sec, "memory");
-    bb_push(&sec, 002);
-    bb_auleb(&sec, 0);
-    for (i = 0; i < m.am_nglb; i++) {
-        wa_wnam(&sec, m.am_glb[i].ag_name);
-        bb_push(&sec, 003);
-        bb_auleb(&sec, i);
-    }
-    for (i = 0; i < m.am_nfnc; i++) {
-        idx = m.am_fnc[i].af_yld ? 0 : (i + shift);
-        wa_wnam(&sec, m.am_fnc[i].af_name);
-        bb_push(&sec, 000);
-        bb_auleb(&sec, idx);
-    }
-    wa_wsec(out, 7, &sec);
-
-    /* Section 10: Code */
-    bb_clear(&sec);
-    bb_auleb(&sec, m.am_nfnc);
-    for (i = 0; i < m.am_nfnc; i++) {
-        bb_init(&body);
-        if (m.am_fnc[i].af_yld) {
-            bb_push(&body, 000);
-            bb_push(&body, 020);
-            bb_auleb(&body, 0);
-            bb_push(&body, 013);
-        } else if (wa_ebdy(&m, &m.am_fnc[i], src, src_len, &body) != 0) {
-            bb_free(&body);
-            bb_free(&sec);
-            wa_mfree(&m);
-            return -1;
-        }
-        bb_auleb(&sec, body.len);
-        bb_app(&sec, body.data, body.len);
-        bb_free(&body);
-    }
-    wa_wsec(out, 10, &sec);
-
-    /* Section 11: Data */
-    if (m.am_ndat > 0) {
-        bb_clear(&sec);
-        bb_auleb(&sec, m.am_ndat);
-        for (i = 0; i < m.am_ndat; i++) {
-            bb_push(&sec, 000);
-            bb_push(&sec, 0101);
-            bb_asleb(&sec, m.am_dat[i].ad_off);
-            bb_push(&sec, 013);
-            bb_auleb(&sec, m.am_dat[i].ad_len);
-            if (m.am_dat[i].ad_len > 0) {
-                bb_app(&sec, m.am_dat[i].ad_byt, m.am_dat[i].ad_len);
-            }
-        }
-        wa_wsec(out, 11, &sec);
-    }
-
-    bb_free(&sec);
-
-    if (verbose) {
-        c_eputs("[asm] assembled module\n");
-    }
-
-    wa_mfree(&m);
-    return 0;
+    p = f->af_bs;
+    if (wa_eise(m, g, pin, src, f->af_be, &p, 0, 0, code) != 0) return -1;
+    if (p != f->af_be) return -1;
+    return bb_push(code, 013);
 }
