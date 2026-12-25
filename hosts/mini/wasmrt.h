@@ -1,4 +1,4 @@
-#include "wr_val.h"
+#define WR_M 1
 /* SPDX-License-Identifier: AGPL-3.0-or-later AND Apache-2.0 */
 /* SPDX-License-Identifier for parts from wasm-rt: Apache-2.0 */
 /*

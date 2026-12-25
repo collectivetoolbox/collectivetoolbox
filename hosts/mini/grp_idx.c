@@ -48,11 +48,13 @@ int grp_ofr(g)
 graph_t *g;
 {
     int i;
+    occ_entry_t **obks;
     occ_entry_t *e;
     occ_entry_t *nxt;
     if (!g->gp_obks) return 0;
+    obks = g->gp_obks;
     for (i = 0; i < g->gp_onbk; i++) {
-        e = g->gp_obks[i];
+        e = obks[i];
         while (e) {
             nxt = e->oc_next;
             if (e->oc_nidx) c_free(e->oc_nidx);
@@ -73,11 +75,13 @@ cp_t *c;
 {
     int h;
     int idx;
+    occ_entry_t **obks;
     occ_entry_t *e;
     if (!g->gp_obks || g->gp_onbk == 0) return C_NULL;
+    obks = g->gp_obks;
     h = grp_hsh(c);
     idx = h % g->gp_onbk;
-    for (e = g->gp_obks[idx]; e; e = e->oc_next) {
+    for (e = obks[idx]; e; e = e->oc_next) {
         if (e->oc_hlo == h && cp_eq(&e->oc_ch, c)) return e;
     }
     return C_NULL;
@@ -96,12 +100,14 @@ int node_idx;
     int idx;
     int ncap;
     int *nn;
+    occ_entry_t **obks;
     occ_entry_t *e;
     if (!g->gp_obks || g->gp_onbk == 0) return 0;
+    obks = g->gp_obks;
     h = grp_hsh(c);
     h2 = grp_ohs(c);
     idx = h % g->gp_onbk;
-    for (e = g->gp_obks[idx]; e; e = e->oc_next) {
+    for (e = obks[idx]; e; e = e->oc_next) {
         if (e->oc_hlo == h && e->oc_hhi == h2 && cp_eq(&e->oc_ch, c)) {
             if (e->oc_len > 0 && e->oc_nidx[e->oc_len - 1] == node_idx) return 0;
             break;
@@ -113,8 +119,8 @@ int node_idx;
         cp_copy(&e->oc_ch, c);
         e->oc_hlo = h;
         e->oc_hhi = h2;
-        e->oc_next = g->gp_obks[idx];
-        g->gp_obks[idx] = e;
+        e->oc_next = obks[idx];
+        obks[idx] = e;
     }
     if (e->oc_len >= e->oc_cap) {
         ncap = e->oc_cap ? (e->oc_cap * 2) : 4;
@@ -624,7 +630,7 @@ graph_t *g;
     ws = sizeof ws;
     if (ws < 4 || g->gp_nod.vm_pgd || g->gp_bod.vm_pgd) return 0;
     g->gp_onbk = 16381;
-    g->gp_obks = c_calloc(g->gp_onbk, sizeof *g->gp_obks);
+    g->gp_obks = c_calloc(g->gp_onbk, sizeof g->gp_obks);
     if (!g->gp_obks) {
         g->gp_onbk = 0;
         return 0;

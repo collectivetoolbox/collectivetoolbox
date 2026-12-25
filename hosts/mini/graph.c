@@ -757,12 +757,10 @@ int verbose;
         /* Skip preamble before `Dc 641` (f4 90 8a 81) or `Dc 543` (f4 90 88 9f). */
         while (gs_fill(&st, 4) >= 4) {
             if ((st.st_buf[st.st_pos] & 0377) == 0364 &&
-                (st.st_buf[st.st_pos + 1] & 0377) == 0220 &&
-                (((st.st_buf[st.st_pos + 2] & 0377) == 0212 &&
-                  (st.st_buf[st.st_pos + 3] & 0377) == 0201) ||
-                 ((st.st_buf[st.st_pos + 2] & 0377) == 0210 &&
-                  (st.st_buf[st.st_pos + 3] & 0377) == 0237))) {
-                break;
+                (st.st_buf[st.st_pos + 1] & 0377) == 0220) {
+                n = st.st_buf[st.st_pos + 2] & 0377;
+                if (n == 0212 && (st.st_buf[st.st_pos + 3] & 0377) == 0201) break;
+                if (n == 0210 && (st.st_buf[st.st_pos + 3] & 0377) == 0237) break;
             }
             st.st_pos++;
         }

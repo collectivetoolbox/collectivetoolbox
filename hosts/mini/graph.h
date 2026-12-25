@@ -133,6 +133,6 @@ struct dc_grp {
     cp_t gp_wm;
     int gp_hwm;
     int gp_srtd;
-    struct dc_occ **gp_obks;
+    char *gp_obks;
     int gp_onbk;
 };

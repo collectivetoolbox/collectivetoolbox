@@ -128,7 +128,7 @@ struct wx_brc {
     int bc_els;
 };
 
-struct wx_brc g_wxbc[256];
+struct wx_brc g_wxbc[64];
 
 int wx_bhsh(r, n)
 struct wr_rdr *r;
@@ -136,8 +136,8 @@ int n;
 {
     int h;
     h = (r->rd_pos4[0] & 0377) ^ ((r->rd_pos4[1] & 0377) << 2) ^
-        ((r->rd_pos4[2] & 0377) << 4) ^ (n << 5) ^ r->rd_vm->vm_id;
-    return h & 255;
+        ((r->rd_pos4[2] & 0377) << 4) ^ (n << 3) ^ r->rd_vm->vm_id;
+    return h & 63;
 }
 
 /* wx_send: scan forward to matching `else` (`005`) or `end` (`013`). */
