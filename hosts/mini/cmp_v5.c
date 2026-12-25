@@ -581,3 +581,11 @@ char *s;
 {
     return write(2, s, c_slen(s));
 }
+
+/* c_exit: terminate process with exit code `code` (`/lib/crt0.o` clears r0!). */
+int c_exit(code)
+int code;
+{
+    exit(code);
+    return code;
+}

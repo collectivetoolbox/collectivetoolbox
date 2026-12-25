@@ -84,7 +84,7 @@ char **argv;
 
     if (argc < 6 || c_scmp(argv[1], "qry") != 0) {
         c_eputs("usage: dc-qry qry <wdir> <ram_kb> <req_f> <rep_f>\n");
-        return 1;
+        return c_exit(1);
     }
     wdir = argv[2];
     ram_kb = pq_atoi(argv[3]);
@@ -93,10 +93,10 @@ char **argv;
 
     if (grp_open(&g, ipth) != 0) {
         c_eputs("dc-qry: cannot open graph index\n");
-        return 1;
+        return c_exit(1);
     }
     fp = c_open(argv[4], "rb");
-    if (!fp) { pq_gdet(&g); return 1; }
+    if (!fp) { pq_gdet(&g); return c_exit(1); }
     bb_init(&rbb);
     bb_init(&obb);
     while ((chunk = c_read(fp, buf, 256)) > 0) {
@@ -104,7 +104,7 @@ char **argv;
             c_close(fp);
             bb_free(&rbb);
             pq_gdet(&g);
-            return 1;
+            return c_exit(1);
         }
     }
     c_close(fp);
@@ -113,17 +113,17 @@ char **argv;
     if (rc != 0) {
         bb_free(&obb);
         pq_gdet(&g);
-        return 1;
+        return c_exit(1);
     }
     fp = c_open(argv[5], "wb");
     if (!fp || (obb.len > 0 && c_write(fp, obb.data, obb.len) != obb.len)) {
         if (fp) c_close(fp);
         bb_free(&obb);
         pq_gdet(&g);
-        return 1;
+        return c_exit(1);
     }
     c_close(fp);
     bb_free(&obb);
     pq_gdet(&g);
-    return 0;
+    return c_exit(0);
 }

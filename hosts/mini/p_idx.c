@@ -120,7 +120,7 @@ char **argv;
 
     if (argc < 4) {
         c_eputs("usage: dc-idx <init|free|wm|node> <wdir> <ram_kb> ...\n");
-        return 1;
+        return c_exit(1);
     }
     cmd = argv[1];
     wdir = argv[2];
@@ -129,62 +129,62 @@ char **argv;
     pi_mkpt(wdir, "g.idx", ipth);
 
     if (c_scmp(cmd, "init") == 0) {
-        if (argc < 6) return 1;
+        if (argc < 6) return c_exit(1);
         verb = pi_atoi(argv[4]);
         grp_init(&g);
         for (i = 5; i < argc; i++) {
             if (c_scmp(argv[i], "-l") == 0 && i + 1 < argc) {
                 if (grp_llst(&g, argv[++i], verb) != 0) {
                     grp_free(&g);
-                    return 1;
+                    return c_exit(1);
                 }
             } else {
                 if (grp_load(&g, argv[i], verb) != 0) {
                     grp_free(&g);
-                    return 1;
+                    return c_exit(1);
                 }
             }
         }
         if (grp_done(&g) != 0 || grp_save(&g, ipth) != 0) {
             grp_free(&g);
-            return 1;
+            return c_exit(1);
         }
-        return 0;
+        return c_exit(0);
     }
 
     if (grp_open(&g, ipth) != 0) {
         c_eputs("dc-idx: cannot open graph index\n");
-        return 1;
+        return c_exit(1);
     }
 
     if (c_scmp(cmd, "free") == 0) {
         grp_free(&g);
         c_unl(ipth);
-        return 0;
+        return c_exit(0);
     }
 
     if (c_scmp(cmd, "wm") == 0) {
-        if (argc < 5) { pi_gdet(&g); return 1; }
+        if (argc < 5) { pi_gdet(&g); return c_exit(1); }
         grp_gwm(&g, &wm);
         fp = c_open(argv[4], "wb");
         if (!fp || c_write(fp, wm.b, 16) != 16) {
             if (fp) c_close(fp);
             pi_gdet(&g);
-            return 1;
+            return c_exit(1);
         }
         c_close(fp);
         pi_gdet(&g);
-        return 0;
+        return c_exit(0);
     }
 
     if (c_scmp(cmd, "node") == 0) {
         if (argc < 6 || pi_pdec(argv[4], &nid) != 0 ||
             !grp_fnd4(&g, &nid, C_NULL, C_NULL, rec)) {
             pi_gdet(&g);
-            return 1;
+            return c_exit(1);
         }
         fp = c_open(argv[5], "wb");
-        if (!fp) { pi_gdet(&g); return 1; }
+        if (!fp) { pi_gdet(&g); return c_exit(1); }
         wn_copy(cur4, rec + 16, 4);
         wn_copy(rem4, rec + 20, 4);
         while (!wn_eqz(rem4, 4)) {
@@ -197,7 +197,7 @@ char **argv;
                 c_write(fp, buf, chunk) != chunk) {
                 c_close(fp);
                 pi_gdet(&g);
-                return 1;
+                return c_exit(1);
             }
             wn_u32i(c4, chunk, 4);
             wn_add(cur4, cur4, c4, 4);
@@ -205,9 +205,9 @@ char **argv;
         }
         c_close(fp);
         pi_gdet(&g);
-        return 0;
+        return c_exit(0);
     }
 
     pi_gdet(&g);
-    return 1;
+    return c_exit(1);
 }

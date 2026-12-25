@@ -298,7 +298,7 @@ char **argv;
     char z4[4];
     char mb[32];
 
-    if (argc < 6) return 1;
+    if (argc < 6) return c_exit(1);
     cmd = argv[1];
     wdir = argv[2];
     ram_kb = wi_atoi(argv[3]);
@@ -306,15 +306,15 @@ char **argv;
 
     if (c_scmp(cmd, "drop") == 0) {
         we_mdrp(argv[4], argv[5]);
-        return 0;
+        return c_exit(0);
     }
     if (c_scmp(cmd, "prep") == 0) {
-        if (argc < 10) return 1;
-        return wi_prep(argv[4], argv[5], argv[6], argv[7], argv[8],
-                       wi_atoi(argv[9]));
+        if (argc < 10) return c_exit(1);
+        return c_exit(wi_prep(argv[4], argv[5], argv[6], argv[7], argv[8],
+                              wi_atoi(argv[9])));
     }
 
-    if (c_scmp(cmd, "init") != 0 || argc < 11) return 1;
+    if (c_scmp(cmd, "init") != 0 || argc < 11) return c_exit(1);
     wasm_f = argv[4];
     meta_f = argv[5];
     in_f   = argv[6];
@@ -326,37 +326,37 @@ char **argv;
     fp = c_open(meta_f, "rb");
     if (!fp || c_read(fp, dend4, 4) != 4) {
         if (fp) c_close(fp);
-        return 1;
+        return c_exit(1);
     }
     c_close(fp);
 
     fp = c_open(pin_f, "rb");
     if (!fp || c_read(fp, mb + 16, 16) != 16) {
         if (fp) c_close(fp);
-        return 1;
+        return c_exit(1);
     }
     c_close(fp);
 
-    if (wi_fsz4(in_f, ilen4) != 0) return 1;
+    if (wi_fsz4(in_f, ilen4) != 0) return c_exit(1);
     fp = c_open(out_f, "wb");
-    if (!fp) return 1;
+    if (!fp) return c_exit(1);
     c_close(fp);
 
     c_mset(&mod, 0, sizeof mod);
     c_mset(&inst, 0, sizeof inst);
-    if (wp_ldfl(&mod, wasm_f) != WR_OK) return 1;
+    if (wp_ldfl(&mod, wasm_f) != WR_OK) return c_exit(1);
     inst.wi_ychn = 1;
     if (we_pini(&inst, &mod) != WR_OK) {
         we_free(&inst);
         wp_free(&mod);
-        return 1;
+        return c_exit(1);
     }
 
     step_fn = wp_fexp(&mod, "step", 0);
     if (step_fn < 0 || step_fn < mod.wm_nif || step_fn >= mod.wm_nfnc) {
         we_free(&inst);
         wp_free(&mod);
-        return 1;
+        return c_exit(1);
     }
     hidx = wp_fexp(&mod, "__heap_ptr", 3);
 
@@ -405,14 +405,14 @@ char **argv;
         we_mdrp(mod_f, st_f);
         we_mdet(&mod);
         we_free(&inst);
-        return 1;
+        return c_exit(1);
     }
     we_mdet(&mod);
     we_free(&inst);
-    return 0;
+    return c_exit(0);
 
 fail:
     we_free(&inst);
     wp_free(&mod);
-    return 1;
+    return c_exit(1);
 }

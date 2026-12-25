@@ -51,7 +51,7 @@ int code;
     }
     we_free(inst);
     we_mdet(mod);
-    return code;
+    return c_exit(code);
 }
 
 int main(argc, argv)
@@ -67,15 +67,15 @@ char **argv;
     int op;
     int err;
 
-    if (argc < 5) return 1;
+    if (argc < 5) return c_exit(1);
     vm_cfg(argv[1], xo_atoi(argv[2]));
 
     c_mset(&mod, 0, sizeof mod);
     c_mset(&inst, 0, sizeof inst);
-    if (we_mres(&mod, argv[3]) != WR_OK) return 1;
+    if (we_mres(&mod, argv[3]) != WR_OK) return c_exit(1);
     if (we_ires(&inst, &mod, argv[4]) != WR_OK) {
         we_mdet(&mod);
-        return 1;
+        return c_exit(1);
     }
     if (inst.wi_nfrm <= 0) return xo_exit(&mod, &inst, 1);
 

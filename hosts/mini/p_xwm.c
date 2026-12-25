@@ -539,7 +539,7 @@ char **argv;
 
     if (argc < 7) {
         c_eputs("usage: dc-xwm <rsrc|xws> <wdir> <ram_kb> <src> <pin> <out>\n");
-        return 1;
+        return c_exit(1);
     }
     cmd = argv[1];
     wdir = argv[2];
@@ -549,48 +549,48 @@ char **argv;
 
     if (grp_open(&g, ipth) != 0) {
         c_eputs("dc-xwm: cannot open graph index\n");
-        return 1;
+        return c_exit(1);
     }
 
     if (c_scmp(cmd, "rsrc") == 0) {
         if (px_rpin(argv[5], &pin, &has_pin) != 0) {
             px_gdet(&g);
-            return 1;
+            return c_exit(1);
         }
         if (argv[4][0] == 'f') cp_fmt(px_atoi(argv[4] + 1), &subj);
         else if (argv[4][0] == 's') cp_short(px_atoi(argv[4] + 1), &subj);
-        else { px_gdet(&g); return 1; }
+        else { px_gdet(&g); return c_exit(1); }
         limp = has_pin ? &pin : (g.gp_hwm ? &g.gp_wm : C_NULL);
         if (grp_rsrc(&g, &subj, limp, &val_id) != 0) {
             px_gdet(&g);
-            return 1;
+            return c_exit(1);
         }
         wb.wb_fp = c_open(argv[6], "wb");
         wb.wb_len = 0;
-        if (!wb.wb_fp) { px_gdet(&g); return 1; }
+        if (!wb.wb_fp) { px_gdet(&g); return c_exit(1); }
         rc = px_xnod(&g, &val_id, limp, &wb, stack, 0, 1);
         if (rc == 0) rc = px_wfls(&wb);
         c_close(wb.wb_fp);
         px_gdet(&g);
-        return (rc == 0) ? 0 : 1;
+        return c_exit((rc == 0) ? 0 : 1);
     }
 
     if (c_scmp(cmd, "xws") == 0) {
         if (px_rpin(argv[5], &pin, &has_pin) != 0) {
             px_gdet(&g);
-            return 1;
+            return c_exit(1);
         }
         limp = has_pin ? &pin : (g.gp_hwm ? &g.gp_wm : C_NULL);
         wb.wb_fp = c_open(argv[6], "wb");
         wb.wb_len = 0;
-        if (!wb.wb_fp) { px_gdet(&g); return 1; }
+        if (!wb.wb_fp) { px_gdet(&g); return c_exit(1); }
         rc = px_xfil(&g, argv[4], limp, &wb);
         if (rc == 0) rc = px_wfls(&wb);
         c_close(wb.wb_fp);
         px_gdet(&g);
-        return (rc == 0) ? 0 : 1;
+        return c_exit((rc == 0) ? 0 : 1);
     }
 
     px_gdet(&g);
-    return 1;
+    return c_exit(1);
 }

@@ -46,6 +46,8 @@
  *      body (`C_FILE *c_open();`, `char *c_alloc();`, etc.): UNIX V4 `/bin/cc`
  *      emits a 2-byte COMMON symbol (`000002C`) for file-scope pointer-returning
  *      declarations, causing linker collisions.
+ *   6. Terminate `main()` via `c_exit(code)`: UNIX V4 & V5 `/lib/crt0.o` executes
+ *      `clr r0; sys exit` after `jsr pc, _main`, discarding `return code;`.
  *
  * Symbol Glossary (7-char unique external names):
  *   c_open(path, mode)        - open binary file ("rb", "wb", "w+", "r+") -> C_FILE*
@@ -59,6 +61,7 @@
  *   c_unl(path)               - remove/unlink file at `path` (0 = ok, -1 = err)
  *   c_getc()                  - read one unsigned byte (0..255) from stdin, or -1 EOF
  *   c_run(prog, argv)         - spawn child program and wait for exit status
+ *   c_exit(code)              - exit process with status `code` (V4/V5 crt0-safe)
  *   c_alloc(n)                - allocate n uninitialized heap bytes -> char*
  *   c_calloc(cnt, sz)         - allocate zeroed cnt*sz heap bytes -> char*
  *   c_reallc(p, old_n, new_n) - resize heap block from old_n to new_n bytes -> char*

@@ -137,20 +137,20 @@ char **argv;
 
     if (argc < 4) {
         c_eputs("usage: dc-asm <in_dcs> <out_wasm> <out_meta4> [verb]\n");
-        return 1;
+        return c_exit(1);
     }
     verb = (argc >= 5 && argv[4][0] == '1') ? 1 : 0;
 
     tfp = c_open(argv[3], "w+");
     if (!tfp) {
         c_eputs("dc-asm: cannot open token scratch\n");
-        return 1;
+        return c_exit(1);
     }
     if (pa_stks(argv[1], tfp, &ntok) != 0) {
         c_eputs("dc-asm: invalid DcTF input\n");
         c_close(tfp);
         c_unl(argv[3]);
-        return 1;
+        return c_exit(1);
     }
 
     cp_sfil(tfp);
@@ -165,7 +165,7 @@ char **argv;
         c_eputs("dc-asm: assembly failed\n");
         bb_free(&wasm);
         c_unl(argv[3]);
-        return 1;
+        return c_exit(1);
     }
 
     fp = c_open(argv[2], "wb");
@@ -173,7 +173,7 @@ char **argv;
         if (fp) c_close(fp);
         bb_free(&wasm);
         c_unl(argv[3]);
-        return 1;
+        return c_exit(1);
     }
     c_close(fp);
     bb_free(&wasm);
@@ -181,8 +181,8 @@ char **argv;
     fp = c_open(argv[3], "wb");
     if (!fp || c_write(fp, dend4, 4) != 4) {
         if (fp) c_close(fp);
-        return 1;
+        return c_exit(1);
     }
     c_close(fp);
-    return 0;
+    return c_exit(0);
 }

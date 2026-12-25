@@ -393,3 +393,11 @@ char *s;
 {
     return fputs(s, stderr);
 }
+
+/* c_exit: terminate process with exit code `code` (UNIX V4/V5 crt0-safe). */
+int c_exit(code)
+int code;
+{
+    exit(code);
+    return code;
+}

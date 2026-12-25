@@ -285,20 +285,20 @@ char **argv;
         } else if (c_scmp(argv[i], "-h") == 0 ||
                    c_scmp(argv[i], "--help") == 0) {
             m_usage(argv[0]);
-            return 0;
+            return c_exit(0);
         } else {
             c_eputs("error: unknown argument ");
             c_eputs(argv[i]);
             c_eputs("\n");
             m_usage(argv[0]);
-            return 1;
+            return c_exit(1);
         }
     }
 
     if ((nbundles == 0 && nbparts == 0 && nplists == 0) ||
         (!doc_hex && !doc_file && !doc_nstr)) {
         m_usage(argv[0]);
-        return 1;
+        return c_exit(1);
     }
 
     vm_cfg(work_dir, ram_kb);
@@ -307,25 +307,25 @@ char **argv;
     for (i = 0; i < nbundles; i++) {
         if (grp_load(&graph, bundles[i], verbose) != 0) {
             grp_free(&graph);
-            return 1;
+            return c_exit(1);
         }
     }
     if (nbparts > 0) {
         if (grp_ldps(&graph, bparts, nbparts, verbose) != 0) {
             grp_free(&graph);
-            return 1;
+            return c_exit(1);
         }
     }
     for (i = 0; i < nplists; i++) {
         if (grp_llst(&graph, plists[i], verbose) != 0) {
             grp_free(&graph);
-            return 1;
+            return c_exit(1);
         }
     }
     if (grp_done(&graph) != 0) {
         c_eputs("error: failed to index graph\n");
         grp_free(&graph);
-        return 1;
+        return c_exit(1);
     }
     if (verbose) c_eputs("[graph] finalized\n");
 
@@ -408,5 +408,5 @@ cleanup:
     bb_free(&in_bytes);
     bb_free(&doc_bytes);
     grp_free(&graph);
-    return (rc == 0) ? 0 : 1;
+    return c_exit((rc == 0) ? 0 : 1);
 }

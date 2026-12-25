@@ -672,24 +672,24 @@ char **argv;
         } else {
             c_eputs("usage: dc-exec [--bundle <f>|--part-list <f>] [--work-dir <d>] --doc-*\n");
             bb_free(&sp.sp_dans);
-            return 1;
+            return c_exit(1);
         }
     }
 
     if ((nbnd == 0 && nplst == 0) || (!doc_hex && !doc_file && !doc_node)) {
         c_eputs("usage: dc-exec [--bundle <f>|--part-list <f>] --doc-*\n");
         bb_free(&sp.sp_dans);
-        return 1;
+        return c_exit(1);
     }
     if (mstp_str && ps_pu32(mstp_str, sp.sp_mst4) != 0) {
         c_eputs("dc-exec: invalid --max-steps\n");
         bb_free(&sp.sp_dans);
-        return 1;
+        return c_exit(1);
     }
     if (ans_hex) {
         if (ps_phex(ans_hex, &sp.sp_dans) != 0) {
             bb_free(&sp.sp_dans);
-            return 1;
+            return c_exit(1);
         }
         sp.sp_hda = 1;
     }
@@ -709,7 +709,7 @@ char **argv;
     if (ps_run(&sp, "dc-idx", av) != 0) {
         c_eputs("dc-exec: graph index failed\n");
         bb_free(&sp.sp_dans);
-        return 1;
+        return c_exit(1);
     }
 
     ps_mkpt(sp.sp_wdir, "wm.pin",  wm_f);
@@ -871,5 +871,5 @@ cleanup:
     c_unl(ddcs_f); c_unl(dwsm_f); c_unl(dmet_f); c_unl(dout_f);
     c_unl(dpn_f);  c_unl(aqw_f);  c_unl(aqm_f);  c_unl(idx_f);
     bb_free(&sp.sp_dans);
-    return rc;
+    return c_exit(rc);
 }

@@ -193,7 +193,7 @@ int code;
     }
     we_free(inst);
     we_mdet(mod);
-    return code;
+    return c_exit(code);
 }
 
 int main(argc, argv)
@@ -220,7 +220,7 @@ char **argv;
     char one4[4];
     char mb8[8];
 
-    if (argc < 8) return 1;
+    if (argc < 8) return c_exit(1);
     vm_cfg(argv[1], pw_atoi(argv[2]));
     mod_f = argv[3];
     st_f  = argv[4];
@@ -228,13 +228,13 @@ char **argv;
     out_f = argv[6];
     stp_f = argv[7];
 
-    if (pw_rstp(stp_f, cur4, max4) != 0) return 1;
+    if (pw_rstp(stp_f, cur4, max4) != 0) return c_exit(1);
     c_mset(&mod, 0, sizeof mod);
     c_mset(&inst, 0, sizeof inst);
-    if (we_mres(&mod, mod_f) != WR_OK) return 1;
+    if (we_mres(&mod, mod_f) != WR_OK) return c_exit(1);
     if (we_ires(&inst, &mod, st_f) != WR_OK) {
         we_mdet(&mod);
-        return 1;
+        return c_exit(1);
     }
     inst.wi_ychn = 1;
     step_fn = pw_fexp(&mod, "step", 0);
