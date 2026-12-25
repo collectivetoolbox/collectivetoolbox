@@ -3842,7 +3842,7 @@
                 },
                 {
                     "name": "keyword.control.contract.em3",
-                    "match": "(?<![A-Za-z0-9_/:@$-]|(?<!\\.)\\.)(?i:requires|ensures|invariant|decreases|unchecked|unverified|proof|have|calc|by|old)(?![A-Za-z0-9_@]|/(?!<))"
+                    "match": "(?<![A-Za-z0-9_/:@$-]|(?<!\\.)\\.)(?i:requires|ensures|invariant|decreases|unchecked|unverified|proof|have|calc|by|forall|exists|witness|old)(?![A-Za-z0-9_@]|/(?!<))"
                 },
                 {
                     "name": "keyword.control.exception.em3",
@@ -3949,7 +3949,7 @@
                     "match": "(?<![A-Za-z0-9_/:@$-]|(?<!\\.)\\.)(?i:point|scinum)(?![A-Za-z0-9_:@]|/(?!<))"
                 },
                 {
-                    "match": "(?<![A-Za-z0-9_/:@$-]|(?<!\\.)\\.)((?i:addseku|subseku|mulseku|divseku|modseku|remseku|addsesu|subsesu|mulsesu|divsesu|modsesu|remsesu|addse|subse|mulse|divse|modse|remse|concatse|addku|subku|mulku|divku|tdivku|edivku|modku|remku|powku|shlku|shrku|tuku|conku|getku|sliceku|setatku|mutatku|addsu|subsu|mulsu|divsu|tdivsu|edivsu|modsu|remsu|powsu|shlsu|shrsu|getsu|slicesu|setatsu|mutatsu|capfirst|lowfirst|capeach|caseunder|casethrough|casejoin|casecamel|casepasc|caps|cap|add|sub|mul|div|tdiv|ediv|rem|truncRem|mod|pow|neg|wrapAdd|wrapSub|wrapMul|wrapNeg|canAdd|canSub|canMul|canDiv|canNeg|tryAdd|trySub|tryMul|tryDiv|tryMod|tryTruncRem|bitAnd|bitOr|bitXor|bitNot|shlExact|shl|shr|rotl|rotr|clz|ctz|popcnt|not|and|or|eq|ne|lt|le|gt|ge|tua|conv|bitcast|len|byteLen|get|slice|setfield|mutfield|setat|mutat|concat|explode|implode|list|dict|newtup|bufNew|tupNew|structNew|bufFill|bufPush|bufExtend|bufSet|bufFreeze|push|pop|shift|unshift|append|prepend|wrap|unwrap|field|callon|call|inscope|with|isSome|isNone|unwrapOr|okOr|unwrapSome|isOk|isErr|unwrapOk|unwrapErr|makeRat|dcFromU128|u128FromDc|dcsFromS|sFromDcs|codeFromDcs|dcsFromCode|requestCapability|assert|assertEq|copy|clone|deepCopy|cons|car|cdr|head|nonEmpty|subst|toS|upper|nodeContent|sessionGraphView|splitWords|viewFromBytes|discardJob|sleep|sum|count|col|e))((?:/(?!<)|\\?)+)?(?![A-Za-z0-9_:@?]|/(?!<))",
+                    "match": "(?<![A-Za-z0-9_/:@$-]|(?<!\\.)\\.)((?i:addseku|subseku|mulseku|divseku|modseku|remseku|addsesu|subsesu|mulsesu|divsesu|modsesu|remsesu|addse|subse|mulse|divse|modse|remse|concatse|addku|subku|mulku|divku|tdivku|edivku|modku|remku|powku|shlku|shrku|tuku|conku|getku|sliceku|setatku|mutatku|addsu|subsu|mulsu|divsu|tdivsu|edivsu|modsu|remsu|powsu|shlsu|shrsu|getsu|slicesu|setatsu|mutatsu|capfirst|lowfirst|capeach|caseunder|casethrough|casejoin|casecamel|casepasc|caps|cap|add|sub|mul|div|tdiv|ediv|rem|truncRem|mod|pow|neg|wrapAdd|wrapSub|wrapMul|wrapNeg|canAdd|canSub|canMul|canDiv|canNeg|tryAdd|trySub|tryMul|tryDiv|tryMod|tryTruncRem|bitAnd|bitOr|bitXor|bitNot|shlExact|shl|shr|rotl|rotr|clz|ctz|popcnt|not|and|or|implies|iff|eq|ne|lt|le|gt|ge|tua|conv|bitcast|len|byteLen|get|slice|setfield|mutfield|setat|mutat|concat|explode|implode|list|dict|newtup|bufNew|tupNew|structNew|bufFill|bufPush|bufExtend|bufSet|bufFreeze|push|pop|shift|unshift|append|prepend|wrap|unwrap|field|callon|call|inscope|with|isSome|isNone|unwrapOr|okOr|unwrapSome|isOk|isErr|unwrapOk|unwrapErr|makeRat|dcFromU128|u128FromDc|dcsFromS|sFromDcs|codeFromDcs|dcsFromCode|requestCapability|assert|assertEq|copy|clone|deepCopy|cons|car|cdr|head|nonEmpty|subst|toS|upper|nodeContent|sessionGraphView|splitWords|viewFromBytes|discardJob|sleep|sum|count|col|e))((?:/(?!<)|\\?)+)?(?![A-Za-z0-9_:@?]|/(?!<))",
                     "captures": {
                         "1": {
                             "name": "support.function.builtin.em3"
@@ -3990,6 +3990,10 @@
                 {
                     "name": "keyword.operator.pattern-match.em3",
                     "match": "=~|!~"
+                },
+                {
+                    "name": "keyword.operator.logical.em3",
+                    "match": "<==>|==>"
                 },
                 {
                     "name": "keyword.operator.arrow.em3",
