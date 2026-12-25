@@ -31,6 +31,8 @@
  * file stays comfortably within 1973/1974 UNIX V4/V5 `/lib/c0` limits.
  */
 
+extern int gp_roff();
+extern int gs_rbe4();
 extern int wn_zero();
 extern int wn_copy();
 extern int wn_u32i();
@@ -89,90 +91,6 @@ int grp_mgi()
     return 0;
 }
 
-/* grp_hsh: primary 15-bit non-negative hash of 128-bit `cp_t` (16-bit safe). */
-int grp_hsh(c)
-cp_t *c;
-{
-    int h;
-    int i;
-    h = 5381;
-    for (i = 0; i < 16; i++) {
-        h = ((h << 5) + h) ^ (c->b[i] & 0377);
-    }
-    return h & 077777;
-}
-
-/* grp_ohs: secondary independent 15-bit hash of 128-bit `cp_t`. */
-int grp_ohs(c)
-cp_t *c;
-{
-    int h;
-    int i;
-    h = 13154;
-    for (i = 0; i < 16; i++) {
-        h = (h * 31 + (c->b[i] & 0377)) & 077777;
-    }
-    return h;
-}
-
-/* grp_bst: set both 64-bit Bloom filter bits for token `c` in `bloom[8]`. */
-int grp_bst(bloom, c)
-char *bloom;
-cp_t *c;
-{
-    int h1;
-    int h2;
-    h1 = grp_hsh(c) & 63;
-    h2 = grp_ohs(c) & 63;
-    bloom[h1 >> 3] = (bloom[h1 >> 3] | (1 << (h1 & 7))) & 0377;
-    bloom[h2 >> 3] = (bloom[h2 >> 3] | (1 << (h2 & 7))) & 0377;
-    return 0;
-}
-
-/* grp_init: zero-initialize an empty `graph_t` and its 5 `vmem_t` arenas. */
-int grp_init(g)
-graph_t *g;
-{
-    vm_init(&g->gp_nod);
-    vm_init(&g->gp_bod);
-    vm_init(&g->gp_bblk);
-    vm_init(&g->gp_sup);
-    vm_init(&g->gp_ctx);
-    wn_zero(g->gp_cnt4, 4);
-    wn_zero(g->gp_bpos, 4);
-    wn_zero(g->gp_scnt, 4);
-    wn_zero(g->gp_ccnt, 4);
-    cp_zero(&g->gp_wm);
-    g->gp_hwm = 0;
-    g->gp_srtd = 0;
-    g->gp_obks = C_NULL;
-    g->gp_onbk = 0;
-    return 0;
-}
-
-/* grp_free: release all RAM allocations and unlink any disk shards of `g`. */
-int grp_free(g)
-graph_t *g;
-{
-    grp_ofr(g);
-    vm_free(&g->gp_nod);
-    vm_free(&g->gp_bod);
-    vm_free(&g->gp_bblk);
-    vm_free(&g->gp_sup);
-    vm_free(&g->gp_ctx);
-    grp_init(g);
-    return 0;
-}
-
-/* grp_gwm: copy the active graph watermark `cp_t` into `out`. */
-int grp_gwm(g, out)
-graph_t *g;
-cp_t *out;
-{
-    cp_copy(out, &g->gp_wm);
-    return 0;
-}
-
 /*
  * gp_ensr: grow `v` so at least `need4` bytes are addressable, using geometric
  * capacity doubling (`cur + cur/2 + 4096`) while in RAM so 176k appends perform
@@ -195,25 +113,6 @@ char *need4;
     if (wn_cmpu(cap4, need4, 4) < 0) wn_copy(cap4, need4, 4);
     if ((cap4[3] & 0200) != 0) wn_copy(cap4, need4, 4);
     return vm_grow(v, cap4);
-}
-
-/* gp_roff: compute 32-byte record byte offset `off4 = idx4 * 32` in `gp_nod`. */
-int gp_roff(idx4, off4)
-char *idx4;
-char *off4;
-{
-    return wn_shl(off4, idx4, 5, 4);
-}
-
-/* gp_rnod: read 32-byte node record at 32-bit index `idx4` into `rec32`. */
-int gp_rnod(g, idx4, rec32)
-graph_t *g;
-char *idx4;
-char *rec32;
-{
-    char off4[4];
-    gp_roff(idx4, off4);
-    return vm_rd(&g->gp_nod, off4, rec32, GP_NRSZ);
 }
 
 /* gp_wnod: write 32-byte node record `rec32` at 32-bit index `idx4`. */
@@ -400,22 +299,6 @@ int adv;
     return 0;
 }
 
-/* gs_rbe4: parse 16-byte big-endian unsigned integer into 4-byte LE `out4`. */
-int gs_rbe4(be16, out4)
-char *be16;
-char *out4;
-{
-    int i;
-    for (i = 0; i < 12; i++) {
-        if (be16[i] != 0) return -1;
-    }
-    out4[0] = be16[15];
-    out4[1] = be16[14];
-    out4[2] = be16[13];
-    out4[3] = be16[12];
-    return 0;
-}
-
 /* gs_ftyp: return 1 if byte `b` after `Dc 203` starts a v4/v3 raw binary frame. */
 int gs_ftyp(b, is_v4)
 int b;
@@ -454,7 +337,6 @@ char *bloom;
     int b1;
     int b2;
     bytebuf_t tbb;
-    cpbuf_t ncb;
     cp_t mc;
     cp_t pcp;
     int p0;
@@ -539,14 +421,18 @@ char *bloom;
     }
 
     /* Record Bloom bits for `[number:plen]`, seen Base64 Dcs, and `Dc 204`. */
+    cp_short(6, &mc);   grp_bst(bloom, &mc);
+    cp_fmt(199, &mc);   grp_bst(bloom, &mc);
+    cp_short(7, &mc);   grp_bst(bloom, &mc);
     cp_f32(plen4, &pcp);
-    cb_init(&ncb);
-    if (dc_wnum(&pcp, 0, &ncb) != 0) {
-        cb_free(&ncb);
-        return -1;
+    if (cp_is_zero(&pcp)) {
+        seen[0] = 1;
+    } else {
+        while (!cp_is_zero(&pcp)) {
+            seen[pcp.b[0] & 077] = 1;
+            cp_shr6(&pcp);
+        }
     }
-    for (i = 0; i < ncb.clen; i++) grp_bst(bloom, &ncb.cdata[i]);
-    cb_free(&ncb);
     for (i = 0; i < 64; i++) {
         if (seen[i]) {
             cp_short(127 + i, &mc);
