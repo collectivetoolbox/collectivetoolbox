@@ -358,38 +358,18 @@ int vm_nid()
 }
 
 /*
- * vm_dnid: allocate a cross-process collision-free on-disk arena ID using
- * `<wdir>/v.seq` (probing `v<id>_0` so existing shards in `<wdir>` are never
- * overwritten across cooperating `dc-idx` / `dc-wrun` processes).
+ * vm_dnid: allocate a cross-process collision-free on-disk arena ID by
+ * probing `<wdir>/v<id>_0` so existing shards in `<wdir>` are never
+ * overwritten across cooperating `dc-idx` / `dc-wini` / `dc-wrun` passes.
  */
 int vm_dnid()
 {
     C_FILE *c_open();
-    char *dir;
-    char spth[160];
     char pth0[160];
-    char b2[2];
     C_FILE *fp;
-    int p;
-    int i;
     int id;
 
-    dir = g_vmwdr[0] ? g_vmwdr : ".";
-    p = 0;
-    for (i = 0; dir[i] && p < 136; i++) spth[p++] = dir[i];
-    if (p > 0 && spth[p - 1] != '/') spth[p++] = '/';
-    spth[p++] = 'v'; spth[p++] = '.'; spth[p++] = 's';
-    spth[p++] = 'e'; spth[p++] = 'q'; spth[p] = '\0';
-
     id = g_vmnid;
-    fp = c_open(spth, "rb");
-    if (fp) {
-        if (c_read(fp, b2, 2) == 2) {
-            i = (b2[0] & 0377) | ((b2[1] & 0377) << 8);
-            if (i > id && i < 30000) id = i;
-        }
-        c_close(fp);
-    }
     for (;;) {
         id = id + 1;
         if (id <= 0 || id > 30000) id = 1;
@@ -398,14 +378,7 @@ int vm_dnid()
         if (!fp) break;
         c_close(fp);
     }
-    if (id > g_vmnid) g_vmnid = id;
-    b2[0] = id & 0377;
-    b2[1] = (id >> 8) & 0377;
-    fp = c_open(spth, "wb");
-    if (fp) {
-        c_write(fp, b2, 2);
-        c_close(fp);
-    }
+    g_vmnid = id;
     return id;
 }
 
@@ -506,7 +479,9 @@ vmem_t *v;
 int vm_spll(v)
 vmem_t *v;
 {
+    C_FILE *c_open();
     char *c_mcpy();
+    char pth0[160];
     char pos4[4];
     char pg4[4];
     char step4[4];
@@ -515,6 +490,7 @@ vmem_t *v;
     int j;
     int nonz;
     char *old_ram;
+    C_FILE *fp;
     struct vm_pge *s;
 
     if (v->vm_pgd) return 0;
@@ -522,7 +498,15 @@ vmem_t *v;
     v->vm_ram = C_NULL;
     v->vm_pgd = 1;
     v->vm_id = vm_dnid();
-    v->vm_msh = -1;
+    vm_spth(v->vm_id, 0, pth0);
+    fp = c_open(pth0, "wb");
+    if (!fp) {
+        v->vm_ram = old_ram;
+        v->vm_pgd = 0;
+        return -1;
+    }
+    c_close(fp);
+    v->vm_msh = 0;
 
     if (old_ram && !wn_eqz(v->vm_sz4, 4)) {
         wn_zero(pos4, 4);

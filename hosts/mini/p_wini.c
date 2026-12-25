@@ -248,6 +248,9 @@ int mode;
     }
 
     if (we_isav(&inst, st_f) != WR_OK) goto pfail;
+    inst.wi_mem.vm_pgd = 0;
+    inst.wi_mem.vm_ram = C_NULL;
+    inst.wi_mem.vm_msh = -1;
     we_free(&inst);
     we_mdet(&mod);
     return 0;
@@ -407,6 +410,9 @@ char **argv;
         we_free(&inst);
         return c_exit(1);
     }
+    inst.wi_mem.vm_pgd = 0;
+    inst.wi_mem.vm_ram = C_NULL;
+    inst.wi_mem.vm_msh = -1;
     we_mdet(&mod);
     we_free(&inst);
     return c_exit(0);

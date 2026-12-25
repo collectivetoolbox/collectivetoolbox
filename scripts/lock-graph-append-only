@@ -460,12 +460,15 @@ install_git_pre_commit_hook() {
         return 0
     fi
     mkdir -p "${REPO_ROOT}/.git/hooks"
-    local hook_path="${REPO_ROOT}/.git/hooks/pre-commit"
-    if [ -e "${hook_path}" ] || [ -L "${hook_path}" ]; then
-        unlink "${hook_path}"
-    fi
-    ln -s "../../scripts/pre-commit" "${hook_path}"
-    chmod +x "${REPO_ROOT}/scripts/pre-commit"
+    local hook_name hook_path
+    for hook_name in pre-commit commit-msg; do
+        hook_path="${REPO_ROOT}/.git/hooks/${hook_name}"
+        if [ -e "${hook_path}" ] || [ -L "${hook_path}" ]; then
+            unlink "${hook_path}"
+        fi
+        ln -s "../../scripts/${hook_name}" "${hook_path}"
+        chmod +x "${REPO_ROOT}/scripts/${hook_name}"
+    done
 }
 
 run_container_init() {

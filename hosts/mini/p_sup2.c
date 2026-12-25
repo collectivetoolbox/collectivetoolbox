@@ -863,8 +863,6 @@ char **argv;
 cleanup:
     av[1] = "free"; av[2] = sp.sp_wdir; av[3] = sp.sp_rstr; av[4] = C_NULL;
     ps_run(&sp, "dc-idx", av);
-    ps_mkpt(sp.sp_wdir, "v.seq", idx_f);
-    c_unl(idx_f);
     ps_mkpt(sp.sp_wdir, "g.idx", idx_f);
     c_unl(wm_f);   c_unl(doc_f);  c_unl(din_f);
     c_unl(kdcs_f); c_unl(kwsm_f); c_unl(kmet_f); c_unl(kout_f);

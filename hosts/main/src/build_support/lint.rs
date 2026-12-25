@@ -20,6 +20,7 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 //! Linting and source verification tools for Collective Toolbox.
 
 pub mod cert_packages;
+pub mod commit_trailers;
 pub mod deny_config;
 pub mod file_length;
 pub mod format_log;

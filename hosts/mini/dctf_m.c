@@ -130,7 +130,7 @@ int idx;
     char off4[4];
 
     if (cps) return &cps[idx];
-    blk = (idx >> 5) & 03777;
+    blk = ((sizeof idx) < 4) ? ((idx >> 5) & 03777) : (idx >> 5);
     off = idx & 31;
     if (blk == g_cpb0) return &g_cppg[off];
     if (blk == g_cpb1) return &g_cppg[32 + off];

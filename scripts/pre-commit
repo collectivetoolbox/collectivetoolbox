@@ -22,9 +22,20 @@ cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." || exit 1
 
 REPO_ROOT="$(git rev-parse --show-toplevel)"
 JOURNAL_REL="assets/data/graph-inbox/allocated/graph-journal.jsonl"
+HOOKS_DIR="$(git rev-parse --git-path hooks)"
+
+# Ensure the companion commit-msg hook is symlinked whenever pre-commit runs.
+if [ -d "${HOOKS_DIR}" ] && [ -f "${REPO_ROOT}/scripts/commit-msg" ] && [ ! -e "${HOOKS_DIR}/commit-msg" ]; then
+    ln -s "../../scripts/commit-msg" "${HOOKS_DIR}/commit-msg" 2>/dev/null || true
+fi
 
 if ! git rev-parse --verify HEAD >/dev/null 2>&1; then
     exit 0
+fi
+
+if git log -1 --format=%B HEAD | grep -E -i -q '^[[:space:]]*co-authored-by[[:space:]]*:'; then
+    echo "FATAL [pre-commit]: HEAD commit contains a forbidden 'Co-authored-by:' trailer. Amend or rebase to remove it." >&2
+    exit 1
 fi
 
 # Fast path: when neither assets/data/graph/ nor graph-journal.jsonl has any

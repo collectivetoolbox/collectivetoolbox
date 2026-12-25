@@ -39,9 +39,9 @@ use anyhow::{Context, Result, bail};
 use rayon::prelude::*;
 
 use super::{
-    cert_packages, deny_config, file_length, format_log, headers, helper,
-    historic_pins, insecure_curl, patches, stagel, test_boilerplate, unwrap_or,
-    vendor_versions, workspace_crates,
+    cert_packages, commit_trailers, deny_config, file_length, format_log,
+    headers, helper, historic_pins, insecure_curl, patches, stagel,
+    test_boilerplate, unwrap_or, vendor_versions, workspace_crates,
 };
 
 #[derive(Default)]
@@ -914,18 +914,37 @@ If you don't understand why that diff is missing the point of this lint, re-read
     );
     let (checked_pin_commits, historic_pin_violations) =
         historic_pins::check_workspace(workspace_root)?;
-    if historic_pin_violations.is_empty() {
-        println!(
-            "historic-pin-replay lint passed ({checked_pin_commits} commit snapshot(s) verified, all gaps and HEAD age <= {} days).",
-            historic_pins::MAX_HISTORIC_PIN_GAP_DAYS
-        );
-    } else {
+    if !historic_pin_violations.is_empty() {
         any_failure = true;
         eprintln!(
             "historic-pin-replay lint failed: found {} violation(s):",
             historic_pin_violations.len()
         );
         for msg in &historic_pin_violations {
+            eprintln!("  - {msg}");
+        }
+    } else {
+        println!(
+            "historic-pin-replay lint passed ({checked_pin_commits} commit snapshot(s) verified, all gaps and HEAD age <= {} days).",
+            historic_pins::MAX_HISTORIC_PIN_GAP_DAYS
+        );
+    }
+
+    // --- Section 14: Forbidden Git Commit Trailers ---
+    println!("\n=== Checking Git commit messages for Co-authored-by trailers ===");
+    let (checked_git_commits, trailer_violations) =
+        commit_trailers::check_workspace(workspace_root)?;
+    if trailer_violations.is_empty() {
+        println!(
+            "commit-trailers lint passed ({checked_git_commits} commit(s) verified free of Co-authored-by trailers)."
+        );
+    } else {
+        any_failure = true;
+        eprintln!(
+            "commit-trailers lint failed: found {} violation(s):",
+            trailer_violations.len()
+        );
+        for msg in &trailer_violations {
             eprintln!("  - {msg}");
         }
     }
