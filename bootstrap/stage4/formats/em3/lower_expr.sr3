@@ -58,7 +58,7 @@ use std/formats/em3/lower_ir:
     srBlockE srImmuE srLetE srSetE srRetE srWhileE srForEachE srMatchE
     srEnumVarE srNamedStructE srNamedFieldE srPosFieldE srNamedWithE
     srTupNewE srListE srNopE srBreakE srContinueE mangleEm3Type
-    lowerEm3Type emitEm3PreludeDecls
+    effectiveFnRetType lowerEm3Type emitEm3PreludeDecls
 }.
 use std/formats/em3/lower_env:
     em3ConstVal em3FnSig em3TypeEntry em3LowerEnv lookupFn lookupType
@@ -1567,13 +1567,12 @@ v/result/srTopDecl/lowerFnDecl em3LowerEnv/env em3FnDecl/fd
             }.
     immu l/em3Expr/fbb field /fd bodyBox:.
     immu l/em3LocalCapInfo/fLocs bufFreeze /locs.
-    immu srType/baseRetTy lowerEm3Type field /fd retType:.
+    immu em3Type/effRet
+        effectiveFnRetType field /fd retType: } field /fd mods:.
+    immu srType/baseRetTy lowerEm3Type /effRet.
     immu srExpr/rawBody
         if gt len /fbb } u64:0
-            lowerBox0? /env
-                /fLocs
-                /fbb
-                option/em3Type:some field /fd retType:.
+            lowerBox0? /env /fLocs /fbb option/em3Type:some /effRet.
         else
             srNopE.
     immu srExpr/finalBody

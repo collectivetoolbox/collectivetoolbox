@@ -36,7 +36,7 @@ use std/formats/em3/ast_expr:
     em3AliasDecl em3ImplDecl em3ConstDecl em3Expr em3ExprKind
     em3ModItem em3Module
 }.
-use std/formats/em3/lower_ir: symToS }.
+use std/formats/em3/lower_ir: symToS effectiveFnRetType }.
 
 : Strict 3.0 header gate: requires `@EM3Syntax(Strict 3.0 ...)`
 : (`f925`, `major == 3`, `minor == 0`); fails closed on any non-Strict
@@ -382,7 +382,10 @@ pub v/result/em3LowerEnv/buildLowerEnv l/l/dc/passthroughMods
                             generics: field /fd generics:
                             params: field /fd params:
                             isSlurpy: field /fd isSlurpy:
-                            retType: field /fd retType:
+                            retType:
+                                effectiveFnRetType
+                                    field /fd retType:
+                                    field /fd mods:
                             isStageRFfi: false
                         }.
                 case structDecl em3StructDecl/sd:

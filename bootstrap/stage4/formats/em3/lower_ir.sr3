@@ -40,9 +40,9 @@ use std/formats/stager/ast:
     mkUnaryType mkBaseExpr
 }.
 use std/formats/em3/ast:
-    em3Sym em3Type em3TypeKind em3BinaryTypeData em3FixedArrayData
-    em3FnTypeParam em3FnTypeData em3GenericAppData em3GenericParam
-    em3Sigil
+    em3Sym em3RoutineMod em3Type em3TypeKind em3BinaryTypeData
+    em3FixedArrayData em3FnTypeParam em3FnTypeData em3GenericAppData
+    em3GenericParam em3Sigil mkEm3Type
 }.
 use std/formats/em3/ast_expr:
     em3Param em3FieldDecl em3VariantDecl em3Expr em3FnDecl
@@ -513,6 +513,24 @@ v/b/isCoreErrorBox l/em3Type/bx
             match field /t kind:
                 case primDc dc/f: eq dcShortId /f } u32:2676.
                 else false.
+
+: Wraps a routine's declared return type in `result/<R, E>` when its
+: modifiers contain `throws E` (`em3RoutineMod:throwsType`).
+: @dc l8590111151
+pub v/em3Type/effectiveFnRetType em3Type/retType l/em3RoutineMod/mods
+    foreach em3RoutineMod/m: /mods
+        match /m
+            case throwsType em3Type/et:
+                return
+                    mkEm3Type
+                        em3TypeKind:typedResult
+                            structNew em3BinaryTypeData:
+                                firstBox: l/em3Type: /retType }
+                                secondBox: l/em3Type: /et }
+                            }
+                        field /retType span:.
+            else nop.
+    /retType.
 
 : Lowers a concrete [`em3Type`] into its StageR 3 [`srType`].
 : @dc l8590099667

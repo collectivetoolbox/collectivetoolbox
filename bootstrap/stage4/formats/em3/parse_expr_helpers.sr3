@@ -105,7 +105,7 @@ pub v/em3Expr/wrapProp em3Expr/e em3Span/sp
         /sp.
 
 : Helper returning an `ok` unary expression [`pExprRes`].
-: @dc l8590110936
+: @dc l8590111152
 pub v/pExprRes/okUnExpr dc/op em3Expr/operand em3Span/sp u64/pos
     immu em3UnaryData/ud
         structNew em3UnaryData:
@@ -115,7 +115,7 @@ pub v/pExprRes/okUnExpr dc/op em3Expr/operand em3Span/sp u64/pos
     okExpr em3ExprKind:unary /ud } /sp /pos.
 
 : Helper constructing a binary expression node from op, lhs, and rhs.
-: @dc l8590110937
+: @dc l8590111153
 pub v/em3Expr/mkBinExpr dc/op em3Expr/lhs em3Expr/rhs
     mkEm3Expr
         em3ExprKind:binary
@@ -153,7 +153,7 @@ pub v/b/isBlockTermExpr em3Expr/e
 
 : Parses leaf literal or sigil-prefixed variable primary tokens, or
 : returns `none` when the token requires compound parsing.
-: @dc l8590110938
+: @dc l8590111154
 pub v/option/pExprRes/tryParseSimpleLiteral sTok/tk u64/p1
     immu em3Span/sp field /tk span:.
     match field /tk kind:
@@ -217,7 +217,7 @@ pub v/option/pExprRes/tryParseSimpleLiteral sTok/tk u64/p1
 
 : Parses keyword literal primaries (`true`, `false`, `none`, `nop`),
 : returning `none` for all other identifiers.
-: @dc l8590110939
+: @dc l8590111155
 pub v/option/pExprRes/tryParseIdentLiteralKw dcs/nm em3Span/sp u64/pos
     if dcsEqAsciiIgnoreCase /nm b"true"
         return
