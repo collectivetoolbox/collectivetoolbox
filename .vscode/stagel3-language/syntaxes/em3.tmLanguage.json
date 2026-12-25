@@ -3842,7 +3842,7 @@
                 },
                 {
                     "name": "keyword.control.contract.em3",
-                    "match": "(?<![A-Za-z0-9_/:@$-]|(?<!\\.)\\.)(?i:requires|ensures|invariant|decreases|unchecked|unverified|proof|have|calc|old)(?![A-Za-z0-9_@]|/(?!<))"
+                    "match": "(?<![A-Za-z0-9_/:@$-]|(?<!\\.)\\.)(?i:requires|ensures|invariant|decreases|unchecked|unverified|proof|have|calc|by|old)(?![A-Za-z0-9_@]|/(?!<))"
                 },
                 {
                     "name": "keyword.control.exception.em3",
