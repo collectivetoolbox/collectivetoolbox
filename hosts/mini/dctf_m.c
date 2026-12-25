@@ -101,6 +101,54 @@ C_FILE *fp;
 }
 
 /* cp_pseq: print space-separated sequence `cps[0..len-1]` to `fp`. */
+C_FILE *g_cpfp;
+cp_t g_cppg[64];
+int g_cpb0;
+int g_cpb1;
+int g_cpnx;
+
+int cp_sfil(fp)
+C_FILE *fp;
+{
+    g_cpfp = fp;
+    g_cpb0 = -1;
+    g_cpb1 = -1;
+    g_cpnx = 0;
+    return 0;
+}
+
+cp_t *cp_at(cps, idx)
+cp_t *cps;
+int idx;
+{
+    extern int wn_u32i();
+    extern int wn_shl();
+    int blk;
+    int off;
+    int slot;
+    char idx4[4];
+    char off4[4];
+
+    if (cps) return &cps[idx];
+    blk = (idx >> 5) & 03777;
+    off = idx & 31;
+    if (blk == g_cpb0) return &g_cppg[off];
+    if (blk == g_cpb1) return &g_cppg[32 + off];
+
+    slot = g_cpnx;
+    g_cpnx = 1 - slot;
+    wn_u32i(idx4, blk, 4);
+    wn_shl(off4, idx4, 9, 4);
+    c_sk32(g_cpfp, off4, C_SSET);
+    c_read(g_cpfp, &g_cppg[slot * 32], 512);
+    if (slot == 0) {
+        g_cpb0 = blk;
+        return &g_cppg[off];
+    }
+    g_cpb1 = blk;
+    return &g_cppg[32 + off];
+}
+
 int cp_pseq(cps, len, fp)
 cp_t *cps;
 int len;
@@ -109,7 +157,7 @@ C_FILE *fp;
     int i;
     for (i = 0; i < len; i++) {
         if (i > 0) out_str(fp, " ");
-        cp_print(&cps[i], fp);
+        cp_print(cp_at(cps, i), fp);
     }
     return 0;
 }
@@ -340,24 +388,24 @@ cp_t *mag;
     int saw_digit;
     p = *pos;
     if (p + 3 > len) return -1;
-    if (!cp_is_short(&cps[p], &n) || n != 6) return -1;
+    if (!cp_is_short(cp_at(cps, p), &n) || n != 6) return -1;
     p++;
-    if (!cp_is_fmt(&cps[p], C_NULL)) return -1;
+    if (!cp_is_fmt(cp_at(cps, p), C_NULL)) return -1;
     p++;
     is_neg = 0;
-    if (p < len && cp_is_short(&cps[p], &n) && n == 11) {
+    if (p < len && cp_is_short(cp_at(cps, p), &n) && n == 11) {
         is_neg = 1;
         p++;
     }
     cp_zero(&val);
     saw_digit = 0;
-    while (p < len && cp_is_short(&cps[p], &n) && n >= 127 && n <= 190) {
+    while (p < len && cp_is_short(cp_at(cps, p), &n) && n >= 127 && n <= 190) {
         cp_shl6_or(&val, n - 127);
         saw_digit = 1;
         p++;
     }
     if (!saw_digit) return -1;
-    if (p >= len || !cp_is_short(&cps[p], &n) || n != 7) return -1;
+    if (p >= len || !cp_is_short(cp_at(cps, p), &n) || n != 7) return -1;
     p++;
     *neg = is_neg;
     cp_copy(mag, &val);
@@ -458,29 +506,29 @@ cpbuf_t *out;
     int n3;
     p = *pos;
     if (p + 2 > len) return -1;
-    if (!cp_is_short(&cps[p], &n) || n != 260) return -1;
+    if (!cp_is_short(cp_at(cps, p), &n) || n != 260) return -1;
     p++;
-    if (p < len && cp_is_short(&cps[p], &n)) {
+    if (p < len && cp_is_short(cp_at(cps, p), &n)) {
         if (n == 264) {
             p++;
         } else if (n == 262) {
             if (p + 2 >= len) return -1;
-            if (!cp_is_short(&cps[p + 1], &n2) || n2 != 264) return -1;
-            if (!cp_is_short(&cps[p + 2], &n3) || n3 != 263) return -1;
+            if (!cp_is_short(cp_at(cps, p + 1), &n2) || n2 != 264) return -1;
+            if (!cp_is_short(cp_at(cps, p + 2), &n3) || n3 != 263) return -1;
             p = p + 3;
         }
     }
     while (p < len) {
-        if (cp_is_short(&cps[p], &n) && n == 255) {
+        if (cp_is_short(cp_at(cps, p), &n) && n == 255) {
             if (p + 1 >= len) return -1;
-            if (cb_push(out, &cps[p + 1]) != 0) return -1;
+            if (cb_push(out, cp_at(cps, p + 1)) != 0) return -1;
             p = p + 2;
-        } else if (cp_is_short(&cps[p], &n) && n == 261) {
+        } else if (cp_is_short(cp_at(cps, p), &n) && n == 261) {
             p++;
             *pos = p;
             return 0;
         } else {
-            if (cb_push(out, &cps[p]) != 0) return -1;
+            if (cb_push(out, cp_at(cps, p)) != 0) return -1;
             p++;
         }
     }
@@ -518,19 +566,19 @@ cp_t *out_cp;
     int n;
     p = *pos;
     if (p >= len) return -1;
-    if (allow_q && cp_is_short(&cps[p], &n) && n == 2239) {
+    if (allow_q && cp_is_short(cp_at(cps, p), &n) && n == 2239) {
         p++;
         if (p >= len) return -1;
     }
-    if (cp_is_short(&cps[p], &n) && n == 255) {
+    if (cp_is_short(cp_at(cps, p), &n) && n == 255) {
         p++;
         if (p >= len) return -1;
-        cp_copy(out_cp, &cps[p]);
+        cp_copy(out_cp, cp_at(cps, p));
         *pos = p + 1;
         return 0;
     }
-    if (cp_is_short(&cps[p], &n) && n == 616) return -1;
-    cp_copy(out_cp, &cps[p]);
+    if (cp_is_short(cp_at(cps, p), &n) && n == 616) return -1;
+    cp_copy(out_cp, cp_at(cps, p));
     *pos = p + 1;
     return 0;
 }
@@ -558,12 +606,12 @@ int allow_leg;
 
     p = *pos;
     if (p >= len) return -1;
-    if (cp_is_short(&cps[p], &n) && n == 1965) {
+    if (cp_is_short(cp_at(cps, p), &n) && n == 1965) {
         p++;
         has_sys = 0;
         has_glb = 0;
         while (p < len) {
-            if (cp_is_short(&cps[p], &n) && n == 1966) {
+            if (cp_is_short(cp_at(cps, p), &n) && n == 1966) {
                 p++;
                 if (!has_sys && !has_glb) return -1;
                 if (has_sys && has_glb && cp_cmp(&sys_id, &glb_id) > 0) return -1;
@@ -571,13 +619,13 @@ int allow_leg;
                 *pos = p;
                 return 0;
             }
-            if (cp_is_short(&cps[p], &n) && n == 641) {
+            if (cp_is_short(cp_at(cps, p), &n) && n == 641) {
                 if (has_sys) return -1;
                 p++;
                 if (dc_ratm(cps, len, &p, 1, &sys_id) != 0) return -1;
                 if (!cp_isys(&sys_id)) return -1;
                 has_sys = 1;
-            } else if (cp_is_short(&cps[p], &n) && n == 1967) {
+            } else if (cp_is_short(cp_at(cps, p), &n) && n == 1967) {
                 if (has_glb) return -1;
                 p++;
                 if (dc_ratm(cps, len, &p, 1, &glb_id) != 0) return -1;
@@ -589,7 +637,7 @@ int allow_leg;
         }
         return -1;
     }
-    if (allow_leg && cp_is_short(&cps[p], &n) && n == 641) {
+    if (allow_leg && cp_is_short(cp_at(cps, p), &n) && n == 641) {
         p++;
         if (dc_ratm(cps, len, &p, 1, &sys_id) != 0) return -1;
         if (!cp_isys(&sys_id)) return -1;

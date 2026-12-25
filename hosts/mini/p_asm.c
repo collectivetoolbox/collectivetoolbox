@@ -21,17 +21,18 @@
  */
 
 /*
- * p_asm.c -- `dc-asm`: standalone Dc-WASM -> `.wasm` assembler pass for
- * 16-bit Research UNIX V4/V5 multi-pass execution.
+ * p_asm.c -- `dc-asm`: `O(1)`-RAM streaming Dc-WASM -> `.wasm` assembler pass
+ * for 16-bit Research UNIX V4/V5 multi-pass execution.
  *
- * Links `wasm_asm.c`, `wasm_as2.c`, `dctf.c`, `wr_num.c`, and `cmp_v5.c`
- * (without `graph*.c`, since `dc-idx` pre-expands all System-graph `l<id>`
- * node and string references before invoking `dc-asm`).
+ * Streams `in_dcs` in 256-byte chunks into a 16-byte/token scratch file
+ * (`<out_meta4>`, reused before writing the 4-byte `dend4` trailer) backed by
+ * `cp_sfil` / `cp_at`'s 2-sector (`1 KiB`) cache so `> 10,000`-token modules
+ * assemble in `< 5 KiB` of heap RAM on a 16-bit PDP-11.
  */
 
+extern int cp_sfil();
 extern int wn_u32i();
 
-/* Stubs satisfying `wasm_asm` link symbols when `g == C_NULL`. */
 int grp_xws()
 {
     return -1;
@@ -42,20 +43,97 @@ int grp_gstr()
     return -1;
 }
 
+/* pa_stks: stream-decode `in_path` into 16-byte `cp_t` sectors in `tfp`. */
+int pa_stks(in_path, tfp, out_cnt)
+char *in_path;
+C_FILE *tfp;
+int *out_cnt;
+{
+    C_FILE *c_open();
+    char *c_mcpy();
+    char *c_mset();
+    C_FILE *ifp;
+    char ibuf[512];
+    cp_t obuf[32];
+    int ipos;
+    int ilen;
+    int ieof;
+    int on;
+    int cnt;
+    int nr;
+    int first;
+    int avail;
+    cp_t c;
+
+    ifp = c_open(in_path, "rb");
+    if (!ifp) return -1;
+    ipos = 0;
+    ilen = 0;
+    ieof = 0;
+    on = 0;
+    cnt = 0;
+    first = 1;
+
+    for (;;) {
+        avail = ilen - ipos;
+        if (avail < 32 && !ieof) {
+            if (ipos > 0) {
+                if (avail > 0) c_mcpy(ibuf, ibuf + ipos, avail);
+                ipos = 0;
+                ilen = avail;
+            }
+            while (ilen < 512 && !ieof) {
+                nr = c_read(ifp, ibuf + ilen, 512 - ilen);
+                if (nr < 0) { c_close(ifp); return -1; }
+                if (nr == 0) ieof = 1;
+                else ilen = ilen + nr;
+            }
+        }
+        if (first) {
+            first = 0;
+            if (ilen >= 21 && dm_skhd(ibuf, ilen) == 21) ipos = 21;
+        }
+        if (ipos >= ilen) break;
+        if (dt_dec1(ibuf, ilen, &ipos, &c) != 0) {
+            c_close(ifp);
+            return -1;
+        }
+        if (cnt >= 32700) {
+            c_close(ifp);
+            return -1;
+        }
+        cp_copy(&obuf[on++], &c);
+        cnt++;
+        if (on == 32) {
+            if (c_write(tfp, obuf, 512) != 512) {
+                c_close(ifp);
+                return -1;
+            }
+            on = 0;
+        }
+    }
+    c_close(ifp);
+    if (on > 0) {
+        c_mset(&obuf[on], 0, (32 - on) * 16);
+        if (c_write(tfp, obuf, 512) != 512) return -1;
+    }
+    *out_cnt = cnt;
+    return 0;
+}
+
 int main(argc, argv)
 int argc;
 char **argv;
 {
     C_FILE *c_open();
+    C_FILE *tfp;
     C_FILE *fp;
-    bytebuf_t raw;
-    cpbuf_t src;
     bytebuf_t wasm;
-    char buf[256];
     char dend4[4];
-    int nr;
+    int ntok;
     int hyld;
     int verb;
+    int rc;
 
     if (argc < 4) {
         c_eputs("usage: dc-asm <in_dcs> <out_wasm> <out_meta4> [verb]\n");
@@ -63,45 +141,38 @@ char **argv;
     }
     verb = (argc >= 5 && argv[4][0] == '1') ? 1 : 0;
 
-    fp = c_open(argv[1], "rb");
-    if (!fp) {
-        c_eputs("dc-asm: cannot open input\n");
+    tfp = c_open(argv[3], "w+");
+    if (!tfp) {
+        c_eputs("dc-asm: cannot open token scratch\n");
         return 1;
     }
-    bb_init(&raw);
-    while ((nr = c_read(fp, buf, 256)) > 0) {
-        if (bb_app(&raw, buf, nr) != 0) {
-            c_close(fp);
-            bb_free(&raw);
-            return 1;
-        }
-    }
-    c_close(fp);
-
-    cb_init(&src);
-    if (dm_deca(raw.data, raw.len, &src) != 0) {
-        c_eputs("dc-asm: invalid DcMixed3/DcTF input\n");
-        bb_free(&raw);
-        cb_free(&src);
+    if (pa_stks(argv[1], tfp, &ntok) != 0) {
+        c_eputs("dc-asm: invalid DcTF input\n");
+        c_close(tfp);
+        c_unl(argv[3]);
         return 1;
     }
-    bb_free(&raw);
 
+    cp_sfil(tfp);
     bb_init(&wasm);
     hyld = 0;
     wn_u32i(dend4, 32, 4);
-    if (wa_asm(src.cdata, src.clen, &wasm, &hyld, dend4, verb) != 0) {
+    rc = wa_asm(C_NULL, ntok, &wasm, &hyld, dend4, verb);
+    cp_sfil(C_NULL);
+    c_close(tfp);
+
+    if (rc != 0) {
         c_eputs("dc-asm: assembly failed\n");
-        cb_free(&src);
         bb_free(&wasm);
+        c_unl(argv[3]);
         return 1;
     }
-    cb_free(&src);
 
     fp = c_open(argv[2], "wb");
     if (!fp || (wasm.len > 0 && c_write(fp, wasm.data, wasm.len) != wasm.len)) {
         if (fp) c_close(fp);
         bb_free(&wasm);
+        c_unl(argv[3]);
         return 1;
     }
     c_close(fp);

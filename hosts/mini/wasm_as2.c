@@ -125,7 +125,7 @@ asm_sig_t *out_sig;
                     p++;
                     break;
                 }
-                if (cp_is_short(&src[p], &n) && (n == 255 || n == 2239)) {
+                if (cp_is_short(cp_at(src, p), &n) && (n == 255 || n == 2239)) {
                     p++;
                     if (p >= len) return -1;
                 }
@@ -201,8 +201,8 @@ asm_sig_t *out_sig;
             *out_kk = 1;
             *out_vt = vt;
         }
-    } else if (p < len && cp_is_fmt(&src[p], C_NULL)) {
-        if (wa_pvtp(&src[p], &vt) != 0) return -1;
+    } else if (p < len && cp_is_fmt(cp_at(src, p), C_NULL)) {
+        if (wa_pvtp(cp_at(src, p), &vt) != 0) return -1;
         p++;
         *out_kk = 1;
         *out_vt = vt;
@@ -219,7 +219,7 @@ asm_sig_t *out_sig;
             break;
         }
         sup = 0;
-        cp_copy(&ch, &src[p]);
+        cp_copy(&ch, cp_at(src, p));
         p++;
         if (cp_is_short(&ch, &n) && n == 2239) {
             if (p >= len) {
@@ -227,13 +227,15 @@ asm_sig_t *out_sig;
                 return -1;
             }
             sup = 1;
-            cp_copy(&ch, &src[p++]);
+            cp_copy(&ch, cp_at(src, p));
+            p++;
             if (cp_is_short(&ch, &n) && n == 255) {
                 if (p >= len) {
                     bb_free(&nbb);
                     return -1;
                 }
-                cp_copy(&ch, &src[p++]);
+                cp_copy(&ch, cp_at(src, p));
+                p++;
             }
         } else if (cp_is_short(&ch, &n) && n == 255) {
             if (p >= len) {
@@ -241,7 +243,8 @@ asm_sig_t *out_sig;
                 return -1;
             }
             sup = 1;
-            cp_copy(&ch, &src[p++]);
+            cp_copy(&ch, cp_at(src, p));
+            p++;
         }
 
         if (!sup && cp_is_short(&ch, &n) && n == 260) {
@@ -344,10 +347,10 @@ int *out_len;
             c_free(bytes);
             return -1;
         }
-        d0 = wa_b64d(&src[p]);
-        d1 = wa_b64d(&src[p + 1]);
-        d2 = wa_b64d(&src[p + 2]);
-        d3 = wa_b64d(&src[p + 3]);
+        d0 = wa_b64d(cp_at(src, p));
+        d1 = wa_b64d(cp_at(src, p + 1));
+        d2 = wa_b64d(cp_at(src, p + 2));
+        d3 = wa_b64d(cp_at(src, p + 3));
         if (d0 < 0 || d1 < 0 || d2 == -1 || d3 == -1 ||
             (d2 == -2 && d3 != -2)) {
             c_free(bytes);
@@ -485,7 +488,7 @@ asm_sig_t *ext_sig;
             return -1;
         }
         if (p >= len) break;
-        if (cp_is_short(&src[p], &n)) {
+        if (cp_is_short(cp_at(src, p), &n)) {
             if (n == 255 || n == 2239) {
                 p = p + 2;
                 continue;

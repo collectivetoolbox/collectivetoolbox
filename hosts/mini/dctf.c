@@ -575,8 +575,9 @@ cp_t *c;
     int ncap;
     char *nd;
     if (b->clen >= b->ccap) {
+        if ((sizeof ncap) < 4 && b->clen >= 1750) return -1;
         ncap = b->ccap ? (b->ccap * 2) : 32;
-        if ((sizeof ncap) < 4 && ncap > 1800) ncap = b->clen + 16;
+        if ((sizeof ncap) < 4 && ncap > 1750) ncap = 1750;
         nd = c_reallc(b->cdata, b->ccap * 16, ncap * 16);
         if (!nd) return -1;
         b->cdata = nd;

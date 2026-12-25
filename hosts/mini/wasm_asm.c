@@ -94,7 +94,7 @@ int expected;
 {
     int n;
     if (pos < 0 || pos >= len) return 0;
-    return cp_is_short(&src[pos], &n) && n == expected;
+    return cp_is_short(cp_at(src, pos), &n) && n == expected;
 }
 
 /*
@@ -113,7 +113,7 @@ int *pos;
     int closed;
 
     p = *pos;
-    while (p < len && cp_is_short(&src[p], &n)) {
+    while (p < len && cp_is_short(cp_at(src, p), &n)) {
         if (n == 246 || n == 247) {
             p++;
             closed = 0;
@@ -138,7 +138,7 @@ int *pos;
                     p = p + 2;
                     continue;
                 }
-                if (cp_is_short(&src[p], &n)) {
+                if (cp_is_short(cp_at(src, p), &n)) {
                     if (n == 249 || n == 250) dep++;
                     else if (n == 251) dep--;
                 }
@@ -176,7 +176,7 @@ int *pos;
             p = p + 2;
             continue;
         }
-        if (cp_is_short(&src[p], &n)) {
+        if (cp_is_short(cp_at(src, p), &n)) {
             if (n == 262) dep++;
             else if (n == 263) dep--;
         }
@@ -259,7 +259,7 @@ char *out;
             p++;
             dep = 1;
             while (p < len && dep > 0) {
-                if (cp_is_short(&src[p], &n)) {
+                if (cp_is_short(cp_at(src, p), &n)) {
                     if (n == 262) dep++;
                     else if (n == 263) dep--;
                 }
@@ -270,13 +270,13 @@ char *out;
             *pos = p;
             return 0;
         }
-        if (wa_pvtp(&src[p], out) != 0) return -1;
+        if (wa_pvtp(cp_at(src, p), out) != 0) return -1;
         p++;
         if (wa_skcm(src, len, &p) != 0 || !wa_issh(src, len, p, 263)) return -1;
         *pos = p + 1;
         return 0;
     }
-    if (wa_pvtp(&src[p], out) != 0) return -1;
+    if (wa_pvtp(cp_at(src, p), out) != 0) return -1;
     *pos = p + 1;
     return 0;
 }
@@ -735,7 +735,7 @@ bytebuf_t *code;
             return 0;
         }
         if (p >= end_pos) return -1;
-        if (!cp_is_short(&src[p], &n)) return -1;
+        if (!cp_is_short(cp_at(src, p), &n)) return -1;
         if (n == 658) {
             if (!until_end) return -1;
             *pos = p + 1;
