@@ -252,6 +252,7 @@ const files = {
   speakable: tokenizeRepoFile('docs/em3/em3/speakable.em3'),
   enterprise: tokenizeRepoFile('docs/em3/em3/enterprise.em3'),
   streaming: tokenizeRepoFile('docs/em3/em3/streaming_resilience.em3'),
+  math: tokenizeRepoFile('docs/em3/em3/math_and_proofs.em3'),
 };
 
 /**
@@ -301,6 +302,7 @@ assert.deepEqual(files.speakable.finalStack.map((s) => s.name), [
 ]);
 assert.deepEqual(files.enterprise.finalStack.map((s) => s.name), ['source.em3']);
 assert.deepEqual(files.streaming.finalStack.map((s) => s.name), ['source.em3']);
+assert.deepEqual(files.math.finalStack.map((s) => s.name), ['source.em3']);
 
 for (const [key, parsed] of Object.entries(files)) {
   for (const l of parsed.out) {
@@ -319,6 +321,12 @@ assertToken('speakable', '@pin(@l8590018002@)', '@l8590018002@', 'constant.numer
 assertToken('speakable', '@EM3Syntax(SpeakableOnly 3.0)', 'SpeakableOnly', 'constant.language.syntax-profile.em3');
 assertToken('enterprise', '@pin(@l8590018002@)', '@pin(', 'keyword.control.directive.em3');
 assertToken('streaming', '@pin(@l8590018002@)', '@pin(', 'keyword.control.directive.em3');
+assertToken('math', '@pin(@l8590018002@)', '@pin(', 'keyword.control.directive.em3');
+assertToken('math', 'forall (rat $x)', 'forall', 'keyword.control.contract.em3');
+assertToken('math', 'exists (int $k)', 'exists', 'keyword.control.contract.em3');
+assertToken('math', 'witness (int $k)', 'witness', 'keyword.control.contract.em3');
+assertToken('math', '$q != 0_int ==>', '==>', 'keyword.operator.logical.em3');
+assertToken('math', '~ring();', 'by', 'keyword.control.contract.em3');
 
 // 3. Spoken comments (filedoc, docblock, comment, lit enddoc)
 assertToken('speakable', 'standalone pure speakableonly', 'standalone pure speakableonly', 'comment.block.documentation.filedoc.em3');

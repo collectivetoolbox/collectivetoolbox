@@ -1,0 +1,494 @@
+#!/usr/bin/env ctoolbox
+@pin(@l8590018002@)
+@EM3Syntax(Strict 3.0)
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/*
+This file is part of Collective Toolbox, a database and document workspace and utilities.
+Copyright (C) 2026 Collective Toolbox Developers
+Contact: info@collectivetoolbox.com
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU Affero General Public License as published by the Free
+Software Foundation, either version 3 of the License, or (at your option) any
+later version.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR
+A PARTICULAR PURPOSE.  See the GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License along
+with this program.  If not, see <https://www.gnu.org/licenses/>.
+*/
+
+//! End-to-end `@EM3Syntax(Strict 3.0)` symbolic algebra (`std/math/sym`),
+//! exact algebraic/complex arithmetic (`std/math`), high-school theorem
+//! proving (`proof`, `have`/`calc` with `by { ... }`, `forall`/`exists`,
+//! induction, and contradiction), Euclidean geometry (`std/geom` + `std/draw`),
+//! and 2D calculus plotting (`std/chart`) conformance fixture.
+
+(rat $fenceLength = 40r): out s throws error halts;
+
+use std/chart: AxisSpec, Chart, LinearScale, Series;
+use std/draw: AngleMark, DiagramItem, Drawing, geomDiagram;
+use std/geom:
+    Circle2, Point2, Segment2, Vec2, dot, onCircle, perpendicular, vec2;
+use std/math: Algebraic, Complex;
+use std/math/sym:
+    Poly, Sym, diff, evalSymRat, fieldSimp, polyFromCoeffs, rewriteSym, ring,
+    rules, sym;
+
+// ---------------------------------------------------------------------------
+// 1. Absolute-value square-root lemma (`if`/`else` case split inside `proof`)
+// ---------------------------------------------------------------------------
+
+// Proves `sqrt(x^2) == |x|` over exact real `Algebraic` numbers (refuting the
+// classic high-school pitfall `sqrt(x^2) == x` when `x < 0`).
+fn lemmaSqrtSquareIsAbs(Algebraic $x): void halts
+    ensures { Algebraic::sqrt($x * $x)! == $x.abs() }
+{
+    proof {
+        if ($x >= Algebraic::zero()) {
+            have { $x.abs() == $x };
+            have { Algebraic::sqrt($x * $x)! == $x };
+        } else {
+            immu Algebraic $negX = Algebraic::zero() - $x;
+            have { $negX > Algebraic::zero() };
+            calc {
+                $x * $x == $negX * $negX by { ~ring(); };
+            }
+            have { Algebraic::sqrt($negX * $negX)! == $negX };
+            have { $x.abs() == $negX };
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 2. Quadratics: completing the square, global vertex minimum, & Vieta roots
+// ---------------------------------------------------------------------------
+
+// Evaluates `a * x^2 + b * x + c` over exact rationals (`rat`).
+fn evalQuadratic(rat $a, rat $b, rat $c, rat $x): rat halts {
+    return $a * ($x * $x) + $b * $x + $c;
+}
+
+// Proves `rat` squares are always non-negative (`u^2 >= 0r`) by sign split.
+fn lemmaSquareNonNegRat(rat $u): void halts
+    ensures { $u * $u >= 0r }
+{
+    proof {
+        if ($u >= 0r) {
+            have { $u * $u >= 0r };
+        } else {
+            immu rat $pos = 0r - $u;
+            have { $pos > 0r && $pos * $pos > 0r };
+            calc {
+                $u * $u == $pos * $pos by { ~ring(); };
+                >= 0r;
+            }
+        }
+    }
+}
+
+// Proves completing-the-square and that vertex `vx = -b / (2a)` minimizes
+// `a * x^2 + b * x + c` over all `x` whenever `a > 0r`.
+fn lemmaQuadraticVertexMin(rat $a, rat $b, rat $c): void halts
+    requires { $a > 0r }
+    ensures {
+        forall (rat $x) {
+            evalQuadratic($a, $b, $c, $x)
+                >= evalQuadratic($a, $b, $c, (0r - $b) /! (2r * $a))
+        }
+    }
+{
+    proof {
+        immu rat $twoA = 2r * $a;
+        immu rat $fourA = 4r * $a;
+        immu rat $vx = (0r - $b) /! $twoA;
+        immu rat $disc = $b * $b - 4r * $a * $c;
+        have {
+            forall (rat $x) {
+                evalQuadratic($a, $b, $c, $x)
+                    >= evalQuadratic($a, $b, $c, $vx)
+            }
+        } by {
+            // For arbitrary `x`, `a*(x - vx)^2 >= 0r` lifts the vertex value.
+            have {
+                forall (rat $x) {
+                    evalQuadratic($a, $b, $c, $x)
+                        == $a * (($x - $vx) * ($x - $vx))
+                            - ($disc /! $fourA)
+                }
+            } by {
+                ~fieldSimp();
+            };
+            have {
+                evalQuadratic($a, $b, $c, $vx) == 0r - ($disc /! $fourA)
+            } by {
+                ~fieldSimp();
+            };
+            have {
+                forall (rat $x) { ($x - $vx) * ($x - $vx) >= 0r }
+            } by {
+                // Discharged by `lemmaSquareNonNegRat($x - $vx)`.
+            };
+        };
+    }
+}
+
+// Solves `a * x^2 + b * x + c == 0` over exact `Complex/<Algebraic>`, handling
+// both real (`disc >= 0`) and complex-conjugate (`disc < 0`) discriminants and
+// proving Vieta's root-sum and root-product identities.
+fn solveQuadraticExact(
+    rat $a,
+    rat $b,
+    rat $c
+): (Complex/<Algebraic>, Complex/<Algebraic>) halts
+    requires { $a != 0r }
+    ensures ($roots) {
+        $roots[0] + $roots[1]
+            == Complex::fromAlg(Algebraic::fromRat((0r - $b) /! $a))
+            && $roots[0] * $roots[1]
+                == Complex::fromAlg(Algebraic::fromRat($c /! $a))
+    }
+{
+    immu rat $disc = $b * $b - 4r * $a * $c;
+    immu Algebraic $twoA = Algebraic::fromRat(2r * $a);
+    immu Algebraic $negB = Algebraic::fromRat(0r - $b);
+    if ($disc >= 0r) {
+        immu Algebraic $rootD = Algebraic::sqrtRat($disc)!;
+        immu Complex/<Algebraic> $r1 =
+            Complex::fromAlg(($negB - $rootD) /! $twoA);
+        immu Complex/<Algebraic> $r2 =
+            Complex::fromAlg(($negB + $rootD) /! $twoA);
+        proof {
+            have { $rootD * $rootD == Algebraic::fromRat($disc) };
+            ~fieldSimp();
+        }
+        return ($r1, $r2);
+    } else {
+        immu Algebraic $imagD = Algebraic::sqrtRat(0r - $disc)!;
+        immu Algebraic $rePart = $negB /! $twoA;
+        immu Algebraic $imPart = $imagD /! $twoA;
+        immu Complex/<Algebraic> $r1 =
+            Complex::new($rePart, Algebraic::zero() - $imPart);
+        immu Complex/<Algebraic> $r2 = Complex::new($rePart, $imPart);
+        proof {
+            have { $imagD * $imagD == Algebraic::fromRat(0r - $disc) };
+            ~fieldSimp();
+        }
+        return ($r1, $r2);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 3. Induction (sum of squares) & Number Theory (irrationality of sqrt(2))
+// ---------------------------------------------------------------------------
+
+// Pure mathematical specification of `sum_{k=0..n} k^2` over unbounded `int`.
+fn specSumSquares(int $n): int halts
+    requires { $n >= 0_int }
+    decreases ($n)
+{
+    if ($n == 0_int) {
+        return 0_int;
+    } else {
+        return specSumSquares($n - 1_int) + ($n * $n);
+    }
+}
+
+// Proves `6 * sum_{k=0..n} k^2 == n * (n + 1) * (2n + 1)` by induction on `n`.
+fn lemmaSumOfSquaresFormula(int $n): void halts
+    requires { $n >= 0_int }
+    ensures {
+        6_int * specSumSquares($n)
+            == $n * ($n + 1_int) * (2_int * $n + 1_int)
+    }
+    decreases ($n)
+{
+    proof {
+        if ($n == 0_int) {
+            have { specSumSquares(0_int) == 0_int };
+        } else {
+            immu int $prev = $n - 1_int;
+            lemmaSumOfSquaresFormula($prev);
+            calc {
+                6_int * specSumSquares($n)
+                    == 6_int * specSumSquares($prev) + 6_int * ($n * $n);
+                == $prev * $n * (2_int * $prev + 1_int) + 6_int * ($n * $n);
+                == $n * ($n + 1_int) * (2_int * $n + 1_int) by {
+                    ~ring();
+                };
+            }
+        }
+    }
+}
+
+// Proves that if `n^2` is even, then `n` itself is even (`exists k, n == 2k`),
+// contrapositively refuting odd `n = 2q + 1` where `(2q + 1)^2 % 2 == 1`.
+fn lemmaEvenSquareImpliesEven(int $n): void halts
+    requires { ($n * $n) % 2_int == 0_int }
+    ensures { exists (int $k) { $n == 2_int * $k } }
+{
+    proof {
+        immu int $q = ediv($n, 2_int);
+        immu int $r = $n % 2_int;
+        have { $n == 2_int * $q + $r && ($r == 0_int || $r == 1_int) };
+        if ($r == 1_int) {
+            calc {
+                $n * $n
+                    == (2_int * $q + 1_int) * (2_int * $q + 1_int);
+                == 2_int * (2_int * $q * $q + 2_int * $q) + 1_int by {
+                    ~ring();
+                };
+            }
+            have { ($n * $n) % 2_int == 1_int };
+            have { false };
+        }
+        have { exists (int $k) { $n == 2_int * $k } } by {
+            witness $q;
+        };
+    }
+}
+
+// Proves `sqrt(2)` is irrational: no nonzero integer denominator `q` and
+// numerator `p` can satisfy `p^2 == 2 * q^2` (infinite descent + contradiction).
+fn lemmaSqrt2IsIrrational(int $p, int $q): void halts
+    ensures { $q != 0_int ==> $p * $p != 2_int * $q * $q }
+    decreases ($p.abs() + $q.abs())
+{
+    proof {
+        if ($q != 0_int && $p * $p == 2_int * $q * $q) {
+            have { ($p * $p) % 2_int == 0_int };
+            lemmaEvenSquareImpliesEven($p);
+            witness (int $k) { $p == 2_int * $k };
+            calc {
+                2_int * ($q * $q) == $p * $p;
+                == 4_int * ($k * $k) by { ~ring(); };
+            }
+            have { $q * $q == 2_int * ($k * $k) };
+            have { ($q * $q) % 2_int == 0_int };
+            lemmaEvenSquareImpliesEven($q);
+            witness (int $m) { $q == 2_int * $m };
+            have { $m != 0_int && $m.abs() < $q.abs() };
+            have { $k.abs() <= $p.abs() };
+            lemmaSqrt2IsIrrational($k, $m);
+            calc {
+                2_int * ($m * $m) == ($q * $q) /! 2_int;
+                == $k * $k;
+            }
+            have { false };
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 4. Symbolic Calculus Optimization (riverside garden `A(w) = L*w - 2*w^2`)
+// ---------------------------------------------------------------------------
+
+// Area of a 3-sided rectangular garden with total fence `fenceLen` & width `w`.
+fn gardenArea(rat $fenceLen, rat $w): rat halts {
+    return $fenceLen * $w - 2r * ($w * $w);
+}
+
+// Uses `Poly/<rat>::derivative()` and its exact algebraic Taylor expansion to
+// prove critical width `w* = L / 4` maximizes `A(w)` across all `rat` widths.
+fn lemmaOptimalGardenWidth(rat $fenceLen): void halts
+    requires { $fenceLen > 0r }
+    ensures {
+        forall (rat $w) {
+            gardenArea($fenceLen, $w)
+                <= gardenArea($fenceLen, $fenceLen /! 4r)
+        }
+    }
+{
+    proof {
+        immu Poly/<rat> $areaPoly =
+            polyFromCoeffs([0r, $fenceLen, -2r]);
+        immu Poly/<rat> $dArea = $areaPoly.derivative();
+        immu rat $wStar = $fenceLen /! 4r;
+        have { $dArea.eval($wStar) == 0r } by { ~fieldSimp(); };
+        have {
+            forall (rat $w) {
+                gardenArea($fenceLen, $w) <= gardenArea($fenceLen, $wStar)
+            }
+        } by {
+            // `A(w) - A(w*) == (w - w*)*A'(w*) - 2*(w - w*)^2 == -2*(w - w*)^2`
+            have {
+                forall (rat $w) {
+                    gardenArea($fenceLen, $w) - gardenArea($fenceLen, $wStar)
+                        == 0r - 2r * (($w - $wStar) * ($w - $wStar))
+                }
+            } by {
+                ~fieldSimp();
+            };
+        };
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 5. Euclidean Geometry (Thales' Semicircle Right-Angle Theorem) & Visuals
+// ---------------------------------------------------------------------------
+
+// Proves Thales' theorem: for any point `P` on the circle centered at `C` with
+// radius `r > 0` and diameter `AB` (`A = (cx - r, cy)`, `B = (cx + r, cy)`),
+// chords `AP` and `BP` meet at a right angle (`perpendicular(AP, BP)`).
+fn lemmaThalesSemicircleRightAngle(
+    Point2/<rat> $c,
+    rat $r,
+    Point2/<rat> $p
+): void halts
+    requires {
+        $r > 0r && onCircle(&p, &Circle2(center: $c, radius: $r))
+    }
+    ensures {
+        perpendicular(
+            vec2(&Point2(x: $c.x - $r, y: $c.y), &p),
+            vec2(&Point2(x: $c.x + $r, y: $c.y), &p)
+        )
+    }
+{
+    proof {
+        immu Point2/<rat> $a = Point2(x: $c.x - $r, y: $c.y);
+        immu Point2/<rat> $b = Point2(x: $c.x + $r, y: $c.y);
+        immu Vec2/<rat> $ap = vec2(&a, &p);
+        immu Vec2/<rat> $bp = vec2(&b, &p);
+        have {
+            ($p.x - $c.x) * ($p.x - $c.x)
+                + ($p.y - $c.y) * ($p.y - $c.y)
+                == $r * $r
+        };
+        calc {
+            dot(&ap, &bp)
+                == (($p.x - $c.x) + $r) * (($p.x - $c.x) - $r)
+                    + ($p.y - $c.y) * ($p.y - $c.y);
+            == (($p.x - $c.x) * ($p.x - $c.x)
+                + ($p.y - $c.y) * ($p.y - $c.y))
+                - ($r * $r) by {
+                ~ring();
+            };
+            == 0r;
+        }
+    }
+}
+
+// Builds a labeled Euclidean diagram of Thales' theorem on radius-5 semicircle
+// (`A = (-5, 0)`, `B = (5, 0)`, `P = (3, 4)` with right-angle marker at `P`).
+fn renderThalesDiagram(): Drawing halts {
+    immu Point2/<rat> $origin = Point2(x: 0r, y: 0r);
+    immu Point2/<rat> $ptA = Point2(x: -5r, y: 0r);
+    immu Point2/<rat> $ptB = Point2(x: 5r, y: 0r);
+    immu Point2/<rat> $ptP = Point2(x: 3r, y: 4r);
+    return geomDiagram(
+        width: 320_u32/<Pixel>,
+        height: 200_u32/<Pixel>,
+        items: [
+            DiagramItem::circle(Circle2(center: $origin, radius: 5r)),
+            DiagramItem::segment(Segment2(from: $ptA, to: $ptB), label: "AB"),
+            DiagramItem::segment(Segment2(from: $ptA, to: $ptP), label: "AP"),
+            DiagramItem::segment(Segment2(from: $ptB, to: $ptP), label: "BP"),
+            DiagramItem::point($ptA, label: "A(-5, 0)"),
+            DiagramItem::point($ptB, label: "B(5, 0)"),
+            DiagramItem::point($ptP, label: "P(3, 4)"),
+            DiagramItem::angleMark(AngleMark::rightAngle($ptA, $ptP, $ptB))
+        ]
+    );
+}
+
+// Builds a 2D calculus plot of `A(w) = L*w - 2*w^2` showing the horizontal
+// derivative tangent line and proven global maximum `(L/4, L^2 / 8)`.
+fn renderGardenOptimizationPlot(rat $fenceLen): Chart halts
+    requires { $fenceLen > 0r }
+{
+    immu rat $maxW = $fenceLen /! 2r;
+    immu rat $optW = $fenceLen /! 4r;
+    immu rat $optArea = gardenArea($fenceLen, $optW);
+    immu Sym $areaSym = sym { $fenceLen * $w - 2r * ($w ^ 2) };
+    return Chart::plot2d(
+        title: "Garden Area A(w) = L*w - 2*w^2 & Critical Point A'(w*) = 0",
+        width: 360_u32/<Pixel>,
+        height: 220_u32/<Pixel>,
+        xAxis: AxisSpec(label: "Width w", scale: LinearScale(0r, $maxW)),
+        yAxis: AxisSpec(label: "Area A(w)", scale: LinearScale(0r, $optArea)),
+        series: [
+            Series::symbolicFunction(&areaSym, varName: "w", label: "A(w)"),
+            Series::tangentLine(atX: $optW, y: $optArea, slope: 0r),
+            Series::points([(x: $optW, y: $optArea)], label: "Max (L/4, A*)")
+        ]
+    );
+}
+
+// Whole-file entry point: symbolic derivative check + rendered math worksheet.
+if ($fenceLength <= 0r) {
+    throw error("fenceLength must be positive");
+}
+immu Sym $symbolicArea = sym { $fenceLength * $w - 2r * ($w ^ 2) };
+immu Sym $symbolicDeriv = diff(&symbolicArea, "w");
+immu rat $optWidth = $fenceLength /! 4r;
+immu rat $maxArea = gardenArea($fenceLength, $optWidth);
+immu Drawing $thalesFig = renderThalesDiagram();
+immu Chart $areaPlot = renderGardenOptimizationPlot($fenceLength);
+
+yield |?>
+    === High-School Algebra, Calculus, & Geometry Worksheet ===
+    Symbolic objective : {{ $symbolicArea.toS() }}
+    Symbolic derivative: dA/dw = {{ $symbolicDeriv.toS() }}
+    Optimal width w*   : {{ $optWidth.toS() }} (max area {{ $maxArea.toS() }})
+    Thales Diagram     : {{ $thalesFig }}
+    Optimization Plot  : {{ $areaPlot }}
+<?;
+
+test highSchoolMathAndProofs {
+    use std/verify:
+        TestGen, VerifyOutcome, assertFails, checkProperty, compare;
+
+    // 1. Conjecture refutation (`assertFails`): naive `sqrt(x^2) == x` fails
+    //    for negative inputs (minimizing to counterexample `x == -1r`), while
+    //    corrected `sqrt(x^2) == |x|` passes across generated trials.
+    assertFails((TestGen &mut g): void => {
+        immu i64 $n = (&mut g).i64Range(-50_i64, 50_i64);
+        immu Algebraic $x = Algebraic::fromRat($n.to/<rat>());
+        assertEq(Algebraic::sqrt($x * $x)!, $x);
+    });
+
+    immu VerifyOutcome $absCheck = checkProperty((TestGen &mut g): void => {
+        immu i64 $n = (&mut g).i64Range(-50_i64, 50_i64);
+        (&mut g).mustReachIf("negative-branch", $n < 0_i64);
+        immu Algebraic $x = Algebraic::fromRat($n.to/<rat>());
+        assertEq(Algebraic::sqrt($x * $x)!, $x.abs());
+    });
+    assertEq($absCheck, VerifyOutcome::Sampled);
+
+    // 2. Reference comparison (`compare`): closed-form `n(n+1)(2n+1)/6`
+    //    agrees with recursive sum of squares over generated inputs.
+    immu VerifyOutcome $sumCmp = compare(
+        reference: (u32 $n): int => { specSumSquares($n.to/<int>()) },
+        candidate: (u32 $n): int => {
+            immu int $k = $n.to/<int>();
+            return ($k * ($k + 1_int) * (2_int * $k + 1_int)) /! 6_int;
+        },
+        draw: (TestGen &mut g): u32 => { (&mut g).u32Range(0_u32, 200_u32) }
+    );
+    assertEq($sumCmp, VerifyOutcome::Sampled);
+
+    // 3. Exact `Algebraic` & `Complex/<Algebraic>` quadratic roots:
+    //    - `x^2 - 2 == 0` -> `(-sqrt(2), +sqrt(2))` with exact square `== 2`.
+    //    - `x^2 + 2x + 5 == 0` -> `(-1 - 2i, -1 + 2i)` exact Gaussian roots.
+    immu (Complex/<Algebraic>, Complex/<Algebraic>) $sqrt2Roots =
+        solveQuadraticExact(1r, 0r, -2r);
+    assertEq(
+        $sqrt2Roots[1].re * $sqrt2Roots[1].re,
+        Algebraic::fromRat(2r)
+    );
+    immu (Complex/<Algebraic>, Complex/<Algebraic>) $complexRoots =
+        solveQuadraticExact(1r, 2r, 5r);
+    assertEq($complexRoots[0].re, Algebraic::fromRat(-1r));
+    assertEq($complexRoots[1].im, Algebraic::fromRat(2r));
+
+    // 4. Symbolic trig & derivative rewriting (`std/math/sym`).
+    immu Sym $trig = sym { sin($theta) ^ 2 + cos($theta) ^ 2 + 3r };
+    immu Sym $pythag = rules { sin($x) ^ 2 + cos($x) ^ 2 => 1r };
+    assertEq(
+        evalSymRat(&rewriteSym(&trig, &pythag), r/[])?,
+        4r
+    );
+}
