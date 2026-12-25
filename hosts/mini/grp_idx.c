@@ -2,6 +2,7 @@
 #include "vmem.h"
 #include "dctf.h"
 #include "graph.h"
+#include "grp_occ.h"
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
 /*
  * This file is part of Collective Toolbox, a database and document workspace and utilities.
@@ -39,19 +40,94 @@ extern int gp_roff();
 extern int gp_rnod();
 extern int gp_wnod();
 extern int gs_rbe4();
-extern int grp_ofr();
-extern int grp_oad();
-extern int wn_zero();
-extern int wn_copy();
-extern int wn_u32i();
-extern int wn_g16();
-extern int wn_eqz();
-extern int wn_eq();
-extern int wn_cmpu();
-extern int wn_add();
-extern int wn_sub();
 extern int wn_shl();
 extern int wn_shru();
+
+/* grp_ofr: free optional 32/64-bit RAM inverted occurrence index. */
+int grp_ofr(g)
+graph_t *g;
+{
+    int i;
+    occ_entry_t *e;
+    occ_entry_t *nxt;
+    if (!g->gp_obks) return 0;
+    for (i = 0; i < g->gp_onbk; i++) {
+        e = g->gp_obks[i];
+        while (e) {
+            nxt = e->oc_next;
+            if (e->oc_nidx) c_free(e->oc_nidx);
+            c_free(e);
+            e = nxt;
+        }
+    }
+    c_free(g->gp_obks);
+    g->gp_obks = C_NULL;
+    g->gp_onbk = 0;
+    return 0;
+}
+
+/* grp_ofn: look up token `c` in the optional RAM inverted occurrence index. */
+occ_entry_t *grp_ofn(g, c)
+graph_t *g;
+cp_t *c;
+{
+    int h;
+    int idx;
+    occ_entry_t *e;
+    if (!g->gp_obks || g->gp_onbk == 0) return C_NULL;
+    h = grp_hsh(c);
+    idx = h % g->gp_onbk;
+    for (e = g->gp_obks[idx]; e; e = e->oc_next) {
+        if (e->oc_hlo == h && cp_eq(&e->oc_ch, c)) return e;
+    }
+    return C_NULL;
+}
+
+/* grp_oad: append 32-bit `node_idx` to `c`'s posting list in `gp_obks`. */
+int grp_oad(g, c, node_idx)
+graph_t *g;
+cp_t *c;
+int node_idx;
+{
+    char *c_calloc();
+    char *c_reallc();
+    int h;
+    int h2;
+    int idx;
+    int ncap;
+    int *nn;
+    occ_entry_t *e;
+    if (!g->gp_obks || g->gp_onbk == 0) return 0;
+    h = grp_hsh(c);
+    h2 = grp_ohs(c);
+    idx = h % g->gp_onbk;
+    for (e = g->gp_obks[idx]; e; e = e->oc_next) {
+        if (e->oc_hlo == h && e->oc_hhi == h2 && cp_eq(&e->oc_ch, c)) {
+            if (e->oc_len > 0 && e->oc_nidx[e->oc_len - 1] == node_idx) return 0;
+            break;
+        }
+    }
+    if (!e) {
+        e = c_calloc(1, sizeof *e);
+        if (!e) return 0;
+        cp_copy(&e->oc_ch, c);
+        e->oc_hlo = h;
+        e->oc_hhi = h2;
+        e->oc_next = g->gp_obks[idx];
+        g->gp_obks[idx] = e;
+    }
+    if (e->oc_len >= e->oc_cap) {
+        ncap = e->oc_cap ? (e->oc_cap * 2) : 4;
+        nn = c_reallc(e->oc_nidx, e->oc_cap * sizeof node_idx,
+                      ncap * sizeof node_idx);
+        if (!nn) return 0;
+        e->oc_nidx = nn;
+        e->oc_cap = ncap;
+    }
+    e->oc_nidx[e->oc_len++] = node_idx;
+    return 0;
+}
+
 /* gn_fill: ensure `>= need` (`<= 64`) bytes are buffered in `it->ni_buf`. */
 int gn_fill(it, need)
 gnit_t *it;

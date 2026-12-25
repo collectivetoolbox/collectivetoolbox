@@ -1,4 +1,3 @@
-#define DC_VMEM_H 1
 #define VM_PGSZ 512
 #define VM_NCCH 8
 #define VM_NFDS 3
@@ -65,7 +64,7 @@
  *   vm_r32(v, off4, out4)          - read 4-byte little-endian u32 at `off4`
  *   vm_w32(v, off4, in4)           - write 4-byte little-endian u32 at `off4`
  *   vm_fill(v, off4, bval, len4)   - fill `len4` (u32) bytes at `off4` with `bval`
- *   vm_copy(dv, do4, sv, so4, ln4) - overlap-safe copy of `ln4` (u32) bytes
+ *   vm_vcpy(dv, do4, sv, so4, ln4) - overlap-safe copy of `ln4` (u32) bytes
  */
 
 /*
@@ -85,16 +84,3 @@ struct dc_vmem {
     int vm_id;
     int vm_msh;
 };
-
-extern int vm_cfg();
-extern int vm_init();
-extern int vm_att();
-extern int vm_det();
-extern int vm_free();
-extern int vm_grow();
-extern int vm_rd();
-extern int vm_wr();
-extern int vm_r32();
-extern int vm_w32();
-extern int vm_fill();
-extern int vm_copy();

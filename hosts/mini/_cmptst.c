@@ -148,11 +148,11 @@ int main()
         c_eputs("FAIL: cross-shard wr\n");
         return 1;
     }
-    /* Verify overlapping forward vm_copy (shift right by 2 bytes) */
+    /* Verify overlapping forward vm_vcpy (shift right by 2 bytes) */
     set_u32(pos4, 7, 0177777);
     wn_u32i(len4, 8, 4);
-    if (vm_copy(&vm, pos4, &vm, off4, len4) != 0) {
-        c_eputs("FAIL: vm_copy overlap\n");
+    if (vm_vcpy(&vm, pos4, &vm, off4, len4) != 0) {
+        c_eputs("FAIL: vm_vcpy overlap\n");
         return 1;
     }
     /* Verify 33-bit wrap bounds check rejects 0xFFFFFFFF + 4 */

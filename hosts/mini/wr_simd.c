@@ -1,6 +1,6 @@
 #include "compat.h"
 #include "vmem.h"
-#include "wasmrt.h"
+#include "wr_val.h"
 /* SPDX-License-Identifier: AGPL-3.0-or-later AND Apache-2.0 */
 /* SPDX-License-Identifier for parts from wasm-rt: Apache-2.0 */
 /*
@@ -76,8 +76,8 @@ int is_u;
 }
 
 /* ws_mem: handle `0xFD` memory loads/stores (`000..013`, `0124..0135`). */
-int ws_mem(inst, r, f, sub)
-WR_wins *inst;
+int ws_mem(mem, r, f, sub)
+vmem_t *mem;
 WR_rdr *r;
 WR_frm *f;
 int sub;
@@ -106,15 +106,15 @@ int sub;
         else if (sub == 0126 || sub == 0132) nb = 4;
         else nb = 8;
         if (lane < 0 || lane * nb + nb > 16) return WR_EINV;
-        if (we_ea(inst, a.vl_b, off4, nb, ea4) != 0) return WR_ETRAP;
+        if (we_ea(mem, a.vl_b, off4, nb, ea4) != 0) return WR_ETRAP;
         if (sub <= 0127) {
-            if (vm_rd(&inst->wi_mem, ea4, v.vl_b + lane * nb, nb) != 0) {
+            if (vm_rd(mem, ea4, v.vl_b + lane * nb, nb) != 0) {
                 return WR_ETRAP;
             }
             v.vl_typ = WR_TV128;
             return we_push(f, &v);
         }
-        if (vm_wr(&inst->wi_mem, ea4, v.vl_b + lane * nb, nb) != 0) {
+        if (vm_wr(mem, ea4, v.vl_b + lane * nb, nb) != 0) {
             return WR_ETRAP;
         }
         return WR_OK;
@@ -122,8 +122,8 @@ int sub;
 
     if (sub == 013) { /* v128.store */
         if (we_pop(f, &v) != WR_OK || we_pop(f, &a) != WR_OK) return WR_ETRAP;
-        if (we_ea(inst, a.vl_b, off4, 16, ea4) != 0) return WR_ETRAP;
-        if (vm_wr(&inst->wi_mem, ea4, v.vl_b, 16) != 0) return WR_ETRAP;
+        if (we_ea(mem, a.vl_b, off4, 16, ea4) != 0) return WR_ETRAP;
+        if (vm_wr(mem, ea4, v.vl_b, 16) != 0) return WR_ETRAP;
         return WR_OK;
     }
 
@@ -132,11 +132,11 @@ int sub;
     v.vl_typ = WR_TV128;
 
     if (sub == 0) { /* v128.load */
-        if (we_ea(inst, a.vl_b, off4, 16, ea4) != 0 ||
-            vm_rd(&inst->wi_mem, ea4, v.vl_b, 16) != 0) return WR_ETRAP;
+        if (we_ea(mem, a.vl_b, off4, 16, ea4) != 0 ||
+            vm_rd(mem, ea4, v.vl_b, 16) != 0) return WR_ETRAP;
     } else if (sub >= 1 && sub <= 6) { /* load{8x8,16x4,32x2}_{s,u} */
-        if (we_ea(inst, a.vl_b, off4, 8, ea4) != 0 ||
-            vm_rd(&inst->wi_mem, ea4, buf, 8) != 0) return WR_ETRAP;
+        if (we_ea(mem, a.vl_b, off4, 8, ea4) != 0 ||
+            vm_rd(mem, ea4, buf, 8) != 0) return WR_ETRAP;
         sw = (sub <= 2) ? 1 : ((sub <= 4) ? 2 : 4);
         dw = sw * 2;
         for (i = 0; i < 8 / sw; i++) {
@@ -145,13 +145,13 @@ int sub;
         }
     } else if (sub >= 7 && sub <= 012) { /* load{8,16,32,64}_splat */
         sw = (sub == 7) ? 1 : ((sub == 8) ? 2 : ((sub == 9) ? 4 : 8));
-        if (we_ea(inst, a.vl_b, off4, sw, ea4) != 0 ||
-            vm_rd(&inst->wi_mem, ea4, buf, sw) != 0) return WR_ETRAP;
+        if (we_ea(mem, a.vl_b, off4, sw, ea4) != 0 ||
+            vm_rd(mem, ea4, buf, sw) != 0) return WR_ETRAP;
         for (i = 0; i < 16; i = i + sw) c_mcpy(v.vl_b + i, buf, sw);
     } else if (sub == 0134 || sub == 0135) { /* load{32,64}_zero */
         nb = (sub == 0134) ? 4 : 8;
-        if (we_ea(inst, a.vl_b, off4, nb, ea4) != 0 ||
-            vm_rd(&inst->wi_mem, ea4, v.vl_b, nb) != 0) return WR_ETRAP;
+        if (we_ea(mem, a.vl_b, off4, nb, ea4) != 0 ||
+            vm_rd(mem, ea4, v.vl_b, nb) != 0) return WR_ETRAP;
     } else {
         return WR_EINV;
     }
@@ -218,8 +218,8 @@ int sub;
 }
 
 /* ws_simd: top-level dispatcher for deterministic `0xFD` SIMD instructions. */
-int ws_simd(inst, r, f)
-WR_wins *inst;
+int ws_simd(mem, r, f)
+vmem_t *mem;
 WR_rdr *r;
 WR_frm *f;
 {
@@ -238,7 +238,7 @@ WR_frm *f;
 
     if (wp_rulb(r, &sub) != 0) return WR_ETRAP;
     if (sub <= 013 || (sub >= 0124 && sub <= 0135)) {
-        return ws_mem(inst, r, f, sub);
+        return ws_mem(mem, r, f, sub);
     }
     wn_zero(v.vl_b, 16);
     if (sub == 014) { /* v128.const */

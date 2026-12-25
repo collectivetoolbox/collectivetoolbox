@@ -364,18 +364,7 @@ char *len4;
         if (wb && ps_wapp(wb, fs->fs_buf + fs->fs_pos, chunk) != 0) return -1;
         fs->fs_pos = fs->fs_pos + chunk;
         wn_u32i(c4, chunk, 4);
-        /* 32-bit subtract `rem4 -= c4` */
-        {
-            int bi;
-            int brw;
-            int d;
-            brw = 0;
-            for (bi = 0; bi < 4; bi++) {
-                d = (rem4[bi] & 0377) - (c4[bi] & 0377) - brw;
-                rem4[bi] = d & 0377;
-                brw = (d < 0) ? 1 : 0;
-            }
-        }
+        wn_sub(rem4, rem4, c4, 4);
     }
     return 0;
 }
@@ -1092,12 +1081,12 @@ int dep;
     if (ps_run(sp, "dc-idx", av) != 0 ||
         ps_rasm(sp, t1_f, s0w_f, s0m_f) != 0) goto done;
 
-    if (ps_bwrp(1681, t1_f) != 0 ||
-        ps_rwsm(sp, dep + 1, bw_f, bm_f, t1_f, t2_f, 0, C_NULL) != 0 ||
-        ps_rwsm(sp, dep + 1, cw_f, cm_f, t2_f, t3_f, 0, C_NULL) != 0) goto done;
+    if (ps_bwrp(1681, t1_f) != 0) goto done;
+    if (ps_rwsm(sp, dep + 1, bw_f, bm_f, t1_f, t2_f, 0, C_NULL) != 0) goto done;
+    if (ps_rwsm(sp, dep + 1, cw_f, cm_f, t2_f, t3_f, 0, C_NULL) != 0) goto done;
     av[1] = "xws"; av[4] = t3_f; av[6] = t1_f;
-    if (ps_run(sp, "dc-idx", av) != 0 ||
-        ps_rasm(sp, t1_f, s1w_f, s1m_f) != 0) goto done;
+    if (ps_run(sp, "dc-idx", av) != 0) goto done;
+    if (ps_rasm(sp, t1_f, s1w_f, s1m_f) != 0) goto done;
 
     /* 3. Compile `Dc 264 Dc 1939` through `f1684 -> f1681 -> f1683 -> f1680` */
     wb.wb_fp = c_open(t1_f, "wb");
@@ -1108,10 +1097,10 @@ int dep;
     ps_wfls(&wb);
     c_close(wb.wb_fp);
 
-    if (ps_rwsm(sp, dep + 1, s0w_f, s0m_f, t1_f, t2_f, 0, C_NULL) != 0 ||
-        ps_rwsm(sp, dep + 1, s1w_f, s1m_f, t2_f, t1_f, 0, C_NULL) != 0 ||
-        ps_rwsm(sp, dep + 1, bw_f,  bm_f,  t1_f, t2_f, 0, C_NULL) != 0 ||
-        ps_rwsm(sp, dep + 1, cw_f,  cm_f,  t2_f, t3_f, 0, C_NULL) != 0) goto done;
+    if (ps_rwsm(sp, dep + 1, s0w_f, s0m_f, t1_f, t2_f, 0, C_NULL) != 0) goto done;
+    if (ps_rwsm(sp, dep + 1, s1w_f, s1m_f, t2_f, t1_f, 0, C_NULL) != 0) goto done;
+    if (ps_rwsm(sp, dep + 1, bw_f,  bm_f,  t1_f, t2_f, 0, C_NULL) != 0) goto done;
+    if (ps_rwsm(sp, dep + 1, cw_f,  cm_f,  t2_f, t3_f, 0, C_NULL) != 0) goto done;
 
     av[1] = "xws"; av[4] = t3_f; av[6] = t1_f;
     if (ps_run(sp, "dc-idx", av) != 0 ||

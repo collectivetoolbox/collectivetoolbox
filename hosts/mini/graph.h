@@ -1,8 +1,6 @@
-#define DC_GRAPH_H 1
 #define GP_NRSZ 32
 #define GP_SRSZ 48
 #define GP_CRSZ 32
-#define occ_entry_t struct dc_occ
 #define gnit_t struct dc_gnit
 #define graph_t struct dc_grp
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -97,21 +95,6 @@
  */
 
 /*
- * struct dc_occ (occ_entry_t):
- * Optional 32/64-bit fast-RAM inverted-index bucket entry (`sizeof(int) >= 4`
- * and `!gp_nod.vm_pgd`), mapping `oc_ch` to sorted 32-bit node indices.
- */
-struct dc_occ {
-    cp_t oc_ch;
-    int oc_hhi;
-    int oc_hlo;
-    int *oc_nidx;
-    int oc_len;
-    int oc_cap;
-    struct dc_occ *oc_next;
-};
-
-/*
  * struct dc_gnit (gnit_t):
  * Fixed-RAM (~650-byte) streaming `cp_t` token decoder over a node's
  * `[boff4 .. boff4 + blen4)` slice in `gp_bod`, expanding embedded `DcMixed3`
@@ -150,38 +133,6 @@ struct dc_grp {
     cp_t gp_wm;
     int gp_hwm;
     int gp_srtd;
-    occ_entry_t **gp_obks;
+    struct dc_occ **gp_obks;
     int gp_onbk;
 };
-
-extern int grp_hsh();
-extern int grp_ohs();
-extern int grp_bst();
-/* Note: pointer-returning `grp_ofn()` is declared at function scope for UNIX V4 /lib/c0. */
-
-extern int grp_init();
-extern int grp_free();
-extern int grp_gwm();
-extern int grp_load();
-extern int grp_ldps();
-extern int grp_llst();
-extern int grp_done();
-extern int grp_save();
-extern int grp_open();
-
-extern int grp_fnd4();
-extern int grp_nbts();
-extern int grp_nini();
-extern int grp_nnxt();
-extern int grp_n3tk();
-
-extern int grp_isac();
-extern int grp_rlat();
-extern int grp_hctx();
-
-extern int grp_rsrc();
-extern int grp_gstr();
-extern int grp_xwm();
-extern int grp_xws();
-extern int grp_qry();
-extern int grp_qbyt();

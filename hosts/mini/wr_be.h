@@ -1,4 +1,3 @@
-#define DC_WR_BE_H 1
 #define WR_KFUNC 0
 #define WR_KGLOB 3
 #define WR_MEM_BASE 256
@@ -103,26 +102,3 @@ struct dc_wins {
  *   wr_gg32()  - read exact 4-byte LE i32 global into `out4`
  *   wr_gs32()  - write exact 4-byte LE i32 global from `in4`
  */
-extern int wr_mdel();
-extern int wr_load();
-extern int wr_ldfl();
-extern int wr_idel();
-extern int wr_init();
-extern int wr_ifree();
-extern int wr_ayld();
-extern int wr_syld();
-extern int wr_fexp();
-extern int wr_call();
-extern int wr_resm();
-extern int wr_isav();
-extern int wr_irst();
-extern int wr_msiz();
-extern int wr_msz4();
-extern int wr_mrd();
-extern int wr_mwr();
-extern int wr_mgrow();
-extern int wr_mgr4();
-extern int wr_gget();
-extern int wr_gset();
-extern int wr_gg32();
-extern int wr_gs32();

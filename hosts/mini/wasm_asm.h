@@ -1,4 +1,3 @@
-#define DC_WASM_ASM_H 1
 #define WA_MSYM 128
 #define WA_MPAR 64
 #define WA_MRES 8
@@ -130,5 +129,3 @@ struct dc_amod {
  *   wa_asmg(g, pin, src, slen, out, out_hyld, out_dend4, verb)
  *   wa_asm(src, slen, out, out_hyld, out_dend4, verb)
  */
-extern int wa_asmg();
-extern int wa_asm();

@@ -23,18 +23,13 @@
 : expressions (`std/formats/em3/parse_expr`), implementing the
 : normative 18-level table in `docs/em3/em3-operator-precedence.md`.
 ns std/formats/em3/parse_expr.
-use std/dcs: dcShort }.
 use std/dc:
-    dcBitAndOp dcBitNotOp dcBitOrOp dcBitXorOp dcContextualConvertOp
-    dcCowCopyOp dcCowSeqAppendOp dcCowSeqPopOp dcCowSeqPrependOp
-    dcCowSeqPushOp dcCowSeqShiftOp dcCowSeqUnshiftOp dcDeepCopyOp
-    dcEqOp dcExactDivOp dcGeOp dcGtOp dcLeOp dcLogicalAndOp
-    dcLogicalNotOp dcLogicalOrOp dcLtOp dcMutableBorrow dcNeOp
-    dcNodeContentOp dcPowOp dcPropagateOp dcSeqConcatOp dcSeqFirstOp
-    dcSeqGetOrPropOp dcSeqLastOp dcSeqRestOp dcSeqSliceOrPropOp
-    dcShallowCloneOp dcSharedBorrow dcStreamPipeOp dcTotalAddOp
-    dcTotalConvertOp dcTotalModOp dcTotalMulOp dcTotalNegOp
-    dcTotalSeqGetOp dcTotalSeqSliceOp dcTotalSubOp dcValueSigilRef
+    dcBitAndOp dcBitNotOp dcBitOrOp dcBitXorOp dcExactDivOp
+    dcLogicalAndOp dcLogicalNotOp dcLogicalOrOp dcMutableBorrow
+    dcPowOp dcPropagateOp dcSeqConcatOp dcSeqGetOrPropOp
+    dcSeqSliceOrPropOp dcSharedBorrow dcStreamPipeOp dcTotalAddOp
+    dcTotalModOp dcTotalMulOp dcTotalNegOp dcTotalSeqGetOp
+    dcTotalSeqSliceOp dcTotalSubOp dcValueSigilRef
 }.
 use std/format: fmtVoid }.
 use std/formats/em3/diag:
@@ -42,17 +37,15 @@ use std/formats/em3/diag:
 }.
 use std/formats/em3/ast:
     em3Sym em3Sigil em3RoutineMod em3Type em3TypeKind em3GenericParam
-    em3BindSlot em3IntLit em3RatLit em3ScopedRef em3Pat mkEm3Type
+    em3BindSlot em3IntLit em3ScopedRef em3Pat mkEm3Type
 }.
 use std/formats/em3/ast_expr:
-    em3Param em3CallArg em3CallData em3MethodCallData em3InterpChunk
-    em3InterpData em3ListData em3MapEntry em3MapData em3ResultCtorData
-    em3OptSomeData em3UnaryData em3BinaryData em3TernaryData
-    em3RangeData em3TypedOpData em3NamedFieldData em3PosFieldData
-    em3FrameData em3AssignData em3BindData em3DestructData em3IfData
-    em3MatchArm em3MatchData em3LoopData em3JumpData em3CatchArm
-    em3TryData em3DeferData em3ClosureData em3ExprKind em3Expr
-    mkEm3Expr
+    em3Param em3CallArg em3CallData em3InterpChunk em3InterpData
+    em3ListData em3MapEntry em3MapData em3UnaryData em3BinaryData
+    em3TernaryData em3RangeData em3NamedFieldData em3PosFieldData
+    em3AssignData em3BindData em3DestructData em3IfData em3MatchArm
+    em3MatchData em3LoopData em3JumpData em3CatchArm em3TryData
+    em3DeferData em3ClosureData em3ExprKind em3Expr mkEm3Expr
 }.
 use std/formats/em3/strict_token:
     sInterpPiece sInterpTok sTokKind sTok sLexRes dcsEqAsciiIgnoreCase
@@ -63,67 +56,12 @@ use std/formats/em3/parse_type:
     pSlotRes tokAt isKwAt isWildAt parseType parseRoutineMods
     parseBindSlot parsePat
 }.
-
-: Parser result carrying an [`em3Expr`] and next token index.
-: @dc l8590098822
-pub struct pExprStep:
-    : @dc l8590099686
-    em3Expr/val.
-    : @dc l8590099687
-    u64/pos.
-
-: Fallible expression parse result.
-: @dc l8590098823
-pub enum pExprRes:
-    : @dc l8590099689
-    pExprStep/ok.
-    : @dc l8590099690
-    em3Diag/err.
-
-: Parser result carrying `l/em3Param`, `isSlurpy`, and next index.
-: @dc l8590098824
-pub struct pParamsStep:
-    : @dc l8590099691
-    l/em3Param/params.
-    : @dc l8590099692
-    b/isSlurpy.
-    : @dc l8590099693
-    u64/pos.
-
-: Fallible parameter-list parse result.
-: @dc l8590098825
-pub enum pParamsRes:
-    : @dc l8590099695
-    pParamsStep/ok.
-    : @dc l8590099696
-    em3Diag/err.
-
-: Helper constructing an `err` [`pExprRes`] at token `pos`.
-: @dc l8590099697
-v/pExprRes/errTokAt l/sTok/toks u64/pos em3DiagKind/k
-    pExprRes:err makeDiag /k field tokAt /toks /pos } span:.
-
-: Helper constructing an `err` [`pExprRes`].
-: @dc l8590099698
-v/pExprRes/errExpr em3DiagKind/k em3Span/sp
-    pExprRes:err makeDiag /k /sp.
-
-: Helper constructing an `ok` [`pExprRes`] from kind, span, and pos.
-: @dc l8590099699
-v/pExprRes/okExpr em3ExprKind/k em3Span/sp u64/pos
-    pExprRes:ok
-        structNew pExprStep: val: mkEm3Expr /k /sp } pos: /pos }.
-
-: Helper wrapping an expression in `Dc 2459` (`PropagateOp`).
-: @dc l8590099700
-v/em3Expr/wrapProp em3Expr/e em3Span/sp
-    mkEm3Expr
-        em3ExprKind:unary
-            structNew em3UnaryData:
-                opDc: /dcPropagateOp
-                operandBox: l/em3Expr: /e }
-            }
-        /sp.
+use std/formats/em3/parse_expr_helpers:
+    pExprStep pExprRes pParamsStep pParamsRes errTokAt errExpr okExpr
+    wrapProp okUnExpr mkBinExpr cmpOpDc isBlockTermExpr
+    tryParseSimpleLiteral tryParseIdentLiteralKw buildMethodOrBuiltin
+    buildDirectCallOrCtor
+}.
 
 : Parses a statement or expression (including `immu`/`let`/`re*`,
 : `from`/`from?`, `defer`/`errdefer`, `return`, `throw`, `break`,
@@ -482,15 +420,7 @@ v/pExprRes/parsePipeExpr l/sTok/toks u64/pos
         match parseOrExpr /toks wrapAdd /p u64:1
             case err em3Diag/d: return pExprRes:err /d.
             case ok pExprStep/r:
-                set /cur
-                    mkEm3Expr
-                        em3ExprKind:binary
-                            structNew em3BinaryData:
-                                opDc: /dcStreamPipeOp
-                                lhsBox: l/em3Expr: /cur }
-                                rhsBox: l/em3Expr: field /r val: } }
-                            }
-                        field /cur span:.
+                set /cur mkBinExpr /dcStreamPipeOp /cur field /r val:.
                 set /p field /r pos:.
     pExprRes:ok structNew pExprStep: val: /cur pos: /p }.
 
@@ -510,15 +440,7 @@ v/pExprRes/parseOrExpr l/sTok/toks u64/pos
         match parseAndExpr /toks wrapAdd /p u64:1
             case err em3Diag/d: return pExprRes:err /d.
             case ok pExprStep/r:
-                set /cur
-                    mkEm3Expr
-                        em3ExprKind:binary
-                            structNew em3BinaryData:
-                                opDc: /dcLogicalOrOp
-                                lhsBox: l/em3Expr: /cur }
-                                rhsBox: l/em3Expr: field /r val: } }
-                            }
-                        field /cur span:.
+                set /cur mkBinExpr /dcLogicalOrOp /cur field /r val:.
                 set /p field /r pos:.
     pExprRes:ok structNew pExprStep: val: /cur pos: /p }.
 
@@ -538,29 +460,9 @@ v/pExprRes/parseAndExpr l/sTok/toks u64/pos
         match parseCmpExpr /toks wrapAdd /p u64:1
             case err em3Diag/d: return pExprRes:err /d.
             case ok pExprStep/r:
-                set /cur
-                    mkEm3Expr
-                        em3ExprKind:binary
-                            structNew em3BinaryData:
-                                opDc: /dcLogicalAndOp
-                                lhsBox: l/em3Expr: /cur }
-                                rhsBox: l/em3Expr: field /r val: } }
-                            }
-                        field /cur span:.
+                set /cur mkBinExpr /dcLogicalAndOp /cur field /r val:.
                 set /p field /r pos:.
     pExprRes:ok structNew pExprStep: val: /cur pos: /p }.
-
-: Maps comparison token kind to Dc op, or `none`.
-: @dc l8590099709
-v/option/dc/cmpOpDc sTokKind/k
-    match /k
-        case eqEq: option/dc:some /dcEqOp.
-        case notEq: option/dc:some /dcNeOp.
-        case lt: option/dc:some /dcLtOp.
-        case le: option/dc:some /dcLeOp.
-        case gt: option/dc:some /dcGtOp.
-        case ge: option/dc:some /dcGeOp.
-        else option/dc:none.
 
 : Level 12: non-associative comparison operators (rejecting chains).
 : @dc l8590099710
@@ -621,26 +523,17 @@ v/pExprRes/parseRangeExpr l/sTok/toks u64/pos
         match parseBitOrExpr /toks wrapAdd /p u64:1
             case err em3Diag/d: return pExprRes:err /d.
             case ok pExprStep/r:
+                immu em3RangeData/rd
+                    structNew em3RangeData:
+                        inclusive: /isIncl
+                        startBox: l/em3Expr: field /s0 val: } }
+                        endBox: l/em3Expr: field /r val: } }
+                    }.
                 return
-                    pExprRes:ok
-                        structNew pExprStep:
-                            val:
-                                mkEm3Expr
-                                    em3ExprKind:rangeLit
-                                        structNew em3RangeData:
-                                            inclusive: /isIncl
-                                            startBox:
-                                                l/em3Expr:
-                                                    field /s0 val:
-                                                }
-                                            endBox:
-                                                l/em3Expr:
-                                                    field /r val:
-                                                }
-                                        }
-                                    field field /s0 val: } span:
-                            pos: field /r pos:
-                        }.
+                    okExpr
+                        em3ExprKind:rangeLit /rd
+                        field field /s0 val: } span:
+                        field /r pos:.
     pExprRes:ok /s0.
 
 : Level 10: bitwise OR `|'`.
@@ -659,15 +552,7 @@ v/pExprRes/parseBitOrExpr l/sTok/toks u64/pos
         match parseBitXorExpr /toks wrapAdd /p u64:1
             case err em3Diag/d: return pExprRes:err /d.
             case ok pExprStep/r:
-                set /cur
-                    mkEm3Expr
-                        em3ExprKind:binary
-                            structNew em3BinaryData:
-                                opDc: /dcBitOrOp
-                                lhsBox: l/em3Expr: /cur }
-                                rhsBox: l/em3Expr: field /r val: } }
-                            }
-                        field /cur span:.
+                set /cur mkBinExpr /dcBitOrOp /cur field /r val:.
                 set /p field /r pos:.
     pExprRes:ok structNew pExprStep: val: /cur pos: /p }.
 
@@ -687,15 +572,7 @@ v/pExprRes/parseBitXorExpr l/sTok/toks u64/pos
         match parseBitAndExpr /toks wrapAdd /p u64:1
             case err em3Diag/d: return pExprRes:err /d.
             case ok pExprStep/r:
-                set /cur
-                    mkEm3Expr
-                        em3ExprKind:binary
-                            structNew em3BinaryData:
-                                opDc: /dcBitXorOp
-                                lhsBox: l/em3Expr: /cur }
-                                rhsBox: l/em3Expr: field /r val: } }
-                            }
-                        field /cur span:.
+                set /cur mkBinExpr /dcBitXorOp /cur field /r val:.
                 set /p field /r pos:.
     pExprRes:ok structNew pExprStep: val: /cur pos: /p }.
 
@@ -715,15 +592,7 @@ v/pExprRes/parseBitAndExpr l/sTok/toks u64/pos
         match parseAddExpr /toks wrapAdd /p u64:1
             case err em3Diag/d: return pExprRes:err /d.
             case ok pExprStep/r:
-                set /cur
-                    mkEm3Expr
-                        em3ExprKind:binary
-                            structNew em3BinaryData:
-                                opDc: /dcBitAndOp
-                                lhsBox: l/em3Expr: /cur }
-                                rhsBox: l/em3Expr: field /r val: } }
-                            }
-                        field /cur span:.
+                set /cur mkBinExpr /dcBitAndOp /cur field /r val:.
                 set /p field /r pos:.
     pExprRes:ok structNew pExprStep: val: /cur pos: /p }.
 
@@ -759,17 +628,7 @@ v/pExprRes/parseAddExpr l/sTok/toks u64/pos
                     case err em3Diag/d: return pExprRes:err /d.
                     case ok pExprStep/r:
                         immu em3Expr/bin
-                            mkEm3Expr
-                                em3ExprKind:binary
-                                    structNew em3BinaryData:
-                                        opDc: /opDc
-                                        lhsBox: l/em3Expr: /cur }
-                                        rhsBox:
-                                            l/em3Expr:
-                                                field /r val:
-                                            }
-                                    }
-                                field /cur span:.
+                            mkBinExpr /opDc /cur field /r val:.
                         set /cur
                             if /pr
                                 wrapProp /bin field /cur span:.
@@ -813,17 +672,7 @@ v/pExprRes/parseMulExpr l/sTok/toks u64/pos
                     case err em3Diag/d: return pExprRes:err /d.
                     case ok pExprStep/r:
                         immu em3Expr/bin
-                            mkEm3Expr
-                                em3ExprKind:binary
-                                    structNew em3BinaryData:
-                                        opDc: /opDc
-                                        lhsBox: l/em3Expr: /cur }
-                                        rhsBox:
-                                            l/em3Expr:
-                                                field /r val:
-                                            }
-                                    }
-                                field /cur span:.
+                            mkBinExpr /opDc /cur field /r val:.
                         set /cur
                             if /pr
                                 wrapProp /bin field /cur span:.
@@ -856,42 +705,27 @@ v/pExprRes/parseUnaryExpr l/sTok/toks u64/pos
                                     em3DiagKind:unexpectedToken
                                     /sp.
                         else nop.
-                    immu em3UnaryData/ud
-                        structNew em3UnaryData:
-                            opDc: /dcTotalNegOp
-                            operandBox: l/em3Expr: field /sub val: } }
-                        }.
                     return
-                        okExpr
-                            em3ExprKind:unary /ud
+                        okUnExpr /dcTotalNegOp
+                            field /sub val:
                             /sp
                             field /sub pos:.
         case bang:
             match parseUnaryExpr /toks /p1
                 case err em3Diag/d: return pExprRes:err /d.
                 case ok pExprStep/sub:
-                    immu em3UnaryData/ud
-                        structNew em3UnaryData:
-                            opDc: /dcLogicalNotOp
-                            operandBox: l/em3Expr: field /sub val: } }
-                        }.
                     return
-                        okExpr
-                            em3ExprKind:unary /ud
+                        okUnExpr /dcLogicalNotOp
+                            field /sub val:
                             /sp
                             field /sub pos:.
         case bitNot:
             match parseUnaryExpr /toks /p1
                 case err em3Diag/d: return pExprRes:err /d.
                 case ok pExprStep/sub:
-                    immu em3UnaryData/ud
-                        structNew em3UnaryData:
-                            opDc: /dcBitNotOp
-                            operandBox: l/em3Expr: field /sub val: } }
-                        }.
                     return
-                        okExpr
-                            em3ExprKind:unary /ud
+                        okUnExpr /dcBitNotOp
+                            field /sub val:
                             /sp
                             field /sub pos:.
         case tightAmp: return parseBorrowUnary /toks /p1 /sp.
@@ -908,19 +742,7 @@ v/pExprRes/parseBorrowUnary l/sTok/toks u64/pos em3Span/sp
         case err em3Diag/d: return pExprRes:err /d.
         case ok pExprStep/sub:
             immu dc/op if /isMut /dcMutableBorrow /dcSharedBorrow.
-            pExprRes:ok
-                structNew pExprStep:
-                    val:
-                        mkEm3Expr
-                            em3ExprKind:unary
-                                structNew em3UnaryData:
-                                    opDc: /op
-                                    operandBox:
-                                        l/em3Expr: field /sub val: } }
-                                }
-                            /sp
-                    pos: field /sub pos:
-                }.
+            okUnExpr /op field /sub val: } /sp field /sub pos:.
 
 : Level 4: right-associative `^` / `^?` (rejecting negative literal
 : directly on LHS of `^`).
@@ -952,33 +774,13 @@ v/pExprRes/parsePowExpr l/sTok/toks u64/pos
         case err em3Diag/d: return pExprRes:err /d.
         case ok pExprStep/rhs:
             immu em3Expr/bin
-                mkEm3Expr
-                    em3ExprKind:binary
-                        structNew em3BinaryData:
-                            opDc: /dcPowOp
-                            lhsBox: l/em3Expr: field /lhs val: } }
-                            rhsBox: l/em3Expr: field /rhs val: } }
-                        }
-                    field field /lhs val: } span:.
+                mkBinExpr /dcPowOp field /lhs val: } field /rhs val:.
             pExprRes:ok
                 structNew pExprStep:
                     val:
                         if /pr wrapProp /bin field /bin span: } } /bin
                     pos: field /rhs pos:
                 }.
-
-: Returns `true` iff `e` is a brace-terminated block or control-flow
-: expression that must not greedily attach a following `(...)` as a
-: postfix call (e.g. `if ($c) { ... }\n(&mut dst).append(...)`).
-: @dc l8590110472
-v/b/isBlockTermExpr em3Expr/e
-    match field /e kind:
-        case block l/em3Expr/_ss: true.
-        case ifExpr em3IfData/_id: true.
-        case matchExpr em3MatchData/_md: true.
-        case loopExpr em3LoopData/_ld: true.
-        case tryExpr em3TryData/_td: true.
-        else false.
 
 : Level 2–3: postfix calls, fields, methods/CoW/UFCS, indexing,
 : slicing, and `?` propagation.
@@ -1232,218 +1034,18 @@ v/pExprRes/parseDotSuffix l/sTok/toks em3Expr/recv u64/pos
                             /p.
         else errExpr em3DiagKind:expectedIdentifier } field /tk span:.
 
-: Maps canonical prelude method names (`.to()`, `.to/<T>()`,
-: `.copy()`, `.clone()`, `.deepCopy()`, `.push`/`.pop`/`.shift`/
-: `.unshift`/`.append`/`.prepend`, `.first`/`.last`/`.rest`) to
-: their dedicated EM3 Short Dcs, or emits `Dc 2295..2296`.
-: @dc l8590099729
-v/pExprRes/buildMethodOrBuiltin em3Expr/recv dcs/nm l/em3Type/targs
-        l/em3CallArg/args u64/nextPos
-    immu em3Span/sp field /recv span:.
-    if and dcsEqAsciiIgnoreCase /nm b"to" } eq len /args } u64:0
-        if eq len /targs } u64:0
-            return
-                pExprRes:ok
-                    structNew pExprStep:
-                        val:
-                            mkEm3Expr
-                                em3ExprKind:unary
-                                    structNew em3UnaryData:
-                                        opDc: /dcContextualConvertOp
-                                        operandBox: l/em3Expr: /recv }
-                                    }
-                                /sp
-                        pos: /nextPos
-                    }.
-        if eq len /targs } u64:1
-            match get /targs u64:0
-                case some em3Type/tt:
-                    immu em3TypedOpData/td
-                        structNew em3TypedOpData:
-                            opDc: /dcTotalConvertOp
-                            exprBox: l/em3Expr: /recv }
-                            targetType: /tt
-                        }.
-                    return
-                        okExpr em3ExprKind:typedOp /td } /sp /nextPos.
-                case none: nop.
-    if and eq len /targs } u64:0 } eq len /args } u64:0
-        immu option/dc/uop
-            if dcsEqAsciiIgnoreCase /nm b"copy"
-                option/dc:some /dcCowCopyOp.
-            elif dcsEqAsciiIgnoreCase /nm b"clone"
-                option/dc:some /dcShallowCloneOp.
-            elif dcsEqAsciiIgnoreCase /nm b"deepCopy"
-                option/dc:some /dcDeepCopyOp.
-            elif dcsEqAsciiIgnoreCase /nm b"pop"
-                option/dc:some /dcCowSeqPopOp.
-            elif dcsEqAsciiIgnoreCase /nm b"shift"
-                option/dc:some /dcCowSeqShiftOp.
-            elif dcsEqAsciiIgnoreCase /nm b"first"
-                option/dc:some /dcSeqFirstOp.
-            elif dcsEqAsciiIgnoreCase /nm b"last"
-                option/dc:some /dcSeqLastOp.
-            elif dcsEqAsciiIgnoreCase /nm b"rest"
-                option/dc:some /dcSeqRestOp.
-            else
-                option/dc:none.
-        match /uop
-            case some dc/op:
-                return
-                    pExprRes:ok
-                        structNew pExprStep:
-                            val:
-                                mkEm3Expr
-                                    em3ExprKind:unary
-                                        structNew em3UnaryData:
-                                            opDc: /op
-                                            operandBox:
-                                                l/em3Expr: /recv }
-                                        }
-                                    /sp
-                            pos: /nextPos
-                        }.
-            case none: nop.
-    if and eq len /targs } u64:0 } eq len /args } u64:1
-        immu option/dc/bop
-            if dcsEqAsciiIgnoreCase /nm b"push"
-                option/dc:some /dcCowSeqPushOp.
-            elif dcsEqAsciiIgnoreCase /nm b"unshift"
-                option/dc:some /dcCowSeqUnshiftOp.
-            elif dcsEqAsciiIgnoreCase /nm b"append"
-                option/dc:some /dcCowSeqAppendOp.
-            elif dcsEqAsciiIgnoreCase /nm b"prepend"
-                option/dc:some /dcCowSeqPrependOp.
-            else
-                option/dc:none.
-        match /bop
-            case some dc/op:
-                match get /args u64:0
-                    case some em3CallArg/a0:
-                        immu em3BinaryData/bd
-                            structNew em3BinaryData:
-                                opDc: /op
-                                lhsBox: l/em3Expr: /recv }
-                                rhsBox: l/em3Expr: field /a0 val: } }
-                            }.
-                        return
-                            okExpr
-                                em3ExprKind:binary /bd
-                                /sp
-                                /nextPos.
-                    case none: nop.
-            case none: nop.
-    pExprRes:ok
-        structNew pExprStep:
-            val:
-                mkEm3Expr
-                    em3ExprKind:methodCall
-                        structNew em3MethodCallData:
-                            recvBox: l/em3Expr: /recv }
-                            method: em3Sym:ident /nm
-                            typeArgs: /targs
-                            args: /args
-                        }
-                    /sp
-            pos: /nextPos
-        }.
-
 : Parses Level 1 primary expressions.
 : @dc l8590099730
 v/pExprRes/parsePrimaryExpr l/sTok/toks u64/pos
     immu sTok/tk tokAt /toks /pos.
     immu em3Span/sp field /tk span:.
     immu u64/p1 wrapAdd /pos u64:1.
+    match tryParseSimpleLiteral /tk /p1
+        case some pExprRes/r: return /r.
+        case none: nop.
     match field /tk kind:
-        case intLit em3IntLit/il:
-            return
-                pExprRes:ok
-                    structNew pExprStep:
-                        val: mkEm3Expr em3ExprKind:intLit /il } /sp
-                        pos: /p1
-                    }.
-        case ratLit em3RatLit/rl:
-            return
-                pExprRes:ok
-                    structNew pExprStep:
-                        val: mkEm3Expr em3ExprKind:ratLit /rl } /sp
-                        pos: /p1
-                    }.
-        case strLit dcs/s:
-            return
-                pExprRes:ok
-                    structNew pExprStep:
-                        val: mkEm3Expr em3ExprKind:strLit /s } /sp
-                        pos: /p1
-                    }.
-        case dcsLit dcs/d:
-            return
-                pExprRes:ok
-                    structNew pExprStep:
-                        val: mkEm3Expr em3ExprKind:dcsLit /d } /sp
-                        pos: /p1
-                    }.
-        case bytesLit l/u8/bs:
-            return
-                pExprRes:ok
-                    structNew pExprStep:
-                        val: mkEm3Expr em3ExprKind:bytesLit /bs } /sp
-                        pos: /p1
-                    }.
-        case dcLit dc/d:
-            return
-                pExprRes:ok
-                    structNew pExprStep:
-                        val: mkEm3Expr em3ExprKind:dcLit /d } /sp
-                        pos: /p1
-                    }.
         case interpLit sInterpTok/it:
             return parseInterpLit /it /sp /p1.
-        case atomShorthand dc/d:
-            immu b/isCoreErr
-                match dcShort /d
-                    case some u32/sid:
-                        and ge /sid u32:1991 } le /sid u32:2003.
-                    case none: false.
-            immu em3ExprKind/ek
-                if /isCoreErr
-                    em3ExprKind:coreErrLit /d.
-                else
-                    em3ExprKind:nodeLit /d.
-            return
-                pExprRes:ok
-                    structNew pExprStep:
-                        val: mkEm3Expr /ek /sp
-                        pos: /p1
-                    }.
-        case dollarIdent dcs/nm:
-            return
-                pExprRes:ok
-                    structNew pExprStep:
-                        val:
-                            mkEm3Expr
-                                em3ExprKind:valRef em3Sym:ident /nm
-                                /sp
-                        pos: /p1
-                    }.
-        case ampIdent dcs/nm:
-            immu em3Expr/vr
-                mkEm3Expr em3ExprKind:valRef em3Sym:ident /nm } } /sp.
-            immu em3UnaryData/ud
-                structNew em3UnaryData:
-                    opDc: /dcSharedBorrow
-                    operandBox: l/em3Expr: /vr }
-                }.
-            return okExpr em3ExprKind:unary /ud } /sp /p1.
-        case ampMutIdent dcs/nm:
-            immu em3Expr/vr
-                mkEm3Expr em3ExprKind:valRef em3Sym:ident /nm } } /sp.
-            immu em3UnaryData/ud
-                structNew em3UnaryData:
-                    opDc: /dcMutableBorrow
-                    operandBox: l/em3Expr: /vr }
-                }.
-            return okExpr em3ExprKind:unary /ud } /sp /p1.
         case lParen: return parseParenOrClosure /toks /p1 /sp.
         case lBracket: return parseListOrMapLit /toks /p1 /sp.
         case lBrace: return parseBlockExpr /toks /p1 /sp.
@@ -1836,34 +1438,9 @@ pub v/pExprRes/parseBlockExpr l/sTok/toks u64/pos em3Span/sp
 : `name/<T>(...)`, or labeled loop `lbl: loop`).
 : @dc l8590099737
 v/pExprRes/parseIdentPrimary l/sTok/toks dcs/nm em3Span/sp u64/pos
-    if dcsEqAsciiIgnoreCase /nm b"true"
-        return
-            pExprRes:ok
-                structNew pExprStep:
-                    val: mkEm3Expr em3ExprKind:boolLit true } /sp
-                    pos: /pos
-                }.
-    if dcsEqAsciiIgnoreCase /nm b"false"
-        return
-            pExprRes:ok
-                structNew pExprStep:
-                    val: mkEm3Expr em3ExprKind:boolLit false } /sp
-                    pos: /pos
-                }.
-    if dcsEqAsciiIgnoreCase /nm b"none"
-        return
-            pExprRes:ok
-                structNew pExprStep:
-                    val: mkEm3Expr em3ExprKind:noneLit } /sp
-                    pos: /pos
-                }.
-    if dcsEqAsciiIgnoreCase /nm b"nop"
-        return
-            pExprRes:ok
-                structNew pExprStep:
-                    val: mkEm3Expr em3ExprKind:nop } /sp
-                    pos: /pos
-                }.
+    match tryParseIdentLiteralKw /nm /sp /pos
+        case some pExprRes/r: return /r.
+        case none: nop.
     if dcsEqAsciiIgnoreCase /nm b"if"
         return parseIfExpr /toks /pos /sp.
     if dcsEqAsciiIgnoreCase /nm b"match"
@@ -2059,115 +1636,6 @@ v/pExprRes/parseIdentCallOrScoped l/sTok/toks dcs/nm em3Span/sp
                     /sp
                     field /as pos:.
         else errExpr em3DiagKind:unexpectedToken } /sp.
-
-: Maps prelude constructors (`some`, `ok`, `err`, `e`, `nodeContent`)
-: or emits a `Dc 2293..2294` direct call.
-: @dc l8590099738
-v/pExprRes/buildDirectCallOrCtor dcs/nm l/em3Type/targs
-        l/em3CallArg/args em3Span/sp u64/nextPos
-    if and dcsEqAsciiIgnoreCase /nm b"some" } eq len /args } u64:1
-        match get /args u64:0
-            case some em3CallArg/a0:
-                return
-                    pExprRes:ok
-                        structNew pExprStep:
-                            val:
-                                mkEm3Expr
-                                    em3ExprKind:optSome
-                                        structNew em3OptSomeData:
-                                            elemType: get /targs u64:0
-                                            valBox:
-                                                l/em3Expr:
-                                                    field /a0 val:
-                                                }
-                                        }
-                                    /sp
-                            pos: /nextPos
-                        }.
-            case none: nop.
-    if
-        and
-            or
-                dcsEqAsciiIgnoreCase /nm b"ok"
-                dcsEqAsciiIgnoreCase /nm b"err"
-            eq len /args } u64:1
-        match get /args u64:0
-            case some em3CallArg/a0:
-                immu em3ResultCtorData/rc
-                    structNew em3ResultCtorData:
-                        isErr: dcsEqAsciiIgnoreCase /nm b"err"
-                        okType: get /targs u64:0
-                        errType: get /targs u64:1
-                        valBox: l/em3Expr: field /a0 val: } }
-                    }.
-                return okExpr em3ExprKind:resCtor /rc } /sp /nextPos.
-            case none: nop.
-    if
-        and
-            dcsEqAsciiIgnoreCase /nm b"e"
-            and ge len /args } u64:1 } le len /args } u64:2
-        match get /args u64:0
-            case some em3CallArg/a0:
-                immu l/em3Expr/optB
-                    match get /args u64:1
-                        case some em3CallArg/a1:
-                            l/em3Expr: field /a1 val: } }.
-                        case none: l/em3Expr: }.
-                return
-                    pExprRes:ok
-                        structNew pExprStep:
-                            val:
-                                mkEm3Expr
-                                    em3ExprKind:frameSubdoc
-                                        structNew em3FrameData:
-                                            valBox:
-                                                l/em3Expr:
-                                                    field /a0 val:
-                                                }
-                                            optsBox: /optB
-                                        }
-                                    /sp
-                            pos: /nextPos
-                        }.
-            case none: nop.
-    if
-        and
-            dcsEqAsciiIgnoreCase /nm b"nodeContent"
-            eq len /args } u64:1
-        match get /args u64:0
-            case some em3CallArg/a0:
-                return
-                    pExprRes:ok
-                        structNew pExprStep:
-                            val:
-                                mkEm3Expr
-                                    em3ExprKind:unary
-                                        structNew em3UnaryData:
-                                            opDc: /dcNodeContentOp
-                                            operandBox:
-                                                l/em3Expr:
-                                                    field /a0 val:
-                                                }
-                                        }
-                                    /sp
-                            pos: /nextPos
-                        }.
-            case none: nop.
-    pExprRes:ok
-        structNew pExprStep:
-            val:
-                mkEm3Expr
-                    em3ExprKind:call
-                        structNew em3CallData:
-                            calleeExprBox: l/em3Expr: }
-                            calleeSym: em3Sym:ident /nm
-                            calleeIsRec: false
-                            typeArgs: /targs
-                            args: /args
-                        }
-                    /sp
-            pos: /nextPos
-        }.
 
 : Parses `if (cond) { ... } [elif (cond) { ... }]* [else { ... }]`.
 : @dc l8590099739

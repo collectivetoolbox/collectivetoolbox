@@ -1,4 +1,3 @@
-#define DC_DCTF_H 1
 #define cp_t struct dc_cp
 #define bytebuf_t struct dc_bb
 #define cpbuf_t struct dc_cb
@@ -93,63 +92,3 @@ struct dc_cb {
     int clen;
     int ccap;
 };
-
-extern int cp_zero();
-extern int cp_from_int();
-extern int cp_f32();
-extern int cp_u32();
-extern int cp_short();
-extern int cp_fmt();
-extern int cp_copy();
-extern int cp_is_zero();
-extern int cp_eq();
-extern int cp_cmp();
-extern int cp_fits_int();
-extern int cp_to_int();
-extern int cp_is_short();
-extern int cp_is_fmt();
-extern int cp_isys();
-extern int cp_bitlen();
-extern int cp_get_bit();
-extern int cp_shl6_or();
-extern int cp_shr6();
-extern int cp_print();
-extern int cp_pseq();
-
-extern int bb_init();
-extern int bb_free();
-extern int bb_clear();
-extern int bb_reserve();
-extern int bb_push();
-extern int bb_app();
-extern int bb_au32();
-extern int bb_auleb();
-extern int bb_asleb();
-extern int bb_aucp();
-extern int bb_ascp();
-
-extern int cb_init();
-extern int cb_free();
-extern int cb_clear();
-extern int cb_push();
-extern int cb_app();
-
-extern int dt_dec1();
-extern int dt_enc1();
-extern int dt_deca();
-extern int dt_enca();
-
-extern int dm_skhd();
-extern int dm_rlen();
-extern int dm_b64();
-extern int dm_deca();
-extern int dm_uwst();
-extern int dm_wrst();
-
-extern int dc_rnum();
-extern int dc_wnum();
-extern int dc_wint();
-extern int dc_wstr();
-extern int dc_rstr();
-extern int dc_werr();
-extern int dc_rpin();

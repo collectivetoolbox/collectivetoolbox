@@ -135,7 +135,7 @@ cp_t *dst;
 cp_t *src;
 {
     char *c_mcpy();
-    memcpy(dst->b, src->b, 16);
+    c_mcpy(dst->b, src->b, 16);
     return 0;
 }
 
@@ -345,7 +345,7 @@ int out_str(fp, s)
 C_FILE *fp;
 char *s;
 {
-    return c_write(fp, s, strlen(s));
+    return c_write(fp, s, c_slen(s));
 }
 
 int out_uint(fp, v)
@@ -502,7 +502,7 @@ int n;
     char *c_mcpy();
     if (n <= 0) return 0;
     if (bb_reserve(b, n) != 0) return -1;
-    memcpy(b->data + b->len, src, n);
+    c_mcpy(b->data + b->len, src, n);
     b->len = b->len + n;
     return 0;
 }

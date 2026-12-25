@@ -1,7 +1,5 @@
 #include "compat.h"
-#include "vmem.h"
 #include "dctf.h"
-#include "graph.h"
 #include "wasm_asm.h"
 /* SPDX-License-Identifier: AGPL-3.0-or-later AND Apache-2.0 */
 /* SPDX-License-Identifier for parts from wasm-rt: Apache-2.0 */
@@ -773,10 +771,10 @@ bytebuf_t *code;
                 if (wa_eise(m, g, pin, src, end_pos, &p, 1,
                             (op == 004) ? 1 : 0, code) != 0) return -1;
                 if (bb_push(code, 013) != 0) return -1;
-            } else if (op == 014 || op == 015 || op == 024 || op == 025 ||
-                       op == 040 || op == 041 || op == 042 || op == 045 ||
-                       op == 046 || op == 077 || op == 0100 ||
-                       op == 0325 || op == 0326) {
+            } else if ((op >= 040 && op <= 042) || op == 045 || op == 046 ||
+                       op == 014 || op == 015 || op == 024 || op == 025) {
+                if (wa_eulb(src, end_pos, &p, code) != 0) return -1;
+            } else if (op == 077 || op == 0100 || op == 0325 || op == 0326) {
                 if (wa_eulb(src, end_pos, &p, code) != 0) return -1;
             } else if (op == 016) {
                 /* br_table: `[list:number] [number:default]` */

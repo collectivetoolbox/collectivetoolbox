@@ -399,7 +399,7 @@ pub v/result/em3LowerEnv/buildLowerEnv l/l/dc/passthroughMods
                     bufPush /tys
                         structNew em3TypeEntry:
                             name: symToS field /ed name:
-                            kind: u8:1
+                            kind: if field /ed isIndirect: } u8:4 u8:1
                             generics: field /ed generics:
                             fields: l/em3FieldDecl: }
                             variants: field /ed variants:

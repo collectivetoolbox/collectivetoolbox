@@ -85,7 +85,9 @@ use std/formats/em3/lower_borrows_cow:
     lowerCowRemove isMutParam mutFnRetType wrapMutFnBody
     wrapMutCallWriteback
 }.
-use std/formats/em3/lower_match: collectPatBindings compilePatTree }.
+use std/formats/em3/lower_match:
+    lowerEnumCtor collectPatBindings compilePatTree
+}.
 
 : Extracts a nominal/struct type name from an [`em3Type`], or `""`.
 : @dc l8590109805
@@ -999,6 +1001,26 @@ v/result/srExpr/lowerExprCtrl em3LowerEnv/env l/em3LocalCapInfo/locals
             immu l/srExpr/es lowerExprList? /env /locals /ts.
             result/srExpr:ok srTupNewE /es.
         case mapLit em3MapData/ml:
+            immu srType/entryTy
+                match /expTy
+                    case some em3Type/et:
+                        match
+                            get field lowerEm3Type /et } args: } u64:0
+                            case some srType/t0: /t0.
+                            case none: mkPrimType srTypeKind:primVoid.
+                    case none:
+                        match get field /ml entries: } u64:0
+                            case some em3MapEntry/e0:
+                                srTupTy
+                                    l/srType:
+                                        inferExprSrType /env
+                                            /locals
+                                            field /e0 key:
+                                        inferExprSrType /env
+                                            /locals
+                                            field /e0 val:
+                                    }.
+                            case none: mkPrimType srTypeKind:primVoid.
             let buf/srExpr/ps bufNew srExpr: len field /ml entries:.
             foreach em3MapEntry/me: field /ml entries:
                 immu srExpr/ke
@@ -1012,10 +1034,7 @@ v/result/srExpr/lowerExprCtrl em3LowerEnv/env l/em3LocalCapInfo/locals
                         field /me val:
                         option/em3Type:none.
                 bufPush /ps srTupNewE l/srExpr: /ke /ve }.
-            result/srExpr:ok
-                srListE
-                    mkPrimType srTypeKind:primVoid
-                    bufFreeze /ps.
+            result/srExpr:ok srListE /entryTy bufFreeze /ps.
         case interp em3InterpData/ip: lowerInterp /env /locals /ip.
         case frameSubdoc em3FrameData/fd:
             immu srExpr/ve
@@ -1217,7 +1236,7 @@ v/result/srExpr/lowerCallExpr em3LowerEnv/env l/em3LocalCapInfo/locals
                     immu s/vn symToS field /sr member:.
                     return
                         result/srExpr:ok
-                            srEnumVarE srStructTy /en } /vn /lArgs.
+                            lowerEnumCtor /env /en /vn /lArgs.
                 case valRef em3Sym/vs:
                     immu s/vnm symToS /vs.
                     match lookupLocalCap /locals /vnm
@@ -1876,6 +1895,7 @@ v/result/l/srTopDecl/lowerModuleClosures em3LowerEnv/env
                 bufPush /out /dd.
     result/l/srTopDecl:ok bufFreeze /out.
 
+: Lower an entire decoded EM3 module AST to a StageR 3 module.
 : @dc l8590099620
 pub v/result/srModule/lowerEm3ModuleToStageR em3LowerEnv/env
         em3Module/modAst

@@ -184,7 +184,7 @@ char *name;
 int kind;
 {
     int ek;
-    ek = (kind == WR_KGLOB) ? WR_EGLB : WR_EFUNC;
+    ek = (kind == WR_KGLOB) ? 3 : 0;
     return wp_fexp(m->wm_impl, name, ek);
 }
 

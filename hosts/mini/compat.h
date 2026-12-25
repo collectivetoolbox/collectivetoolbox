@@ -3,17 +3,6 @@
 #define C_SEND 2
 #define C_NULL 0
 #define C_FILE char
-#define memcpy c_mcpy
-#define memmove c_mmov
-#define memset c_mset
-#define memcmp c_mcmp
-#define strlen c_slen
-#define strcmp c_scmp
-#define strncmp c_sncmp
-#define malloc c_alloc
-#define calloc c_calloc
-#define putchar c_putch
-#define puts c_puts
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
 /*
  * This file is part of Collective Toolbox, a database and document workspace and utilities.
@@ -84,23 +73,3 @@
  *   c_putch(c) / c_eputch(c)  - write 1 byte to stdout / stderr
  *   c_puts(s)  / c_eputs(s)   - write NUL-terminated string to stdout / stderr
  */
-
-extern int c_close();
-extern int c_read();
-extern int c_write();
-extern int c_seek();
-extern int c_tell();
-extern int c_sk32();
-extern int c_tl32();
-extern int c_unl();
-extern int c_getc();
-extern int c_run();
-extern int c_free();
-extern int c_mcmp();
-extern int c_slen();
-extern int c_scmp();
-extern int c_sncmp();
-extern int c_puts();
-extern int c_eputs();
-extern int c_putch();
-extern int c_eputch();

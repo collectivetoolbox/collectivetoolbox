@@ -1045,3 +1045,184 @@ fn test_g8_deep_pattern_matching() -> Result<()> {
         Ok(())
     })
 }
+
+#[ctb_utilities::ctb_test]
+fn test_g9_negative_corpus_fail_closed() -> Result<()> {
+    let _serial_guard = GATE_TEST_LOCK
+        .lock()
+        .map_err(|e| anyhow::anyhow!("GATE_TEST_LOCK poisoned: {e}"))?;
+    ctb_wasm_substitutes::ensure_registered();
+
+    with_stager_host_bridge_forbidden_for_test(|| {
+        let pass1_dc = DcChar::from_long(PASS1_COMPILE_DCS_ID);
+
+        // 1. Non-Strict header (@EM3Syntax(Flexible 3.0)) must fail Pass 1.
+        let non_strict = concat!(
+            "@EM3Syntax(Flexible 3.0)\n",
+            "ns app/neg_flex;\n",
+            "pub fn step(u8[] $x): u8[] { $x; }\n",
+        );
+        let r1 = run_dcs_routine(pass1_dc, &chars_from_ascii(non_strict))?;
+        let t1: Vec<DcChar> = r1.to_dc_string()?.chars().collect();
+        ensure!(
+            t1.first().copied() != Some(DcChar::from_short(2243)),
+            "Gate G9: Flexible 3.0 header was unexpectedly accepted"
+        );
+
+        // 2. Physical line > 79 columns must fail Strict 3.0 Pass 1.
+        let over_79 = concat!(
+            "@EM3Syntax(Strict 3.0)\n",
+            "ns app/neg_cols;\n",
+            "pub fn step(u8[] $x): u8[] { immu u8[] $very_long_identifier_exceeding_seventy_nine_columns_here = $x; $x; }\n",
+        );
+        let r2 = run_dcs_routine(pass1_dc, &chars_from_ascii(over_79))?;
+        let t2: Vec<DcChar> = r2.to_dc_string()?.chars().collect();
+        ensure!(
+            t2.first().copied() != Some(DcChar::from_short(2243)),
+            "Gate G9: >79-column Strict 3.0 line was unexpectedly accepted"
+        );
+
+        // 3. Tier-2 panicking operator `+!` must fail Strict 3.0 Pass 1.
+        let tier2_bang = concat!(
+            "@EM3Syntax(Strict 3.0)\n",
+            "ns app/neg_bang;\n",
+            "pub fn step(i32 $x): i32 { $x +! 1_i32; }\n",
+        );
+        let r3 = run_dcs_routine(pass1_dc, &chars_from_ascii(tier2_bang))?;
+        let t3: Vec<DcChar> = r3.to_dc_string()?.chars().collect();
+        ensure!(
+            t3.first().copied() != Some(DcChar::from_short(2243)),
+            "Gate G9: Tier-2 `+!` operator was unexpectedly accepted"
+        );
+
+        Ok(())
+    })
+}
+
+#[ctb_utilities::ctb_test]
+fn test_g4_g5_g6_g10_indirect_ast_cow_errdefer_and_arith_oracle() -> Result<()> {
+    let _serial_guard = GATE_TEST_LOCK
+        .lock()
+        .map_err(|e| anyhow::anyhow!("GATE_TEST_LOCK poisoned: {e}"))?;
+    ctb_wasm_substitutes::ensure_registered();
+
+    with_stager_host_bridge_forbidden_for_test(|| {
+        let pass1_dc = DcChar::from_long(PASS1_COMPILE_DCS_ID);
+        let f1685_dc = DcChar::from_format(1685);
+
+        // Exercises:
+        // - Recursive `indirect enum Expr` with multi-payload `Add(Expr, Expr)`
+        //   constructed & recursively evaluated via deep `match` (G10)
+        // - `r/<u8[], i32>` ordered map literal (G10)
+        // - CoW value isolation on `u8[]` (`$b` unchanged after `(&mut a).push`) (G5)
+        // - `errdefer` firing on error path and NOT firing on ok path (G6)
+        // - Arithmetic error oracle: `1 / 2` err, `10 / 0` err, `0 ^ 0 == 1`,
+        //   `2 ^ -1` err (G4)
+        let prog_em3 = concat!(
+            "@EM3Syntax(Strict 3.0)\n",
+            "ns app/em3_g10_stress;\n",
+            "indirect enum Expr {\n",
+            "    Lit(int),\n",
+            "    Add(Expr, Expr)\n",
+            "}\n",
+            "fn eval(Expr $e): int {\n",
+            "    match ($e) {\n",
+            "        case Expr::Lit($n) => $n;\n",
+            "        case Expr::Add($l, $r) => eval($l) + eval($r);\n",
+            "        else => 0;\n",
+            "    };\n",
+            "}\n",
+            "fn exactFail(): int throws error {\n",
+            "    immu int $q = 1 /? 2;\n",
+            "    ok($q);\n",
+            "}\n",
+            "fn divZeroFail(): int throws error {\n",
+            "    immu int $q = 10 /? 0;\n",
+            "    ok($q);\n",
+            "}\n",
+            "fn negPowFail(): int throws error {\n",
+            "    immu int $p = 2 ^? -1;\n",
+            "    ok($p);\n",
+            "}\n",
+            "fn maybeFail(bool $bad, u8[] &mut log): u8[] throws error {\n",
+            "    errdefer { (&mut log).push(69_u8); };\n",
+            "    if ($bad) {\n",
+            "        err(@1998@);\n",
+            "    } else {\n",
+            "        ok(b\"ok\");\n",
+            "    };\n",
+            "}\n",
+            "pub fn step(u8[] $input): u8[] {\n",
+            "    immu Expr $ast = Expr::Add(\n",
+            "        Expr::Lit(20),\n",
+            "        Expr::Lit(22)\n",
+            "    );\n",
+            "    immu int $ev = eval($ast);\n",
+            "    immu r/<u8[], int> $mp = [b\"k\": 7];\n",
+            "    let u8[] $a = b\"ab\";\n",
+            "    immu u8[] $b = $a;\n",
+            "    (&mut a).push(99_u8);\n",
+            "    immu bool $cowOk = ($b == b\"ab\") && ($a == b\"abc\");\n",
+            "    let u8[] $log = b\"\";\n",
+            "    immu u8[] $r1 = try {\n",
+            "        maybeFail(false, &mut log);\n",
+            "    } catch (error $e) {\n",
+            "        b\"x\";\n",
+            "    };\n",
+            "    immu u8[] $r2 = try {\n",
+            "        maybeFail(true, &mut log);\n",
+            "    } catch (error $e) {\n",
+            "        b\"!\";\n",
+            "    };\n",
+            "    immu int $a1 = try { exactFail(); } catch (error $e) { 1; };\n",
+            "    immu int $a2 = try { divZeroFail(); } catch (error $e) { 2; };\n",
+            "    immu int $a3 = try { negPowFail(); } catch (error $e) { 3; };\n",
+            "    immu int $p0 = try { 0 ^ 0; } catch (error $e) { 0; };\n",
+            "    if (($ev == 42) && $cowOk && ($a1 == 1)\n",
+            "            && ($a2 == 2) && ($a3 == 3)\n",
+            "            && ($p0 == 1)) {\n",
+            "        let $out = $r1;\n",
+            "        (&mut out).append($r2);\n",
+            "        (&mut out).append($log);\n",
+            "        return $out;\n",
+            "    };\n",
+            "    b\"fail\";\n",
+            "}\n",
+        );
+
+        let em3_toks = run_dcs_routine(pass1_dc, &chars_from_ascii(prog_em3))?;
+        let raw_toks: Vec<DcChar> = em3_toks.to_dc_string()?.chars().collect();
+        ensure!(
+            raw_toks.first().copied() == Some(DcChar::from_short(2243)),
+            "Gate G10: Pass 1 failed on indirect AST / CoW / errdefer / arith fixture"
+        );
+        let sr3_doc = run_dcs_routine(f1685_dc, &raw_toks)?;
+        let sr3_toks: Vec<DcChar> = sr3_doc.to_dc_string()?.chars().collect();
+        ensure!(
+            sr3_toks.first().copied() == Some(DcChar::from_short(2221)),
+            "Gate G10: f1685 failed on indirect AST / CoW / errdefer / arith fixture"
+        );
+        let prog_in = dcs_from_ascii("go");
+        let out_auto = compile_and_run_lowered_stager_tokens(
+            &sr3_toks,
+            &prog_in,
+            DcWasmExecutionBackend::Auto,
+        )?;
+        let out_tiny = compile_and_run_lowered_stager_tokens(
+            &sr3_toks,
+            &prog_in,
+            DcWasmExecutionBackend::ForceTinyWasm,
+        )?;
+        // r1="ok", r2="!", log="E" (errdefer fired ONLY on maybeFail(true), NOT on maybeFail(false)!)
+        ensure!(
+            out_auto == dcs_from_ascii("ok!E"),
+            "Gate G10: unexpected stress fixture output: {out_auto:?}"
+        );
+        ensure!(
+            out_auto == out_tiny,
+            "Gate G10: Auto vs ForceTinyWasm diverged on stress fixture"
+        );
+
+        Ok(())
+    })
+}

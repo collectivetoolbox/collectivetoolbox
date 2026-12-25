@@ -25,8 +25,10 @@
 : optional `...$rest` (`Dc 2313..2315`), or-patterns, and guards
 : (`std/formats/em3/lower_match`).
 ns std/formats/em3/lower_match.
+use std/dcs: cat }.
 use std/formats/stager/ast:
     srComment srTypeKind srType srParam srMatchArm srExpr mkPrimType
+    mkUnaryType
 }.
 use std/formats/em3/ast:
     em3Sym em3Type em3IntLit em3ScopedRef em3Pat em3PatKind em3PatBind
@@ -34,9 +36,10 @@ use std/formats/em3/ast:
 }.
 use std/formats/em3/ast_expr: em3FieldDecl em3VariantDecl }.
 use std/formats/em3/lower_ir:
-    zeroSrSpan symToS srBoolE srU64E srStrE srBytesE srDcE srValRef
-    srUnaryE srBinaryE srTernaryE srUnwrapE srIfE srBlockE srImmuE
-    srPosFieldE srNamedFieldE srMatchE lowerEm3Type
+    zeroSrSpan symToS srTupTy srStructTy srBoolE srU64E srStrE
+    srBytesE srDcE srValRef srUnaryE srBinaryE srTernaryE srUnwrapE
+    srIfE srBlockE srImmuE srTupNewE srEnumVarE srListE srPosFieldE
+    srNamedFieldE srMatchE lowerEm3Type
 }.
 use std/formats/em3/lower_env: em3TypeEntry em3LowerEnv lookupType }.
 use std/formats/em3/lower_ops: lowerIntLit narrowChkHelperForSrType }.
@@ -77,8 +80,80 @@ v/s/ctorPatVarName em3CtorPatData/cd
         case some em3ScopedRef/sr: symToS field /sr member:.
         case none: symToS field /cd headSym:.
 
-: Infers the payload [`srType`] of an enum/option/result variant
-: pattern.
+: Returns `true` iff enum `en` variant `vn` has an `indirect` boxed
+: `l/Payload` representation in StageR 3.
+: @dc l8590110932
+v/b/isIndirectVariant em3LowerEnv/env s/en s/vn
+    match lookupType /env /en
+        case some em3TypeEntry/te:
+            if eq field /te kind: } u8:4 } return true.
+            foreach em3VariantDecl/vd: field /te variants:
+                if eq symToS field /vd name: } } /vn
+                    return field /vd isIndirect:.
+            false.
+        case none: false.
+
+: Returns the unboxed StageR [`srType`] of variant `vn` on enum `en`
+: (single payload or tuple of multi-field payloads).
+: @dc l8590110933
+v/option/srType/enumVarRawPayloadTy em3LowerEnv/env s/en s/vn
+    match lookupType /env /en
+        case some em3TypeEntry/te:
+            foreach em3VariantDecl/vd: field /te variants:
+                if eq symToS field /vd name: } } /vn
+                    immu u64/pn len field /vd payloads:.
+                    if eq /pn u64:0 } return option/srType:none.
+                    if eq /pn u64:1
+                        match get field /vd payloads: } u64:0
+                            case some em3Type/p0:
+                                return
+                                    option/srType:some
+                                        lowerEm3Type /p0.
+                            case none: return option/srType:none.
+                    let buf/srType/ts bufNew srType: /pn.
+                    foreach em3Type/pt: field /vd payloads:
+                        bufPush /ts lowerEm3Type /pt.
+                    return option/srType:some srTupTy bufFreeze /ts.
+            option/srType:none.
+        case none: option/srType:none.
+
+: Lowers an enum variant constructor `Enum::Variant(args...)`, packing
+: multi-field payloads into a StageR tuple and boxing `indirect`
+: payloads as a 1-element `l/Payload`.
+: @dc l8590110934
+pub v/srExpr/lowerEnumCtor em3LowerEnv/env s/en s/vn l/srExpr/lArgs
+    immu u64/na len /lArgs.
+    if eq /na u64:0
+        return srEnumVarE srStructTy /en } /vn l/srExpr: }.
+    immu srExpr/rawPay
+        if eq /na u64:1
+            match get /lArgs u64:0
+                case some srExpr/a0: /a0.
+                case none: srTupNewE /lArgs.
+        else
+            srTupNewE /lArgs.
+    if isIndirectVariant /env /en /vn
+        immu srType/pTy
+            match enumVarRawPayloadTy /env /en /vn
+                case some srType/t: /t.
+                case none: mkPrimType srTypeKind:primVoid.
+        immu srExpr/boxed srListE /pTy l/srExpr: /rawPay }.
+        return srEnumVarE srStructTy /en } /vn l/srExpr: /boxed }.
+    srEnumVarE srStructTy /en } /vn l/srExpr: /rawPay }.
+
+: Returns `true` iff constructor pattern `cd` targets an `indirect`
+: enum variant.
+: @dc l8590110935
+v/b/ctorPatIsIndirect em3LowerEnv/env em3CtorPatData/cd
+    match field /cd headScoped:
+        case some em3ScopedRef/sr:
+            isIndirectVariant /env
+                symToS field /sr baseSym:
+                symToS field /sr member:.
+        case none: false.
+
+: Infers the unboxed payload [`srType`] of an enum/option/result
+: variant pattern.
 : @dc l8590110779
 v/srType/ctorPatPayloadTy em3LowerEnv/env srType/scrutTy
         em3CtorPatData/cd
@@ -88,15 +163,11 @@ v/srType/ctorPatPayloadTy em3LowerEnv/env srType/scrutTy
     if eq /vn "err" } return mkPrimType srTypeKind:primError.
     match field /cd headScoped:
         case some em3ScopedRef/sr:
-            match lookupType /env symToS field /sr baseSym:
-                case some em3TypeEntry/te:
-                    foreach em3VariantDecl/vd: field /te variants:
-                        immu s/vdn symToS field /vd name:.
-                        if eq /vdn /vn
-                            match get field /vd payloads: } u64:0
-                                case some em3Type/pt:
-                                    return lowerEm3Type /pt.
-                                case none: nop.
+            match
+                enumVarRawPayloadTy /env
+                    symToS field /sr baseSym:
+                    /vn
+                case some srType/rt: return /rt.
                 case none: nop.
         case none: nop.
     firstArgSrTy /scrutTy.
@@ -157,16 +228,37 @@ pub v/l/em3LocalCapInfo/collectPatBindings em3LowerEnv/env em3Pat/pat
                             set /fi wrapAdd /fi u64:1.
                         return /out.
                 case none: nop.
-            match get field /cd fields: } u64:0
-                case some em3PatField/pf0:
-                    immu srType/pty
-                        ctorPatPayloadTy /env /scrutTy /cd.
-                    set /out
-                        collectPatBindings /env
-                            field /pf0 pat:
-                            /pty
-                            /out.
-                case none: nop.
+            immu u64/nf len field /cd fields:.
+            if eq /nf u64:1
+                match get field /cd fields: } u64:0
+                    case some em3PatField/pf0:
+                        immu srType/pty
+                            ctorPatPayloadTy /env /scrutTy /cd.
+                        set /out
+                            collectPatBindings /env
+                                field /pf0 pat:
+                                /pty
+                                /out.
+                    case none: nop.
+            elif gt /nf u64:1
+                immu srType/pty ctorPatPayloadTy /env /scrutTy /cd.
+                let u64/fi u64:0.
+                while lt /fi /nf
+                    match get field /cd fields: } /fi
+                        case some em3PatField/pf:
+                            immu srType/ti
+                                match get field /pty args: } /fi
+                                    case some srType/t: /t.
+                                    case none:
+                                        mkPrimType
+                                            srTypeKind:primVoid.
+                            set /out
+                                collectPatBindings /env
+                                    field /pf pat:
+                                    /ti
+                                    /out.
+                        case none: nop.
+                    set /fi wrapAdd /fi u64:1.
         case seqPats l/em3SeqPatItem/items:
             immu srType/elTy firstArgSrTy /scrutTy.
             foreach em3SeqPatItem/it: /items
@@ -473,51 +565,117 @@ pub v/result/srExpr/compilePatTree em3LowerEnv/env srExpr/scrut
                         return result/srExpr:ok /cur.
                 case none: nop.
             immu s/vn ctorPatVarName /cd.
-            match get field /cd fields: } u64:0
-                case none:
-                    immu srMatchArm/vArm
+            immu u64/nf len field /cd fields:.
+            if eq /nf u64:0
+                immu srMatchArm/vArm
+                    structNew srMatchArm:
+                        variant: /vn
+                        variantDc: option/dc:none
+                        binding: option/srParam:none
+                        body: /onMatch
+                        commentsBefore: l/srComment: }
+                        span: zeroSrSpan
+                    }.
+                return
+                    result/srExpr:ok
+                        srMatchE /scrut
+                            l/srMatchArm: /vArm }
+                            l/srExpr: /onFail }.
+            immu srType/pty ctorPatPayloadTy /env /scrutTy /cd.
+            immu b/isInd ctorPatIsIndirect /env /cd.
+            immu s/pvNm cat "__em3_pv_" /vn.
+            immu s/ivNm cat "__em3_iv_" /vn.
+            immu srExpr/innerSub
+                if eq /nf u64:1
+                    immu em3PatField/pf0
+                        okOr?
+                            get field /cd fields: } u64:0
+                            error:outOfBounds.
+                    compilePatTree? /env
+                        srValRef /pvNm
+                        /pty
+                        field /pf0 pat:
+                        /onMatch
+                        /onFail.
+                else
+                    let srExpr/tcur /onMatch.
+                    let u64/ti /nf.
+                    while gt /ti u64:0
+                        set /ti wrapSub /ti u64:1.
+                        immu em3PatField/pf
+                            okOr?
+                                get field /cd fields: } /ti
+                                error:outOfBounds.
+                        immu srType/ft
+                            match get field /pty args: } /ti
+                                case some srType/t: /t.
+                                case none:
+                                    mkPrimType srTypeKind:primVoid.
+                        immu u32/tidx conv? u32: /ti.
+                        set /tcur
+                            compilePatTree? /env
+                                srPosFieldE srValRef /pvNm } /tidx
+                                /ft
+                                field /pf pat:
+                                /tcur
+                                /onFail.
+                    /tcur.
+            immu srType/bindTy
+                if /isInd mkUnaryType srTypeKind:list } /pty } /pty.
+            immu s/bindNm if /isInd /ivNm /pvNm.
+            immu srExpr/armBody
+                if /isInd
+                    immu srMatchArm/sArm
                         structNew srMatchArm:
-                            variant: /vn
-                            variantDc: option/dc:none
-                            binding: option/srParam:none
-                            body: /onMatch
-                            commentsBefore: l/srComment: }
-                            span: zeroSrSpan
-                        }.
-                    return
-                        result/srExpr:ok
-                            srMatchE /scrut
-                                l/srMatchArm: /vArm }
-                                l/srExpr: /onFail }.
-                case some em3PatField/pf0:
-                    immu srType/pty
-                        ctorPatPayloadTy /env /scrutTy /cd.
-                    immu srExpr/sub
-                        compilePatTree? /env
-                            srValRef "__em3_pv"
-                            /pty
-                            field /pf0 pat:
-                            /onMatch
-                            /onFail.
-                    immu srMatchArm/vArm
-                        structNew srMatchArm:
-                            variant: /vn
+                            variant: "some"
                             variantDc: option/dc:none
                             binding:
                                 option/srParam:some
                                     structNew srParam:
                                         ty: /pty
-                                        name: "__em3_pv"
+                                        name: /pvNm
                                         span: zeroSrSpan
                                     }
-                            body: /sub
+                            body: /innerSub
                             commentsBefore: l/srComment: }
                             span: zeroSrSpan
                         }.
-                    result/srExpr:ok
-                        srMatchE /scrut
-                            l/srMatchArm: /vArm }
-                            l/srExpr: /onFail }.
+                    immu srMatchArm/nArm
+                        structNew srMatchArm:
+                            variant: "none"
+                            variantDc: option/dc:none
+                            binding: option/srParam:none
+                            body: /onFail
+                            commentsBefore: l/srComment: }
+                            span: zeroSrSpan
+                        }.
+                    srMatchE
+                        srBinaryE u32:2563
+                            srValRef /ivNm
+                            srU64E u64:0
+                        l/srMatchArm: /sArm /nArm }
+                        l/srExpr: }.
+                else
+                    /innerSub.
+            immu srMatchArm/vArm
+                structNew srMatchArm:
+                    variant: /vn
+                    variantDc: option/dc:none
+                    binding:
+                        option/srParam:some
+                            structNew srParam:
+                                ty: /bindTy
+                                name: /bindNm
+                                span: zeroSrSpan
+                            }
+                    body: /armBody
+                    commentsBefore: l/srComment: }
+                    span: zeroSrSpan
+                }.
+            result/srExpr:ok
+                srMatchE /scrut
+                    l/srMatchArm: /vArm }
+                    l/srExpr: /onFail }.
         case seqPats l/em3SeqPatItem/items:
             compileSeqPatTree /env
                 /scrut

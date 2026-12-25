@@ -282,7 +282,6 @@ char *soff4;
 int vm_flpg(slot)
 struct vm_pge *slot;
 {
-    C_FILE *vm_gfd();
     int shd;
     char soff4[4];
     C_FILE *fp;
@@ -304,7 +303,6 @@ struct vm_pge *vm_getp(v, pg4)
 vmem_t *v;
 char *pg4;
 {
-    C_FILE *vm_gfd();
     char *c_mset();
     int i;
     int vic;
@@ -508,7 +506,6 @@ vmem_t *v;
 int vm_spll(v)
 vmem_t *v;
 {
-    struct vm_pge *vm_getp();
     char *c_mcpy();
     char pos4[4];
     char pg4[4];
@@ -668,7 +665,6 @@ char *off4;
 char *dst;
 int len;
 {
-    struct vm_pge *vm_getp();
     char *c_mcpy();
     char len4[4];
     char cur4[4];
@@ -713,7 +709,6 @@ char *off4;
 char *src;
 int len;
 {
-    struct vm_pge *vm_getp();
     char *c_mcpy();
     char len4[4];
     char cur4[4];
@@ -808,11 +803,11 @@ char *len4;
 }
 
 /*
- * vm_copy: overlap-safe copy of `len4` (u32) bytes from `(sv, soff4)` to
+ * vm_vcpy: overlap-safe copy of `len4` (u32) bytes from `(sv, soff4)` to
  * `(dv, doff4)`. Handles overlapping intra-arena ranges (`dv == sv` and
  * `doff4 > soff4`) by copying backward in 128-byte chunks.
  */
-int vm_copy(dv, doff4, sv, soff4, len4)
+int vm_vcpy(dv, doff4, sv, soff4, len4)
 vmem_t *dv;
 char *doff4;
 vmem_t *sv;

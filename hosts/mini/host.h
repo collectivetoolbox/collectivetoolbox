@@ -1,4 +1,3 @@
-#define DC_HOST_H 1
 #define memo_entry_t struct dc_memo
 #define dc_host_t struct dc_host
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -96,11 +95,3 @@ struct dc_host {
     int h_mhit;
     int h_mmiss;
 };
-
-extern int hst_init();
-extern int hst_free();
-extern int hst_dpn();
-extern int hst_rws();
-extern int hst_rwb();
-extern int hst_eaq();
-extern int hst_rdoc();

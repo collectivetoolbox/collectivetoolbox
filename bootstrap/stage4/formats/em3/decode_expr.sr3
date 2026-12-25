@@ -1110,6 +1110,7 @@ v/result/em3ExprStep/readEm3ExprFieldAndTyped l/dc/toks u64/p1 dc/head
             nextPos: field /ty nextPos:
         }.
 
+: Decode local-declaration and field/index/slice expression ops.
 : @dc l8590109677
 v/result/em3ExprStep/readEm3ExprDeclsAndOps l/dc/toks u64/pos dc/head
         u32/sid
@@ -1853,6 +1854,7 @@ v/result/em3ModItemStep/readModTypeDecls l/dc/toks u64/pos u32/sid
             nextPos: field /s nextPos:
         }.
 
+: Decode a single top-level EM3 module item from the token stream.
 : @dc l8590109679
 pub v/result/em3ModItemStep/readModItem l/dc/toks u64/pos
     immu u32/sid shortSidAt /toks /pos.

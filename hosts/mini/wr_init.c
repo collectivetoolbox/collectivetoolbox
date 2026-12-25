@@ -49,11 +49,11 @@ int g_fpsp;
 
 /*
  * we_ea: compute exact 64-bit unsigned effective address
- * `ea = u32(base4) + u32(off4)` and verify `ea + width <= u32(wi_mem.vm_sz4)`.
+ * `ea = u32(base4) + u32(off4)` and verify `ea + width <= u32(mem->vm_sz4)`.
  * Prevents `0xFFFFFFFF + 16 -> 15` 32-bit wraparound and 16-bit truncation.
  */
-int we_ea(inst, base4, off4, width, out4)
-WR_wins *inst;
+int we_ea(mem, base4, off4, width, out4)
+vmem_t *mem;
 char *base4;
 char *off4;
 int width;
@@ -69,7 +69,7 @@ char *out4;
     wn_zero(b8, 8); wn_copy(b8, base4, 4);
     wn_zero(o8, 8); wn_copy(o8, off4, 4);
     wn_zero(w8, 8); wn_u32i(w8, width, 4);
-    wn_zero(m8, 8); wn_copy(m8, inst->wi_mem.vm_sz4, 4);
+    wn_zero(m8, 8); wn_copy(m8, mem->vm_sz4, 4);
 
     wn_add(ea8, b8, o8, 8);
     wn_add(end8, ea8, w8, 8);
@@ -301,8 +301,8 @@ WR_wmod *mod;
         sr.rd_vm = &mod->wm_vbyt;
         wn_copy(sr.rd_end4, send4, 4);
         err = WR_OK;
-        if (id == WR_SDATA) err = wp_pdat(inst, mod, &sr);
-        else if (id == WR_SELEM) err = wp_pelm(inst, mod, &sr);
+        if (id == 11) err = wp_pdat(inst, mod, &sr);
+        else if (id == 9) err = wp_pelm(inst, mod, &sr);
         if (err != WR_OK) return err;
     }
 
@@ -388,7 +388,7 @@ int op;
         else if (op == 051) w = 8;
         else if (op == 054 || op == 055 || op == 060 || op == 061) w = 1;
         else w = 2;
-        if (we_ea(inst, a.vl_b, off4, w, ea4) != 0 ||
+        if (we_ea(&inst->wi_mem, a.vl_b, off4, w, ea4) != 0 ||
             vm_rd(&inst->wi_mem, ea4, buf, w) != 0) return WR_ETRAP;
         wn_zero(v.vl_b, 16);
         if (op == 050 || op == 055 || op == 057) {
@@ -414,7 +414,7 @@ int op;
         else if (op == 067) w = 8;
         else if (op == 072 || op == 074) w = 1;
         else w = 2;
-        if (we_ea(inst, a.vl_b, off4, w, ea4) != 0 ||
+        if (we_ea(&inst->wi_mem, a.vl_b, off4, w, ea4) != 0 ||
             vm_wr(&inst->wi_mem, ea4, b.vl_b, w) != 0) return WR_ETRAP;
         return WR_OK;
     }
@@ -492,281 +492,8 @@ int op;
     }
     if (op == 0374) return wx_xfc(inst, rp, f);
     if (op == 0375) {
-        err = ws_simd(inst, rp, f);
+        err = ws_simd(&inst->wi_mem, rp, f);
         return err;
     }
     return WR_EINV;
-}
-
-/* we_w16: write 16-bit little-endian integer `v` into `p[0..1]`. */
-int we_w16(p, v)
-char *p;
-int v;
-{
-    p[0] = v & 0377;
-    p[1] = (v >> 8) & 0377;
-    return 0;
-}
-
-/* we_r16s: read signed 16-bit little-endian integer from `p[0..1]`. */
-int we_r16s(p)
-char *p;
-{
-    int u;
-    u = (p[0] & 0377) | ((p[1] & 0377) << 8);
-    if ((u & 0100000) != 0) {
-        /* Sign-extend 16-bit negative to native int (no-op on 16-bit PDP-11). */
-        return u - 32768 - 32768;
-    }
-    return u;
-}
-
-/*
- * we_isav: flush `inst->wi_mem` to disk shards (`vm_det`) and serialize full
- * suspended execution state (globals, table, dropped flags, and all active
- * `wi_frm` frames) to `path`.
- */
-int we_isav(inst, path)
-WR_wins *inst;
-char *path;
-{
-    C_FILE *c_open();
-    char *c_mcpy();
-    char *c_mset();
-    C_FILE *fp;
-    WR_wmod *mod;
-    WR_frm *f;
-    char hdr[32];
-    char rec[20];
-    int i;
-    int j;
-
-    mod = inst->wi_wmod;
-    if (vm_det(&inst->wi_mem) != 0) return WR_EOOM;
-
-    fp = c_open(path, "wb");
-    if (!fp) return WR_EOOM;
-
-    c_mset(hdr, 0, 32);
-    hdr[0] = 0127; hdr[1] = 0122; hdr[2] = 0123; hdr[3] = 0124;
-    c_mcpy(hdr + 4, inst->wi_mpgs, 4);
-    we_w16(hdr + 8, inst->wi_mem.vm_id);
-    c_mcpy(hdr + 12, inst->wi_mem.vm_sz4, 4);
-    we_w16(hdr + 16, inst->wi_mem.vm_msh);
-    hdr[18] = (inst->wi_mem.vm_msh < 0) ? 0377 : 0;
-    hdr[19] = hdr[18];
-    we_w16(hdr + 20, inst->wi_nglb);
-    we_w16(hdr + 22, inst->wi_ntbl);
-    we_w16(hdr + 24, inst->wi_nfrm);
-    we_w16(hdr + 26, mod ? mod->wm_ndseg : 0);
-    we_w16(hdr + 28, mod ? mod->wm_neseg : 0);
-    if (c_write(fp, hdr, 32) != 32) { c_close(fp); return WR_EOOM; }
-
-    for (i = 0; i < inst->wi_nglb; i++) {
-        rec[0] = inst->wi_glb[i].gb_typ & 0377;
-        rec[1] = inst->wi_glb[i].gb_mut ? 1 : 0;
-        c_mcpy(rec + 2, inst->wi_glb[i].gb_val, 16);
-        if (c_write(fp, rec, 18) != 18) { c_close(fp); return WR_EOOM; }
-    }
-    for (i = 0; i < inst->wi_ntbl; i++) {
-        wn_s32i(rec, inst->wi_tbl[i], 4);
-        if (c_write(fp, rec, 4) != 4) { c_close(fp); return WR_EOOM; }
-    }
-    if (mod && mod->wm_ndseg > 0 && inst->wi_ddrp) {
-        if (c_write(fp, inst->wi_ddrp, mod->wm_ndseg) != mod->wm_ndseg) {
-            c_close(fp);
-            return WR_EOOM;
-        }
-    }
-    if (mod && mod->wm_neseg > 0 && inst->wi_edrp) {
-        if (c_write(fp, inst->wi_edrp, mod->wm_neseg) != mod->wm_neseg) {
-            c_close(fp);
-            return WR_EOOM;
-        }
-    }
-
-    for (i = 0; i < inst->wi_nfrm; i++) {
-        f = inst->wi_frm[i];
-        c_mset(rec, 0, 16);
-        we_w16(rec + 0, f->fr_fidx);
-        we_w16(rec + 2, f->fr_bd);
-        we_w16(rec + 4, f->fr_nloc);
-        we_w16(rec + 6, f->fr_sp);
-        c_mcpy(rec + 8, f->fr_pc4, 4);
-        if (c_write(fp, rec, 16) != 16) { c_close(fp); return WR_EOOM; }
-
-        for (j = 0; j < f->fr_nloc; j++) {
-            rec[0] = f->fr_loc[j].vl_typ & 0377;
-            c_mcpy(rec + 1, f->fr_loc[j].vl_b, 16);
-            if (c_write(fp, rec, 17) != 17) { c_close(fp); return WR_EOOM; }
-        }
-        for (j = 0; j < f->fr_sp; j++) {
-            rec[0] = f->fr_stk[j].vl_typ & 0377;
-            c_mcpy(rec + 1, f->fr_stk[j].vl_b, 16);
-            if (c_write(fp, rec, 17) != 17) { c_close(fp); return WR_EOOM; }
-        }
-        for (j = 0; j <= f->fr_bd; j++) {
-            we_w16(rec + 0, f->fr_blk[j].bk_typ);
-            we_w16(rec + 2, f->fr_blk[j].bk_sp);
-            we_w16(rec + 4, f->fr_blk[j].bk_ari);
-            we_w16(rec + 6, f->fr_blk[j].bk_ear);
-            c_mcpy(rec + 8, f->fr_blk[j].bk_cof4, 4);
-            if (c_write(fp, rec, 12) != 12) { c_close(fp); return WR_EOOM; }
-        }
-    }
-
-    c_close(fp);
-    /* Ownership of on-disk `wi_mem` shards is now transferred to `path`. */
-    inst->wi_mem.vm_pgd = 0;
-    inst->wi_mem.vm_ram = C_NULL;
-    inst->wi_mem.vm_msh = -1;
-    wn_zero(inst->wi_mem.vm_sz4, 4);
-    wn_zero(inst->wi_mem.vm_cp4, 4);
-    return WR_OK;
-}
-
-/*
- * we_ires: restore a checkpointed `WR_wins` from `path` against `mod` and
- * re-attach its sharded `wi_mem` on disk via `vm_att`.
- */
-int we_ires(inst, mod, path)
-WR_wins *inst;
-WR_wmod *mod;
-char *path;
-{
-    extern int we_fgro();
-    extern int we_bgro();
-    C_FILE *c_open();
-    char *c_calloc();
-    char *c_mcpy();
-    char *c_mset();
-    C_FILE *fp;
-    WR_himp *saved_hi;
-    int saved_nh;
-    int saved_ch;
-    int saved_yc;
-    char hdr[32];
-    char rec[20];
-    int vmid;
-    int msh;
-    int nglb;
-    int ntbl;
-    int nfrm;
-    int nds;
-    int nes;
-    int i;
-    int j;
-    int nloc;
-    int sp;
-    int bd;
-    WR_frm *f;
-    WR_val tv;
-
-    fp = c_open(path, "rb");
-    if (!fp) return WR_EINV;
-    if (c_read(fp, hdr, 32) != 32 ||
-        (hdr[0] & 0377) != 0127 || (hdr[1] & 0377) != 0122 ||
-        (hdr[2] & 0377) != 0123 || (hdr[3] & 0377) != 0124) {
-        c_close(fp);
-        return WR_EINV;
-    }
-
-    saved_hi = inst->wi_himp;
-    saved_nh = inst->wi_nhim;
-    saved_ch = inst->wi_chim;
-    saved_yc = inst->wi_ychn;
-    c_mset(inst, 0, sizeof *inst);
-    inst->wi_himp = saved_hi;
-    inst->wi_nhim = saved_nh;
-    inst->wi_chim = saved_ch;
-    inst->wi_ychn = saved_yc;
-    inst->wi_wmod = mod;
-
-    c_mcpy(inst->wi_mpgs, hdr + 4, 4);
-    vmid = we_r16s(hdr + 8);
-    msh = ((hdr[18] & 0377) == 0377) ? -1 : we_r16s(hdr + 16);
-    vm_att(&inst->wi_mem, vmid, hdr + 12, msh);
-
-    nglb = we_r16s(hdr + 20);
-    ntbl = we_r16s(hdr + 22);
-    nfrm = we_r16s(hdr + 24);
-    nds = we_r16s(hdr + 26);
-    nes = we_r16s(hdr + 28);
-
-    if (nglb > 0) {
-        inst->wi_glb = c_calloc(nglb, sizeof *inst->wi_glb);
-        if (!inst->wi_glb) { c_close(fp); return WR_EOOM; }
-        inst->wi_nglb = nglb;
-        for (i = 0; i < nglb; i++) {
-            if (c_read(fp, rec, 18) != 18) { c_close(fp); return WR_EINV; }
-            inst->wi_glb[i].gb_typ = rec[0] & 0377;
-            inst->wi_glb[i].gb_mut = rec[1] & 0377;
-            c_mcpy(inst->wi_glb[i].gb_val, rec + 2, 16);
-        }
-    }
-    if (ntbl > 0) {
-        inst->wi_tbl = c_calloc(ntbl, sizeof *inst->wi_tbl);
-        if (!inst->wi_tbl) { c_close(fp); return WR_EOOM; }
-        inst->wi_ntbl = ntbl;
-        for (i = 0; i < ntbl; i++) {
-            if (c_read(fp, rec, 4) != 4) { c_close(fp); return WR_EINV; }
-            inst->wi_tbl[i] = wn_isneg(rec, 4) ? -1 : wn_g16(rec);
-        }
-    }
-    if (nds > 0) {
-        inst->wi_ddrp = c_calloc(nds, 1);
-        if (!inst->wi_ddrp || c_read(fp, inst->wi_ddrp, nds) != nds) {
-            c_close(fp);
-            return WR_EINV;
-        }
-    }
-    if (nes > 0) {
-        inst->wi_edrp = c_calloc(nes, 1);
-        if (!inst->wi_edrp || c_read(fp, inst->wi_edrp, nes) != nes) {
-            c_close(fp);
-            return WR_EINV;
-        }
-    }
-
-    for (i = 0; i < nfrm; i++) {
-        if (c_read(fp, rec, 16) != 16) { c_close(fp); return WR_EINV; }
-        nloc = we_r16s(rec + 4);
-        sp = we_r16s(rec + 6);
-        bd = we_r16s(rec + 2);
-        if (we_fgro(inst) != WR_OK || we_fget(&f, nloc) != WR_OK) {
-            c_close(fp);
-            return WR_EOOM;
-        }
-        f->fr_fidx = we_r16s(rec + 0);
-        f->fr_bd = bd;
-        c_mcpy(f->fr_pc4, rec + 8, 4);
-        for (j = 0; j < nloc; j++) {
-            if (c_read(fp, rec, 17) != 17) { we_fput(f); c_close(fp); return WR_EINV; }
-            f->fr_loc[j].vl_typ = rec[0] & 0377;
-            c_mcpy(f->fr_loc[j].vl_b, rec + 1, 16);
-        }
-        for (j = 0; j < sp; j++) {
-            if (c_read(fp, rec, 17) != 17) { we_fput(f); c_close(fp); return WR_EINV; }
-            tv.vl_typ = rec[0] & 0377;
-            c_mcpy(tv.vl_b, rec + 1, 16);
-            if (we_push(f, &tv) != WR_OK) { we_fput(f); c_close(fp); return WR_EOOM; }
-        }
-        if (bd >= 0 && we_bgro(f, bd) != WR_OK) {
-            we_fput(f);
-            c_close(fp);
-            return WR_EOOM;
-        }
-        for (j = 0; j <= bd; j++) {
-            if (c_read(fp, rec, 12) != 12) { we_fput(f); c_close(fp); return WR_EINV; }
-            f->fr_blk[j].bk_typ = we_r16s(rec + 0);
-            f->fr_blk[j].bk_sp = we_r16s(rec + 2);
-            f->fr_blk[j].bk_ari = we_r16s(rec + 4);
-            f->fr_blk[j].bk_ear = we_r16s(rec + 6);
-            c_mcpy(f->fr_blk[j].bk_cof4, rec + 8, 4);
-        }
-        inst->wi_frm[inst->wi_nfrm++] = f;
-    }
-
-    c_close(fp);
-    return WR_OK;
 }

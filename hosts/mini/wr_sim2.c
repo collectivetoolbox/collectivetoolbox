@@ -1,6 +1,6 @@
 #include "compat.h"
 #include "vmem.h"
-#include "wasmrt.h"
+#include "wr_val.h"
 /* SPDX-License-Identifier: AGPL-3.0-or-later AND Apache-2.0 */
 /* SPDX-License-Identifier for parts from wasm-rt: Apache-2.0 */
 /*

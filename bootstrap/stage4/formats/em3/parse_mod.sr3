@@ -47,9 +47,11 @@ use std/formats/em3/parse_type:
     pTypeStep pTypeRes pGenStep pGenRes pModsStep pModsRes tokAt
     isKwAt parseType parseGenericParams parseRoutineMods
 }.
+use std/formats/em3/parse_expr_helpers:
+    pExprStep pExprRes pParamsStep pParamsRes
+}.
 use std/formats/em3/parse_expr:
-    pExprStep pExprRes pParamsStep pParamsRes parseStmt parseExpr
-    parseParamList parseBlockExpr
+    parseStmt parseExpr parseParamList parseBlockExpr
 }.
 
 : Result of parsing a complete EM3 module.

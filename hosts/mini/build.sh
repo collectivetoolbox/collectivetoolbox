@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/sh
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
 # This file is part of Collective Toolbox, a database and document workspace and utilities.
@@ -17,19 +17,20 @@
 # You should have received a copy of the GNU Affero General Public License along
 # with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-set -euo pipefail
+set -eu
 
-cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" || exit 1
+cd "$(dirname "$0")" || exit 1
 
-CC="${CC:-gcc}"
+CC="${CC:-cc}"
 OUT="${OUT:-dc-exec}"
-CFLAGS="${CFLAGS:--std=gnu89 -O3 -fno-strict-aliasing}"
+CFLAGS="${CFLAGS:--std=gnu89 -O3 -fno-strict-aliasing -Wno-implicit-function-declaration}"
 
 echo "Building ${OUT} with ${CC} (${CFLAGS})..."
-"${CC}" ${CFLAGS} -Wall -Wno-implicit-function-declaration -Wno-incompatible-pointer-types -Wno-unused-function -Wno-unused-variable -Wno-unused-but-set-variable -I. \
+"${CC}" ${CFLAGS} -I. \
     main.c vmem.c dctf.c graph.c grp_idx.c grp_qry.c wasm_asm.c wasm_as2.c \
     host.c host_rq.c host_aq.c \
-    wr_std.c wr_num.c wr_parse.c wr_ext.c wr_ops.c wr_exec.c wr_init.c wr_simd.c wr_sim2.c \
+    wr_std.c wr_num.c wr_parse.c wr_prs2.c wr_ext.c wr_xfc.c \
+    wr_ops.c wr_exec.c wr_init.c wr_ckpt.c wr_simd.c wr_sim2.c \
     cmp_std.c \
     -o "${OUT}"
 

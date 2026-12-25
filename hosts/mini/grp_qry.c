@@ -2,6 +2,7 @@
 #include "vmem.h"
 #include "dctf.h"
 #include "graph.h"
+#include "grp_occ.h"
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
 /*
  * This file is part of Collective Toolbox, a database and document workspace and utilities.
@@ -952,12 +953,224 @@ int n;
     return dt_enc1(&c, bb);
 }
 
+/* gq_rvlk: execute `Dc 617 Dc 600 <tokens...> Dc 618` reverse exact lookup. */
+int gq_rvlk(g, pinp, toks, tlen, resp_bb)
+graph_t *g;
+cp_t *pinp;
+cp_t *toks;
+int tlen;
+bytebuf_t *resp_bb;
+{
+    occ_entry_t *grp_ofn();
+    char *c_mcpy();
+    char *c_mset();
+    occ_entry_t *best;
+    occ_entry_t *e;
+    char qblm[8];
+    char bsum[8];
+    char rec[32];
+    char idx4[4];
+    char one4[4];
+    char f4[4];
+    char bidx[4];
+    char boff[4];
+    cp_t nid;
+    int r;
+    int miss;
+    int first;
+    int k;
+
+    if (gq_psht(resp_bb, 310) != 0) return -1;
+    c_mset(qblm, 0, 8);
+    best = C_NULL;
+    miss = 0;
+    for (r = 0; r < tlen; r++) {
+        grp_bst(qblm, &toks[r]);
+        if (g->gp_obks) {
+            e = grp_ofn(g, &toks[r]);
+            if (!e) {
+                miss = 1;
+                break;
+            }
+            if (!best || e->oc_len < best->oc_len) best = e;
+        }
+    }
+    first = 1;
+    if (!miss && best) {
+        for (k = 0; k < best->oc_len; k++) {
+            wn_u32i(idx4, best->oc_nidx[k], 4);
+            if (gp_rnod(g, idx4, rec) != 0) break;
+            c_mcpy(nid.b, rec, 16);
+            if (pinp && cp_cmp(&nid, pinp) > 0) break;
+            if (!gq_bchk(rec + 24, qblm)) continue;
+            if (gq_beq(g, rec + 16, rec + 20, toks, tlen)) {
+                if (!first && gq_psht(resp_bb, 312) != 0) return -1;
+                if (dt_enc1(&nid, resp_bb) != 0) return -1;
+                first = 0;
+            }
+        }
+    } else if (!miss) {
+        wn_u32i(one4, 1, 4);
+        wn_u32i(f4, 4, 4);
+        wn_zero(idx4, 4);
+        while (wn_cmpu(idx4, g->gp_cnt4, 4) < 0) {
+            if ((idx4[0] & 3) == 0) {
+                wn_shru(bidx, idx4, 2, 4);
+                wn_shl(boff, bidx, 3, 4);
+                if (vm_rd(&g->gp_bblk, boff, bsum, 8) == 0 &&
+                    !gq_bchk(bsum, qblm)) {
+                    wn_add(idx4, idx4, f4, 4);
+                    continue;
+                }
+            }
+            if (gp_rnod(g, idx4, rec) != 0) break;
+            c_mcpy(nid.b, rec, 16);
+            if (pinp && cp_cmp(&nid, pinp) > 0) break;
+            if (gq_bchk(rec + 24, qblm) &&
+                gq_beq(g, rec + 16, rec + 20, toks, tlen)) {
+                if (!first && gq_psht(resp_bb, 312) != 0) return -1;
+                if (dt_enc1(&nid, resp_bb) != 0) return -1;
+                first = 0;
+            }
+            wn_add(idx4, idx4, one4, 4);
+        }
+    }
+    return gq_psht(resp_bb, 311);
+}
+
+/* gq_pexc: execute cursor-paginated `310 640 ... 311` posting query scan. */
+int gq_pexc(g, pinp, aft_p, limit, rchs, rlen, resp_bb)
+graph_t *g;
+cp_t *pinp;
+cp_t *aft_p;
+int limit;
+cp_t *rchs;
+int rlen;
+bytebuf_t *resp_bb;
+{
+    occ_entry_t *grp_ofn();
+    char *c_mcpy();
+    char *c_mset();
+    occ_entry_t *best;
+    occ_entry_t *e;
+    char qblm[8];
+    char bsum[8];
+    char rec[32];
+    char idx4[4];
+    char lo4[4];
+    char hi4[4];
+    char mid4[4];
+    char d4[4];
+    char one4[4];
+    char f4[4];
+    cp_t nid;
+    int r;
+    int miss;
+    int found;
+    int first;
+    int k;
+    int lo;
+    int hi;
+    int mid;
+
+    if (gq_psht(resp_bb, 310) != 0) return -1;
+    c_mset(qblm, 0, 8);
+    best = C_NULL;
+    miss = 0;
+    for (r = 0; r < rlen; r++) {
+        grp_bst(qblm, &rchs[r]);
+        if (g->gp_obks) {
+            e = grp_ofn(g, &rchs[r]);
+            if (!e) {
+                miss = 1;
+                break;
+            }
+            if (!best || e->oc_len < best->oc_len) best = e;
+        }
+    }
+    found = 0;
+    first = 1;
+    if (!miss && limit > 0 && best) {
+        k = 0;
+        if (aft_p) {
+            lo = 0;
+            hi = best->oc_len;
+            while (lo < hi) {
+                mid = lo + (hi - lo) / 2;
+                wn_u32i(idx4, best->oc_nidx[mid], 4);
+                if (gp_rnod(g, idx4, rec) != 0) break;
+                c_mcpy(nid.b, rec, 16);
+                if (cp_cmp(&nid, aft_p) <= 0) lo = mid + 1;
+                else hi = mid;
+            }
+            k = lo;
+        }
+        for (; k < best->oc_len && found < limit; k++) {
+            wn_u32i(idx4, best->oc_nidx[k], 4);
+            if (gp_rnod(g, idx4, rec) != 0) break;
+            c_mcpy(nid.b, rec, 16);
+            if (pinp && cp_cmp(&nid, pinp) > 0) break;
+            if (!gq_bchk(rec + 24, qblm)) continue;
+            if (!gq_ball(g, rec + 16, rec + 20, rchs, rlen)) continue;
+            if (!first && gq_psht(resp_bb, 312) != 0) return -1;
+            if (gq_psht(resp_bb, 617) != 0) return -1;
+            if (dt_enc1(&nid, resp_bb) != 0) return -1;
+            if (gq_nwst(g, rec + 16, rec + 20, resp_bb) != 0) return -1;
+            if (gq_psht(resp_bb, 618) != 0) return -1;
+            first = 0;
+            found++;
+        }
+    } else if (!miss && limit > 0) {
+        wn_u32i(one4, 1, 4);
+        wn_u32i(f4, 4, 4);
+        wn_zero(idx4, 4);
+        if (aft_p) {
+            wn_zero(lo4, 4);
+            wn_copy(hi4, g->gp_cnt4, 4);
+            while (wn_cmpu(lo4, hi4, 4) < 0) {
+                wn_sub(d4, hi4, lo4, 4);
+                wn_shru(d4, d4, 1, 4);
+                wn_add(mid4, lo4, d4, 4);
+                if (gp_rnod(g, mid4, rec) != 0) break;
+                c_mcpy(nid.b, rec, 16);
+                if (cp_cmp(&nid, aft_p) <= 0) wn_add(lo4, mid4, one4, 4);
+                else wn_copy(hi4, mid4, 4);
+            }
+            wn_copy(idx4, lo4, 4);
+        }
+        while (wn_cmpu(idx4, g->gp_cnt4, 4) < 0 && found < limit) {
+            if ((idx4[0] & 3) == 0 && rlen > 0) {
+                wn_shru(lo4, idx4, 2, 4);
+                wn_shl(hi4, lo4, 3, 4);
+                if (vm_rd(&g->gp_bblk, hi4, bsum, 8) == 0 &&
+                    !gq_bchk(bsum, qblm)) {
+                    wn_add(idx4, idx4, f4, 4);
+                    continue;
+                }
+            }
+            if (gp_rnod(g, idx4, rec) != 0) break;
+            c_mcpy(nid.b, rec, 16);
+            if (pinp && cp_cmp(&nid, pinp) > 0) break;
+            if ((rlen == 0 || gq_bchk(rec + 24, qblm)) &&
+                gq_ball(g, rec + 16, rec + 20, rchs, rlen)) {
+                if (!first && gq_psht(resp_bb, 312) != 0) return -1;
+                if (gq_psht(resp_bb, 617) != 0) return -1;
+                if (dt_enc1(&nid, resp_bb) != 0) return -1;
+                if (gq_nwst(g, rec + 16, rec + 20, resp_bb) != 0) return -1;
+                if (gq_psht(resp_bb, 618) != 0) return -1;
+                first = 0;
+                found++;
+            }
+            wn_add(idx4, idx4, one4, 4);
+        }
+    }
+    return gq_psht(resp_bb, 311);
+}
+
 /*
  * grp_qbyt: evaluate a raw `Dc 1961` (with optional `Dc 1938` pin prefix)
  * capability request encoded as `DcTF` bytes `req_b[0..rlen-1]`, writing the
  * `DcTF` response (or structured `Dc 552..553` error record) into `resp_bb`.
- * Returns `0` on valid protocol response (including guest syntax errors), or
- * `-1` strictly on host out-of-memory failure.
  */
 int grp_qbyt(g, req_b, rlen, resp_bb)
 graph_t *g;
@@ -965,49 +1178,22 @@ char *req_b;
 int rlen;
 bytebuf_t *resp_bb;
 {
-    occ_entry_t *grp_ofn();
-    char *c_mcpy();
-    char *c_mset();
     cpbuf_t req;
     cpbuf_t rchs;
-    int p;
-    int n;
-    int n2;
-    int has_pin;
-    int is_leg;
-    int bstart;
-    int bend;
-    int tlen;
-    int first;
-    int has_aft;
-    int limit;
-    int found;
-    int r;
-    int miss;
-    char idx4[4];
-    char lo4[4];
-    char hi4[4];
-    char mid4[4];
-    char d4[4];
-    char h4[4];
-    char one4[4];
-    char f4[4];
-    char bidx[4];
-    char boff[4];
     char rec[32];
-    char qblm[8];
-    char bsum[8];
     cp_t pin;
     cp_t *pinp;
     cp_t nid;
     cp_t aft_id;
     cp_t atm;
-    occ_entry_t *best;
-    occ_entry_t *e;
-    int k;
-    int lo;
-    int hi;
-    int mid;
+    int p;
+    int n;
+    int n2;
+    int has_pin;
+    int bend;
+    int has_aft;
+    int limit;
+    int rc;
 
     bb_clear(resp_bb);
     cb_init(&req);
@@ -1029,7 +1215,7 @@ bytebuf_t *resp_bb;
             cb_free(&req);
             return dc_werr("Missing pin_description in Dc 1938 request", resp_bb);
         }
-        is_leg = (cp_is_short(&req.cdata[p], &n2) && n2 == 641) ? 1 : 0;
+        n2 = (cp_is_short(&req.cdata[p], &n) && n == 641) ? 1 : 0;
         if (dc_rpin(req.cdata, req.clen, &p, &pin, 1) != 0) {
             cb_free(&req);
             return dc_werr("Invalid pin_description in Dc 1938 request", resp_bb);
@@ -1039,7 +1225,7 @@ bytebuf_t *resp_bb;
             return dc_werr("Dc 1938 pin exceeds active System graph snapshot",
                            resp_bb);
         }
-        if (is_leg && !gq_p196(g, &pin)) {
+        if (n2 && !gq_p196(g, &pin)) {
             cb_free(&req);
             return dc_werr(
                 "Expected Dc 1965..Dc 1966 pin_description in Dc 1938 request",
@@ -1061,7 +1247,6 @@ bytebuf_t *resp_bb;
     }
     p++;
 
-    /* 1. Raw watermark query: `Dc 641 Dc 600` (exact 2 tokens). */
     if (req.clen - p == 2 &&
         cp_is_short(&req.cdata[p], &n) && n == 641 &&
         cp_is_short(&req.cdata[p + 1], &n2) && n2 == 600) {
@@ -1071,97 +1256,22 @@ bytebuf_t *resp_bb;
         return dt_enc1(has_pin ? &pin : &g->gp_wm, resp_bb);
     }
 
-    /* 2. Raw node verbatim read / reverse exact lookup: `Dc 617 ... Dc 618`. */
     if (req.clen - p >= 3 &&
         cp_is_short(&req.cdata[p], &n) && n == 617 &&
         cp_is_short(&req.cdata[req.clen - 1], &n2) && n2 == 618) {
         p++;
         bend = req.clen - 1;
         if (cp_is_short(&req.cdata[p], &n) && n == 600) {
-            bstart = p + 1;
-            tlen = bend - bstart;
-            if (tlen <= 0) {
+            if (bend - (p + 1) <= 0) {
                 cb_free(&req);
                 return dc_werr(
                     "Raw reverse node lookup requires >= 1 token inside 617 600 ... 618",
                     resp_bb);
             }
-            if (gq_psht(resp_bb, 310) != 0) {
-                cb_free(&req);
-                return -1;
-            }
-            c_mset(qblm, 0, 8);
-            best = C_NULL;
-            miss = 0;
-            for (r = 0; r < tlen; r++) {
-                grp_bst(qblm, &req.cdata[bstart + r]);
-                if (g->gp_obks) {
-                    e = grp_ofn(g, &req.cdata[bstart + r]);
-                    if (!e) {
-                        miss = 1;
-                        break;
-                    }
-                    if (!best || e->oc_len < best->oc_len) best = e;
-                }
-            }
-            first = 1;
-            if (!miss && best) {
-                for (k = 0; k < best->oc_len; k++) {
-                    wn_u32i(idx4, best->oc_nidx[k], 4);
-                    if (gp_rnod(g, idx4, rec) != 0) break;
-                    c_mcpy(nid.b, rec, 16);
-                    if (has_pin && cp_cmp(&nid, &pin) > 0) break;
-                    if (!gq_bchk(rec + 24, qblm)) continue;
-                    if (gq_beq(g, rec + 16, rec + 20,
-                               req.cdata + bstart, tlen)) {
-                        if (!first && gq_psht(resp_bb, 312) != 0) {
-                            cb_free(&req);
-                            return -1;
-                        }
-                        if (dt_enc1(&nid, resp_bb) != 0) {
-                            cb_free(&req);
-                            return -1;
-                        }
-                        first = 0;
-                    }
-                }
-            } else if (!miss) {
-                wn_u32i(one4, 1, 4);
-                wn_u32i(f4, 4, 4);
-                wn_zero(idx4, 4);
-                while (wn_cmpu(idx4, g->gp_cnt4, 4) < 0) {
-                    if ((idx4[0] & 3) == 0) {
-                        wn_shru(bidx, idx4, 2, 4);
-                        wn_shl(boff, bidx, 3, 4);
-                        if (vm_rd(&g->gp_bblk, boff, bsum, 8) == 0 &&
-                            !gq_bchk(bsum, qblm)) {
-                            wn_add(idx4, idx4, f4, 4);
-                            continue;
-                        }
-                    }
-                    if (gp_rnod(g, idx4, rec) != 0) break;
-                    c_mcpy(nid.b, rec, 16);
-                    if (has_pin && cp_cmp(&nid, &pin) > 0) break;
-                    if (gq_bchk(rec + 24, qblm) &&
-                        gq_beq(g, rec + 16, rec + 20,
-                               req.cdata + bstart, tlen)) {
-                        if (!first && gq_psht(resp_bb, 312) != 0) {
-                            cb_free(&req);
-                            return -1;
-                        }
-                        if (dt_enc1(&nid, resp_bb) != 0) {
-                            cb_free(&req);
-                            return -1;
-                        }
-                        first = 0;
-                    }
-                    wn_add(idx4, idx4, one4, 4);
-                }
-            }
+            rc = gq_rvlk(g, pinp, req.cdata + p + 1, bend - (p + 1), resp_bb);
             cb_free(&req);
-            return gq_psht(resp_bb, 311);
+            return rc;
         }
-
         if (gq_ratm(req.cdata, bend, &p, 0, &nid) != 0) {
             cb_free(&req);
             return dc_werr("Invalid node ID in raw node read", resp_bb);
@@ -1179,8 +1289,6 @@ bytebuf_t *resp_bb;
         return gq_nwst(g, rec + 16, rec + 20, resp_bb);
     }
 
-    /* 3. Cursor-paginated raw token-occurrence posting query:
-     *    `(<atom:after> | 316) [number:limit] 310 640 [<atom> (312 <atom>)*]? 311`. */
     if (p >= req.clen) {
         cb_free(&req);
         return dc_werr("Empty raw System graph query", resp_bb);
@@ -1242,118 +1350,10 @@ bytebuf_t *resp_bb;
         }
     }
     cb_free(&req);
-
-    if (gq_psht(resp_bb, 310) != 0) {
-        cb_free(&rchs);
-        return -1;
-    }
-
-    c_mset(qblm, 0, 8);
-    best = C_NULL;
-    miss = 0;
-    for (r = 0; r < rchs.clen; r++) {
-        grp_bst(qblm, &rchs.cdata[r]);
-        if (g->gp_obks) {
-            e = grp_ofn(g, &rchs.cdata[r]);
-            if (!e) {
-                miss = 1;
-                break;
-            }
-            if (!best || e->oc_len < best->oc_len) best = e;
-        }
-    }
-
-    found = 0;
-    first = 1;
-    if (!miss && limit > 0 && best) {
-        k = 0;
-        if (has_aft) {
-            lo = 0;
-            hi = best->oc_len;
-            while (lo < hi) {
-                mid = lo + (hi - lo) / 2;
-                wn_u32i(idx4, best->oc_nidx[mid], 4);
-                if (gp_rnod(g, idx4, rec) != 0) break;
-                c_mcpy(nid.b, rec, 16);
-                if (cp_cmp(&nid, &aft_id) <= 0) lo = mid + 1;
-                else hi = mid;
-            }
-            k = lo;
-        }
-        for (; k < best->oc_len && found < limit; k++) {
-            wn_u32i(idx4, best->oc_nidx[k], 4);
-            if (gp_rnod(g, idx4, rec) != 0) break;
-            c_mcpy(nid.b, rec, 16);
-            if (has_pin && cp_cmp(&nid, &pin) > 0) break;
-            if (!gq_bchk(rec + 24, qblm)) continue;
-            if (!gq_ball(g, rec + 16, rec + 20, rchs.cdata, rchs.clen)) continue;
-            if (!first && gq_psht(resp_bb, 312) != 0) {
-                cb_free(&rchs);
-                return -1;
-            }
-            if (gq_psht(resp_bb, 617) != 0 ||
-                dt_enc1(&nid, resp_bb) != 0 ||
-                gq_nwst(g, rec + 16, rec + 20, resp_bb) != 0 ||
-                gq_psht(resp_bb, 618) != 0) {
-                cb_free(&rchs);
-                return -1;
-            }
-            first = 0;
-            found++;
-        }
-    } else if (!miss && limit > 0) {
-        wn_u32i(one4, 1, 4);
-        wn_u32i(f4, 4, 4);
-        wn_zero(idx4, 4);
-        if (has_aft) {
-            wn_zero(lo4, 4);
-            wn_copy(hi4, g->gp_cnt4, 4);
-            while (wn_cmpu(lo4, hi4, 4) < 0) {
-                wn_sub(d4, hi4, lo4, 4);
-                wn_shru(h4, d4, 1, 4);
-                wn_add(mid4, lo4, h4, 4);
-                if (gp_rnod(g, mid4, rec) != 0) break;
-                c_mcpy(nid.b, rec, 16);
-                if (cp_cmp(&nid, &aft_id) <= 0) wn_add(lo4, mid4, one4, 4);
-                else wn_copy(hi4, mid4, 4);
-            }
-            wn_copy(idx4, lo4, 4);
-        }
-        while (wn_cmpu(idx4, g->gp_cnt4, 4) < 0 && found < limit) {
-            if ((idx4[0] & 3) == 0 && rchs.clen > 0) {
-                wn_shru(bidx, idx4, 2, 4);
-                wn_shl(boff, bidx, 3, 4);
-                if (vm_rd(&g->gp_bblk, boff, bsum, 8) == 0 &&
-                    !gq_bchk(bsum, qblm)) {
-                    wn_add(idx4, idx4, f4, 4);
-                    continue;
-                }
-            }
-            if (gp_rnod(g, idx4, rec) != 0) break;
-            c_mcpy(nid.b, rec, 16);
-            if (has_pin && cp_cmp(&nid, &pin) > 0) break;
-            if ((rchs.clen == 0 || gq_bchk(rec + 24, qblm)) &&
-                gq_ball(g, rec + 16, rec + 20, rchs.cdata, rchs.clen)) {
-                if (!first && gq_psht(resp_bb, 312) != 0) {
-                    cb_free(&rchs);
-                    return -1;
-                }
-                if (gq_psht(resp_bb, 617) != 0 ||
-                    dt_enc1(&nid, resp_bb) != 0 ||
-                    gq_nwst(g, rec + 16, rec + 20, resp_bb) != 0 ||
-                    gq_psht(resp_bb, 618) != 0) {
-                    cb_free(&rchs);
-                    return -1;
-                }
-                first = 0;
-                found++;
-            }
-            wn_add(idx4, idx4, one4, 4);
-        }
-    }
-
+    rc = gq_pexc(g, pinp, has_aft ? &aft_id : C_NULL, limit,
+                 rchs.cdata, rchs.clen, resp_bb);
     cb_free(&rchs);
-    return gq_psht(resp_bb, 311);
+    return rc;
 }
 
 /* grp_qry: `cpbuf_t` convenience wrapper around `grp_qbyt`. */
