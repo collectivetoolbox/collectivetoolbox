@@ -59,25 +59,6 @@ char *lim4;
     return (wn_cmpu(e8, m8, 8) <= 0) ? 0 : -1;
 }
 
-int wx_btin(mod, bt, pc, rc)
-struct wr_wmod *mod;
-int bt;
-int *pc;
-int *rc;
-{
-    if (bt < 0) {
-        *pc = 0;
-        *rc = (bt == -64) ? 0 : 1;
-    } else if (bt < mod->wm_ntyp) {
-        *pc = mod->wm_typ[bt].ft_npar;
-        *rc = mod->wm_typ[bt].ft_nres;
-    } else {
-        *pc = 0;
-        *rc = 0;
-    }
-    return 0;
-}
-
 int wx_xfc(inst, r, f)
 struct wr_wins *inst;
 struct wr_rdr *r;

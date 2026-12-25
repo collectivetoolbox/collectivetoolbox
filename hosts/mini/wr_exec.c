@@ -352,6 +352,12 @@ int res_c;
                     continue;
                 } else {
                     err = we_disp(inst, &r, f, op);
+                    if (err == WR_EXOP) {
+                        wn_u32i(cres[0].vl_b, 1, 4);
+                        wn_sub(f->fr_pc4, r.rd_pos4, cres[0].vl_b, 4);
+                        f->fr_bd = bd;
+                        return WR_EXOP;
+                    }
                     if (err != WR_OK) {
                         we_unwf(inst);
                         return err;

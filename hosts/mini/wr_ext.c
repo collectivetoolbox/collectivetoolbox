@@ -1,6 +1,7 @@
 #include "compat.h"
 #include "vmem.h"
 #include "wr_val.h"
+#include "wasmrt.h"
 /* SPDX-License-Identifier: AGPL-3.0-or-later AND Apache-2.0 */
 /* SPDX-License-Identifier for parts from wasm-rt: Apache-2.0 */
 /*
@@ -41,6 +42,26 @@
  * wr_ext.c -- Float-free deterministic Wasm bytecode scanners (`wx_skip`,
  * `wx_send`, `wx_snes`) with a 256-entry direct-mapped branch-target cache.
  */
+
+/* wx_btin: resolve block parameter and result counts for signed `bt`. */
+int wx_btin(mod, bt, pc, rc)
+struct wr_wmod *mod;
+int bt;
+int *pc;
+int *rc;
+{
+    if (bt < 0) {
+        *pc = 0;
+        *rc = (bt == -64) ? 0 : 1;
+    } else if (bt < mod->wm_ntyp) {
+        *pc = mod->wm_typ[bt].ft_npar;
+        *rc = mod->wm_typ[bt].ft_nres;
+    } else {
+        *pc = 0;
+        *rc = 0;
+    }
+    return 0;
+}
 
 /* wx_skip: advance bytecode reader `r` past immediate(s) of deterministic `op`. */
 int wx_skip(r, op)
@@ -128,7 +149,7 @@ struct wx_brc {
     int bc_els;
 };
 
-struct wx_brc g_wxbc[64];
+struct wx_brc g_wxbc[32];
 
 int wx_bhsh(r, n)
 struct wr_rdr *r;
@@ -137,7 +158,7 @@ int n;
     int h;
     h = (r->rd_pos4[0] & 0377) ^ ((r->rd_pos4[1] & 0377) << 2) ^
         ((r->rd_pos4[2] & 0377) << 4) ^ (n << 3) ^ r->rd_vm->vm_id;
-    return h & 63;
+    return h & 31;
 }
 
 /* wx_send: scan forward to matching `else` (`005`) or `end` (`013`). */

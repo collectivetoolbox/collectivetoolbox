@@ -44,27 +44,6 @@
  * (`we_clop`), and entry-point `we_call`.
  */
 
-int we_fgro(inst)
-struct wr_wins *inst;
-{
-    char *c_calloc();
-    char *c_mcpy();
-    int ncap;
-    struct wr_frm **nbuf;
-    if (inst->wi_nfrm < inst->wi_cfrm) return WR_OK;
-    if (inst->wi_cfrm >= 1024) return WR_ETRAP;
-    ncap = inst->wi_cfrm ? (inst->wi_cfrm * 2) : 16;
-    nbuf = c_calloc(ncap, sizeof *nbuf);
-    if (!nbuf) return WR_EOOM;
-    if (inst->wi_nfrm > 0) {
-        c_mcpy(nbuf, inst->wi_frm, inst->wi_nfrm * (sizeof *nbuf));
-        c_free(inst->wi_frm);
-    }
-    inst->wi_frm = nbuf;
-    inst->wi_cfrm = ncap;
-    return WR_OK;
-}
-
 int we_unwf(inst)
 struct wr_wins *inst;
 {
@@ -104,46 +83,6 @@ int *is_yld;
         }
     }
     return 4;
-}
-
-int we_inif(mod, f, fidx, args, argc)
-struct wr_wmod *mod;
-struct wr_frm *f;
-int fidx;
-struct wr_val *args;
-int argc;
-{
-    char *c_calloc();
-    char *c_mcpy();
-    char *c_mset();
-    struct wr_fdef *fn;
-    int i;
-
-    fn = &mod->wm_fnc[fidx];
-    if (fn->fd_nloc > f->fr_cloc) {
-        if (f->fr_loc) c_free(f->fr_loc);
-        f->fr_loc = c_calloc(fn->fd_nloc, sizeof *f->fr_loc);
-        if (!f->fr_loc) {
-            f->fr_cloc = 0;
-            return WR_EOOM;
-        }
-        f->fr_cloc = fn->fd_nloc;
-    }
-    if (fn->fd_nloc > 0) {
-        c_mset(f->fr_loc, 0, fn->fd_nloc * (sizeof *f->fr_loc));
-        for (i = 0; i < fn->fd_nloc; i++) {
-            f->fr_loc[i].vl_typ = fn->fd_loc[i];
-        }
-    }
-    for (i = 0; i < argc && i < fn->fd_nloc; i++) {
-        c_mcpy(&f->fr_loc[i], &args[i], sizeof *args);
-    }
-    f->fr_nloc = fn->fd_nloc;
-    f->fr_fidx = fidx;
-    wn_copy(f->fr_pc4, fn->fd_cof4, 4);
-    f->fr_bd = -1;
-    f->fr_sp = 0;
-    return WR_OK;
 }
 
 int we_clop(inst, f, rp, bd, op, results, res_c, act)

@@ -208,83 +208,64 @@ struct wr_frm *f;
     return 0;
 }
 
-int we_init(inst, mod)
+int we_fgro(inst)
 struct wr_wins *inst;
+{
+    char *c_calloc();
+    char *c_mcpy();
+    int ncap;
+    struct wr_frm **nbuf;
+    if (inst->wi_nfrm < inst->wi_cfrm) return WR_OK;
+    if (inst->wi_cfrm >= 1024) return WR_ETRAP;
+    ncap = inst->wi_cfrm ? (inst->wi_cfrm * 2) : 16;
+    nbuf = c_calloc(ncap, sizeof *nbuf);
+    if (!nbuf) return WR_EOOM;
+    if (inst->wi_nfrm > 0) {
+        c_mcpy(nbuf, inst->wi_frm, inst->wi_nfrm * (sizeof *nbuf));
+        c_free(inst->wi_frm);
+    }
+    inst->wi_frm = nbuf;
+    inst->wi_cfrm = ncap;
+    return WR_OK;
+}
+
+int we_inif(mod, f, fidx, args, argc)
 struct wr_wmod *mod;
+struct wr_frm *f;
+int fidx;
+struct wr_val *args;
+int argc;
 {
     char *c_calloc();
     char *c_mcpy();
     char *c_mset();
-    struct wr_sym *shi;
-    int snh;
-    int syc;
+    struct wr_fdef *fn;
     int i;
-    int id;
-    int err;
-    char slen4[4];
-    char cap4[4];
-    struct wr_rdr r;
-    struct wr_rdr sr;
 
-    shi = inst->wi_himp;
-    snh = inst->wi_nhim;
-    syc = inst->wi_ychn;
-    c_mset(inst, 0, sizeof *inst);
-    inst->wi_himp = shi;
-    inst->wi_nhim = snh;
-    inst->wi_ychn = syc;
-    inst->wi_wmod = mod;
-
-    vm_init(&inst->wi_mem);
-    wn_copy(inst->wi_mpgs, mod->wm_min4, 4);
-    cap4[0] = 0377; cap4[1] = 0377; cap4[2] = 0; cap4[3] = 0;
-    if (wn_cmpu(inst->wi_mpgs, cap4, 4) > 0) return WR_EOOM;
-    if (!wn_eqz(inst->wi_mpgs, 4)) {
-        wn_shl(slen4, inst->wi_mpgs, 16, 4);
-        if (vm_grow(&inst->wi_mem, slen4) != 0) return WR_EOOM;
+    fn = &mod->wm_fnc[fidx];
+    if (fn->fd_nloc > f->fr_cloc) {
+        if (f->fr_loc) c_free(f->fr_loc);
+        f->fr_loc = c_calloc(fn->fd_nloc, sizeof *f->fr_loc);
+        if (!f->fr_loc) {
+            f->fr_cloc = 0;
+            return WR_EOOM;
+        }
+        f->fr_cloc = fn->fd_nloc;
     }
-
-    if (mod->wm_nglb > 0) {
-        inst->wi_glb = c_calloc(mod->wm_nglb, sizeof *inst->wi_glb);
-        if (!inst->wi_glb) return WR_EOOM;
-        c_mcpy(inst->wi_glb, mod->wm_glb,
-               mod->wm_nglb * (sizeof *inst->wi_glb));
-        inst->wi_nglb = mod->wm_nglb;
+    if (fn->fd_nloc > 0) {
+        c_mset(f->fr_loc, 0, fn->fd_nloc * (sizeof *f->fr_loc));
+        for (i = 0; i < fn->fd_nloc; i++) {
+            f->fr_loc[i].vl_typ = fn->fd_loc[i];
+        }
     }
-    if (mod->wm_ndseg > 0) {
-        inst->wi_ddrp = c_calloc(mod->wm_ndseg, 1);
-        if (!inst->wi_ddrp) return WR_EOOM;
+    for (i = 0; i < argc && i < fn->fd_nloc; i++) {
+        c_mcpy(&f->fr_loc[i], &args[i], sizeof *args);
     }
-    if (mod->wm_neseg > 0) {
-        inst->wi_edrp = c_calloc(mod->wm_neseg, 1);
-        if (!inst->wi_edrp) return WR_EOOM;
-    }
-    if (mod->wm_tmin > 0) {
-        inst->wi_tbl = c_calloc(mod->wm_tmin, sizeof *inst->wi_tbl);
-        if (!inst->wi_tbl) return WR_EOOM;
-        inst->wi_ntbl = mod->wm_tmin;
-        for (i = 0; i < inst->wi_ntbl; i++) inst->wi_tbl[i] = -1;
-    }
-
-    wn_u32i(cap4, 8, 4);
-    r.rd_vm = &mod->wm_vbyt;
-    wn_copy(r.rd_pos4, cap4, 4);
-    wn_copy(r.rd_end4, mod->wm_vbyt.vm_sz4, 4);
-    while (!wp_eof(&r)) {
-        if (wp_rdu8(&r, &id) != 0 || wp_ru32(&r, slen4) != 0) break;
-        wn_copy(sr.rd_pos4, r.rd_pos4, 4);
-        if (wp_skp4(&r, slen4) != 0) break;
-        sr.rd_vm = &mod->wm_vbyt;
-        wn_copy(sr.rd_end4, r.rd_pos4, 4);
-        err = WR_OK;
-        if (id == 11) err = wp_pdat(inst, mod, &sr);
-        else if (id == 9) err = wp_pelm(inst, mod, &sr);
-        if (err != WR_OK) return err;
-    }
-
-    if (mod->wm_strt >= 0) {
-        return we_call(inst, mod->wm_strt, C_NULL, 0, C_NULL, 0);
-    }
+    f->fr_nloc = fn->fd_nloc;
+    f->fr_fidx = fidx;
+    wn_copy(f->fr_pc4, fn->fd_cof4, 4);
+    f->fr_bd = -1;
+    f->fr_sp = 0;
     return WR_OK;
 }
 

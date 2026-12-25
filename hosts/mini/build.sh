@@ -32,7 +32,8 @@ echo "Building ${OUT} with ${CC} (${CFLAGS})..."
     wasm_asm.c wasm_as2.c \
     host.c host_rq.c host_aq.c \
     wr_std.c wr_std2.c wr_num.c wr_parse.c wr_prs2.c wr_prs3.c \
-    wr_ext.c wr_xfc.c wr_ops.c wr_cal.c wr_exec.c wr_init.c wr_disp.c wr_ckpt.c \
+    wr_stk.c wr_ext.c wr_xfc.c wr_ops.c wr_cal.c wr_exec.c \
+    wr_init.c wr_ini2.c wr_disp.c wr_ckpt.c wr_mckp.c \
     wr_simd.c wr_sim2.c \
     cmp_std.c \
     -o "${OUT}"

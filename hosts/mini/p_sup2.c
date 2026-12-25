@@ -55,6 +55,7 @@ cp_t *pin;
     C_FILE *c_open();
     int ps_sreq();
     char pin_f[128];
+    char mod_f[128];
     char st_f[128];
     char req_f[128];
     char rep_f[128];
@@ -73,6 +74,7 @@ cp_t *pin;
     }
 
     ps_dpth(sp->sp_wdir, dep, "pin", pin_f);
+    ps_dpth(sp->sp_wdir, dep, "md",  mod_f);
     ps_dpth(sp->sp_wdir, dep, "st",  st_f);
     ps_dpth(sp->sp_wdir, dep, "req", req_f);
     ps_dpth(sp->sp_wdir, dep, "rep", rep_f);
@@ -107,39 +109,64 @@ cp_t *pin;
     av[5] = met_f;
     av[6] = in_f;
     av[7] = pin_f;
-    av[8] = st_f;
-    av[9] = req_f;
+    av[8] = mod_f;
+    av[9] = st_f;
     av[10] = out_f;
-    av[11] = stp_f;
-    av[12] = C_NULL;
-    wrc = ps_run(sp, "dc-wrun", av);
-
-    while (wrc == 2 || wrc == 3) {
-        if (ps_sreq(sp, dep, req_f, rep_f) != 0) {
-            wrc = 1;
+    av[11] = C_NULL;
+    if (ps_run(sp, "dc-wini", av) != 0) {
+        wrc = 1;
+    } else {
+        mstr = "1";
+        for (;;) {
+            av[1] = mstr;
+            av[2] = sp->sp_wdir;
+            av[3] = sp->sp_rstr;
+            av[4] = mod_f;
+            av[5] = st_f;
+            av[6] = met_f;
+            av[7] = rep_f;
+            av[8] = req_f;
+            av[9] = out_f;
+            av[10] = stp_f;
+            av[11] = C_NULL;
+            wrc = ps_run(sp, "dc-wrun", av);
+            if (wrc == 4) {
+                av[1] = sp->sp_wdir;
+                av[2] = sp->sp_rstr;
+                av[3] = mod_f;
+                av[4] = st_f;
+                av[5] = C_NULL;
+                if (ps_run(sp, "dc-wxop", av) != 0) {
+                    wrc = 1;
+                    break;
+                }
+                mstr = "1";
+                continue;
+            }
+            if (wrc == 2 || wrc == 3) {
+                if (ps_sreq(sp, dep, req_f, rep_f) != 0) {
+                    wrc = 1;
+                    break;
+                }
+                mstr = (wrc == 2) ? "2" : "3";
+                continue;
+            }
             break;
         }
-        mstr = (wrc == 2) ? "2" : "3";
-        av[1] = "resm";
-        av[2] = sp->sp_wdir;
-        av[3] = sp->sp_rstr;
-        av[4] = mstr;
-        av[5] = wsm_f;
-        av[6] = met_f;
-        av[7] = st_f;
-        av[8] = rep_f;
-        av[9] = req_f;
-        av[10] = out_f;
-        av[11] = stp_f;
-        av[12] = C_NULL;
-        wrc = ps_run(sp, "dc-wrun", av);
     }
+
+    av[1] = "drop";
+    av[2] = sp->sp_wdir;
+    av[3] = sp->sp_rstr;
+    av[4] = mod_f;
+    av[5] = st_f;
+    av[6] = C_NULL;
+    ps_run(sp, "dc-wini", av);
 
     sp->sp_hpin = saved_hp;
     cp_copy(&sp->sp_pin, &saved_pin);
 
     c_unl(pin_f);
-    c_unl(st_f);
     c_unl(req_f);
     c_unl(rep_f);
     c_unl(stp_f);
@@ -230,11 +257,11 @@ int dep;
     /* 1. Assemble Stage 0 `f1683` and `f1680` */
     av[1] = "rsrc"; av[2] = sp->sp_wdir; av[3] = sp->sp_rstr;
     av[4] = "f1683"; av[5] = "-"; av[6] = t1_f; av[7] = C_NULL;
-    if (ps_run(sp, "dc-idx", av) != 0 ||
+    if (ps_run(sp, "dc-xwm", av) != 0 ||
         ps_rasm(sp, t1_f, bw_f, bm_f) != 0) goto done;
 
     av[4] = "f1680"; av[6] = t1_f;
-    if (ps_run(sp, "dc-idx", av) != 0 ||
+    if (ps_run(sp, "dc-xwm", av) != 0 ||
         ps_rasm(sp, t1_f, cw_f, cm_f) != 0) goto done;
 
     /* 2. Compile Stage 1 `f1684` (`s0.wsm`) and `f1681` (`s1.wsm`) */
@@ -243,14 +270,14 @@ int dep;
         ps_rwsm(sp, dep + 1, cw_f, cm_f, t2_f, t3_f, 0, C_NULL) != 0) goto done;
     av[1] = "xws"; av[2] = sp->sp_wdir; av[3] = sp->sp_rstr;
     av[4] = t3_f; av[5] = "-"; av[6] = t1_f; av[7] = C_NULL;
-    if (ps_run(sp, "dc-idx", av) != 0 ||
+    if (ps_run(sp, "dc-xwm", av) != 0 ||
         ps_rasm(sp, t1_f, s0w_f, s0m_f) != 0) goto done;
 
     if (ps_bwrp(1681, t1_f) != 0) goto done;
     if (ps_rwsm(sp, dep + 1, bw_f, bm_f, t1_f, t2_f, 0, C_NULL) != 0) goto done;
     if (ps_rwsm(sp, dep + 1, cw_f, cm_f, t2_f, t3_f, 0, C_NULL) != 0) goto done;
     av[1] = "xws"; av[4] = t3_f; av[6] = t1_f;
-    if (ps_run(sp, "dc-idx", av) != 0) goto done;
+    if (ps_run(sp, "dc-xwm", av) != 0) goto done;
     if (ps_rasm(sp, t1_f, s1w_f, s1m_f) != 0) goto done;
 
     /* 3. Compile `Dc 264 Dc 1939` through `f1684 -> f1681 -> f1683 -> f1680` */
@@ -268,7 +295,7 @@ int dep;
     if (ps_rwsm(sp, dep + 1, cw_f,  cm_f,  t2_f, t3_f, 0, C_NULL) != 0) goto done;
 
     av[1] = "xws"; av[4] = t3_f; av[6] = t1_f;
-    if (ps_run(sp, "dc-idx", av) != 0 ||
+    if (ps_run(sp, "dc-xwm", av) != 0 ||
         ps_rasm(sp, t1_f, aqw_f, aqm_f) != 0) goto done;
 
     sp->sp_aqok = 1;
@@ -413,14 +440,14 @@ char *rep_f;
             c_close(fp);
             av[1] = "qry"; av[2] = sp->sp_wdir; av[3] = sp->sp_rstr;
             av[4] = sub_f; av[5] = rep_f; av[6] = C_NULL;
-            irc = ps_run(sp, "dc-idx", av);
+            irc = ps_run(sp, "dc-qry", av);
             c_unl(sub_f);
             return irc;
         }
         c_close(fp);
         av[1] = "qry"; av[2] = sp->sp_wdir; av[3] = sp->sp_rstr;
         av[4] = req_f; av[5] = rep_f; av[6] = C_NULL;
-        return ps_run(sp, "dc-idx", av);
+        return ps_run(sp, "dc-qry", av);
     }
 
     /* 2. Dc 1940: Execute pure WASM program */
@@ -461,7 +488,7 @@ char *rep_f;
         av[1] = "xws"; av[2] = sp->sp_wdir; av[3] = sp->sp_rstr;
         av[4] = sub_f; av[5] = has_eff ? c_epn : "-"; av[6] = c_dcs;
         av[7] = C_NULL;
-        irc = ps_run(sp, "dc-idx", av);
+        irc = ps_run(sp, "dc-xwm", av);
         c_unl(sub_f);
         if (has_eff) c_unl(c_epn);
         if (irc != 0 || ps_rasm(sp, c_dcs, c_wsm, c_met) != 0) {
@@ -753,7 +780,7 @@ char **argv;
     /* 3. Resolve, assemble, and run `Dc 1936` kernel on `doc_f` -> `kout_f`. */
     av[1] = "rsrc"; av[2] = sp.sp_wdir; av[3] = sp.sp_rstr;
     av[4] = "s1936"; av[5] = "-"; av[6] = kdcs_f; av[7] = C_NULL;
-    if (ps_run(&sp, "dc-idx", av) != 0 ||
+    if (ps_run(&sp, "dc-xwm", av) != 0 ||
         ps_rasm(&sp, kdcs_f, kwsm_f, kmet_f) != 0) {
         c_eputs("dc-exec: failed to assemble kernel 1936\n");
         goto cleanup;
@@ -793,7 +820,7 @@ char **argv;
         av[1] = "xws"; av[2] = sp.sp_wdir; av[3] = sp.sp_rstr;
         av[4] = kout_f; av[5] = has_dpn ? dpn_f : "-"; av[6] = ddcs_f;
         av[7] = C_NULL;
-        if (ps_run(&sp, "dc-idx", av) != 0 ||
+        if (ps_run(&sp, "dc-xwm", av) != 0 ||
             ps_rasm(&sp, ddcs_f, dwsm_f, dmet_f) != 0) {
             c_eputs("dc-exec: failed to assemble compiled document\n");
             goto cleanup;

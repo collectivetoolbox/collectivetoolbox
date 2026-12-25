@@ -6,6 +6,7 @@
 #define WR_EOOM 2
 #define WR_ETRAP 3
 #define WR_EYLD 7
+#define WR_EXOP 8
 /* SPDX-License-Identifier: AGPL-3.0-or-later AND Apache-2.0 */
 /* SPDX-License-Identifier for parts from wasm-rt: Apache-2.0 */
 /*

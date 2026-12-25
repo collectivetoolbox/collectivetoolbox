@@ -156,8 +156,15 @@ int wr_init(in, m)
 wr_inst_t *in;
 wr_mod_t *m;
 {
+    struct wr_wins *wi;
+    int err;
     in->wi_mod = m;
-    return (we_init(in->wi_impl, m->wm_impl) == WR_OK) ? 0 : -1;
+    wi = in->wi_impl;
+    err = we_pini(wi, m->wm_impl);
+    if (err == WR_OK && wi->wi_nfrm > 0) {
+        err = we_run(wi, C_NULL, 0);
+    }
+    return (err == WR_OK) ? 0 : -1;
 }
 
 int wr_ifree(in)
