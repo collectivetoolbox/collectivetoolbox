@@ -1386,7 +1386,7 @@ cp_t *out_cp;
         *pos = p + 1;
         return 0;
     }
-    if (cp_is_short(&cps[p], &n) && n == 643) return -1;
+    if (cp_is_short(&cps[p], &n) && n == 616) return -1;
     cp_copy(out_cp, &cps[p]);
     *pos = p + 1;
     return 0;

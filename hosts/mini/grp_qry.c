@@ -865,7 +865,7 @@ cp_t *pin;
     return 1;
 }
 
-/* gq_ratm: parse raw `[atom_dc]` (`Dc 255 <x>` allowed; `Dc 643` rejected). */
+/* gq_ratm: parse raw `[atom_dc]` (`Dc 255 <x>` allowed; `Dc 616` rejected). */
 int gq_ratm(cps, len, pos, allow_q, out_cp)
 cp_t *cps;
 int len;
@@ -895,7 +895,7 @@ cp_t *out_cp;
         *pos = p + 1;
         return 0;
     }
-    if (cp_is_short(&cps[p], &n) && n == 643) return -1;
+    if (cp_is_short(&cps[p], &n) && n == 616) return -1;
     cp_copy(out_cp, &cps[p]);
     *pos = p + 1;
     return 0;

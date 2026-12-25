@@ -23,7 +23,7 @@ cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" || exit 1
 
 CC="${CC:-gcc}"
 OUT="${OUT:-dc-exec}"
-CFLAGS="${CFLAGS:--O3 -fno-strict-aliasing}"
+CFLAGS="${CFLAGS:--std=gnu89 -O3 -fno-strict-aliasing}"
 
 echo "Building ${OUT} with ${CC} (${CFLAGS})..."
 "${CC}" ${CFLAGS} -Wall -Wno-implicit-function-declaration -Wno-incompatible-pointer-types -Wno-unused-function -Wno-unused-variable -Wno-unused-but-set-variable -I. \

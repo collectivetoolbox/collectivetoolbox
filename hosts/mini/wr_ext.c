@@ -136,13 +136,49 @@ int op;
 }
 
 /* wx_send: scan forward to matching `else` (`005`) or `end` (`013`). */
+struct wx_brc {
+    int bc_vid;
+    int bc_n;
+    char bc_end4[4];
+    char bc_src4[4];
+    char bc_dst4[4];
+    int bc_els;
+};
+
+struct wx_brc g_wxbc[256];
+
+int wx_bhsh(r, n)
+WR_rdr *r;
+int n;
+{
+    int h;
+    h = (r->rd_pos4[0] & 0377) ^ ((r->rd_pos4[1] & 0377) << 2) ^
+        ((r->rd_pos4[2] & 0377) << 4) ^ (n << 5) ^ r->rd_vm->vm_id;
+    return h & 255;
+}
+
 int wx_send(r, found_else)
 WR_rdr *r;
 int *found_else;
 {
+    struct wx_brc *ce;
+    char src4[4];
+    int h;
     int depth;
     int op;
     int bt;
+
+    h = wx_bhsh(r, 0);
+    ce = &g_wxbc[h];
+    if (ce->bc_vid == r->rd_vm->vm_id && ce->bc_n == 0 &&
+        wn_eq(ce->bc_src4, r->rd_pos4, 4) &&
+        wn_eq(ce->bc_end4, r->rd_end4, 4)) {
+        wn_copy(r->rd_pos4, ce->bc_dst4, 4);
+        if (found_else) *found_else = ce->bc_els;
+        return 0;
+    }
+    wn_copy(src4, r->rd_pos4, 4);
+
     depth = 1;
     while (!wp_eof(r)) {
         if (wp_rdu8(r, &op) != 0) return -1;
@@ -152,10 +188,22 @@ int *found_else;
         } else if (op == 013) {
             depth--;
             if (depth == 0) {
+                ce->bc_vid = r->rd_vm->vm_id;
+                ce->bc_n = 0;
+                wn_copy(ce->bc_end4, r->rd_end4, 4);
+                wn_copy(ce->bc_src4, src4, 4);
+                wn_copy(ce->bc_dst4, r->rd_pos4, 4);
+                ce->bc_els = 0;
                 if (found_else) *found_else = 0;
                 return 0;
             }
         } else if (op == 005 && depth == 1) {
+            ce->bc_vid = r->rd_vm->vm_id;
+            ce->bc_n = 0;
+            wn_copy(ce->bc_end4, r->rd_end4, 4);
+            wn_copy(ce->bc_src4, src4, 4);
+            wn_copy(ce->bc_dst4, r->rd_pos4, 4);
+            ce->bc_els = 1;
             if (found_else) *found_else = 1;
             return 0;
         } else {
@@ -170,9 +218,24 @@ int wx_snes(r, n)
 WR_rdr *r;
 int n;
 {
+    struct wx_brc *ce;
+    char src4[4];
+    int h;
     int depth;
     int op;
     int bt;
+
+    if (n <= 0) return 0;
+    h = wx_bhsh(r, n);
+    ce = &g_wxbc[h];
+    if (ce->bc_vid == r->rd_vm->vm_id && ce->bc_n == n &&
+        wn_eq(ce->bc_src4, r->rd_pos4, 4) &&
+        wn_eq(ce->bc_end4, r->rd_end4, 4)) {
+        wn_copy(r->rd_pos4, ce->bc_dst4, 4);
+        return 0;
+    }
+    wn_copy(src4, r->rd_pos4, 4);
+
     depth = n;
     while (!wp_eof(r) && depth > 0) {
         if (wp_rdu8(r, &op) != 0) return -1;
@@ -185,7 +248,14 @@ int n;
             if (wx_skip(r, op) != 0) return -1;
         }
     }
-    return (depth == 0) ? 0 : -1;
+    if (depth != 0) return -1;
+    ce->bc_vid = r->rd_vm->vm_id;
+    ce->bc_n = n;
+    wn_copy(ce->bc_end4, r->rd_end4, 4);
+    wn_copy(ce->bc_src4, src4, 4);
+    wn_copy(ce->bc_dst4, r->rd_pos4, 4);
+    ce->bc_els = 0;
+    return 0;
 }
 
 /* wx_btin: decode block-type immediate `bt` into `(*pc, *rc)`. */
