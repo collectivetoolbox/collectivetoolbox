@@ -116,19 +116,15 @@ cp_t *pin;
     if (ps_run(sp, "dc-wini", av) != 0) {
         wrc = 1;
     } else {
-        mstr = "1";
         for (;;) {
-            av[1] = mstr;
-            av[2] = sp->sp_wdir;
-            av[3] = sp->sp_rstr;
-            av[4] = mod_f;
-            av[5] = st_f;
-            av[6] = met_f;
-            av[7] = rep_f;
-            av[8] = req_f;
-            av[9] = out_f;
-            av[10] = stp_f;
-            av[11] = C_NULL;
+            av[1] = sp->sp_wdir;
+            av[2] = sp->sp_rstr;
+            av[3] = mod_f;
+            av[4] = st_f;
+            av[5] = req_f;
+            av[6] = out_f;
+            av[7] = stp_f;
+            av[8] = C_NULL;
             wrc = ps_run(sp, "dc-wrun", av);
             if (wrc == 4) {
                 av[1] = sp->sp_wdir;
@@ -140,7 +136,6 @@ cp_t *pin;
                     wrc = 1;
                     break;
                 }
-                mstr = "1";
                 continue;
             }
             if (wrc == 2 || wrc == 3) {
@@ -149,6 +144,20 @@ cp_t *pin;
                     break;
                 }
                 mstr = (wrc == 2) ? "2" : "3";
+                av[1] = "prep";
+                av[2] = sp->sp_wdir;
+                av[3] = sp->sp_rstr;
+                av[4] = mod_f;
+                av[5] = st_f;
+                av[6] = met_f;
+                av[7] = rep_f;
+                av[8] = stp_f;
+                av[9] = mstr;
+                av[10] = C_NULL;
+                if (ps_run(sp, "dc-wini", av) != 0) {
+                    wrc = 1;
+                    break;
+                }
                 continue;
             }
             break;

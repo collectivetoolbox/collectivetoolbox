@@ -47,6 +47,42 @@ struct cfile {
     char cf_pos[4];
 };
 
+/*
+ * Self-contained word-aligned coalescing free-list heap allocator over `sbrk()`.
+ * Replaces 1973/1974 UNIX V4/V5 `/lib/libc.a`'s `alloc.o`, which uses a large
+ * `_slop` increment and calls `write(1, "Out of space\n", 13); exit()` on OOM
+ * instead of returning `C_NULL` (preventing `vmem_t` from spilling to disk!).
+ */
+struct cm_hdr {
+    struct cm_hdr *mh_nxt;
+    int mh_nu;
+};
+
+struct cm_hdr g_cmbas;
+struct cm_hdr *g_cmfrp;
+
+struct cm_hdr *cm_more(nu)
+int nu;
+{
+    char *sbrk();
+    char *cp;
+    struct cm_hdr *up;
+    int rnu;
+
+    rnu = (nu < 64) ? 64 : nu;
+    if (rnu > 7500) rnu = nu;
+    cp = sbrk(rnu * (sizeof *up));
+    if (cp == -1 && rnu > nu) {
+        rnu = nu;
+        cp = sbrk(rnu * (sizeof *up));
+    }
+    if (cp == -1) return C_NULL;
+    up = cp;
+    up->mh_nu = rnu;
+    c_free(up + 1);
+    return g_cmfrp;
+}
+
 /* c_addpos: add non-negative 16-bit count `n` into 4-byte little-endian `pos4`. */
 int c_addpos(pos4, n)
 char *pos4;
@@ -97,7 +133,7 @@ char *mode;
         return C_NULL;
     }
     if (fd < 0) return C_NULL;
-    h = alloc(sizeof *h);
+    h = c_alloc(sizeof *h);
     if (!h) {
         close(fd);
         return C_NULL;
@@ -120,7 +156,7 @@ C_FILE *fp;
     if (!fp) return -1;
     h = fp;
     r = close(h->cf_fd);
-    free(h);
+    c_free(h);
     return r;
 }
 
@@ -317,17 +353,43 @@ char **argv;
     return (status >> 8) & 0377;
 }
 
-/* c_alloc: allocate `n` heap bytes via UNIX V4/V5 `alloc()` (returns 0 on OOM). */
+/* c_alloc: allocate `n` heap bytes from coalescing `sbrk()` free list. */
 char *c_alloc(n)
 int n;
 {
-    char *alloc();
-    char *p;
-    if (n <= 0) return C_NULL;
-    p = alloc(n);
-    /* Some early UNIX allocators return -1 on sbrk failure; normalize to C_NULL. */
-    if (p == -1) return C_NULL;
-    return p;
+    struct cm_hdr *p;
+    struct cm_hdr *prv;
+    int nu;
+
+    if (n <= 0 || n > 28000) return C_NULL;
+    nu = ((n + (sizeof *p) - 1) / (sizeof *p)) + 1;
+    prv = g_cmfrp;
+    if (!prv) {
+        g_cmbas.mh_nxt = &g_cmbas;
+        g_cmbas.mh_nu = 0;
+        g_cmfrp = &g_cmbas;
+        prv = &g_cmbas;
+    }
+    p = prv->mh_nxt;
+    for (;;) {
+        if (p->mh_nu >= nu) {
+            if (p->mh_nu == nu) {
+                prv->mh_nxt = p->mh_nxt;
+            } else {
+                p->mh_nu = p->mh_nu - nu;
+                p = p + p->mh_nu;
+                p->mh_nu = nu;
+            }
+            g_cmfrp = prv;
+            return p + 1;
+        }
+        if (p == g_cmfrp) {
+            p = cm_more(nu);
+            if (!p) return C_NULL;
+        }
+        prv = p;
+        p = p->mh_nxt;
+    }
 }
 
 /* c_calloc: allocate `count * size` zeroed heap bytes (overflow-checked for 16-bit). */
@@ -339,7 +401,7 @@ int size;
     int total;
     char *p;
     if (count <= 0 || size <= 0) return C_NULL;
-    if (count > 30000 / size) return C_NULL;
+    if (count > 28000 / size) return C_NULL;
     total = count * size;
     p = c_alloc(total);
     if (p) c_mset(p, 0, total);
@@ -356,7 +418,7 @@ int new_n;
     char *p;
     int copy_n;
     if (new_n <= 0) {
-        if (ptr) free(ptr);
+        if (ptr) c_free(ptr);
         return C_NULL;
     }
     p = c_alloc(new_n);
@@ -365,16 +427,39 @@ int new_n;
         copy_n = old_n;
         if (new_n < copy_n) copy_n = new_n;
         if (copy_n > 0) c_mcpy(p, ptr, copy_n);
-        free(ptr);
+        c_free(ptr);
     }
     return p;
 }
 
-/* c_free: release heap block `ptr`. */
+/* c_free: return block `ptr` to free list, coalescing adjacent neighbors. */
 int c_free(ptr)
 char *ptr;
 {
-    if (ptr) free(ptr);
+    struct cm_hdr *bp;
+    struct cm_hdr *p;
+
+    if (!ptr || !g_cmfrp) return 0;
+    bp = ptr;
+    bp = bp - 1;
+    p = g_cmfrp;
+    while (!(bp > p && bp < p->mh_nxt)) {
+        if (p >= p->mh_nxt && (bp > p || bp < p->mh_nxt)) break;
+        p = p->mh_nxt;
+    }
+    if (bp + bp->mh_nu == p->mh_nxt) {
+        bp->mh_nu = bp->mh_nu + p->mh_nxt->mh_nu;
+        bp->mh_nxt = p->mh_nxt->mh_nxt;
+    } else {
+        bp->mh_nxt = p->mh_nxt;
+    }
+    if (p + p->mh_nu == bp) {
+        p->mh_nu = p->mh_nu + bp->mh_nu;
+        p->mh_nxt = bp->mh_nxt;
+    } else {
+        p->mh_nxt = bp;
+    }
+    g_cmfrp = p;
     return 0;
 }
 

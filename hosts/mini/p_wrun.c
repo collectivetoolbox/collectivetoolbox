@@ -23,7 +23,7 @@
 
 /*
  * p_wrun.c -- `dc-wrun`: 16-bit Research UNIX V4/V5 core WebAssembly bytecode
- * execution & checkpoint/resume pass (`< 44 KiB`).
+ * execution & checkpoint/resume pass (`< 48 KiB` unified non-split).
  *
  * Exit status contract with `dc-exec` (`p_sup2.c`):
  *   0 - `step()` returned `0` (complete; output appended to `out_f`)
@@ -76,110 +76,6 @@ int kind;
     return -1;
 }
 
-int pw_al84(in4, out4)
-char *in4;
-char *out4;
-{
-    char s4[4];
-    char tmp[4];
-    wn_u32i(s4, 7, 4);
-    wn_add(tmp, in4, s4, 4);
-    tmp[0] = (tmp[0] & 0370) & 0377;
-    return wn_copy(out4, tmp, 4);
-}
-
-int pw_max4(best4, cand4)
-char *best4;
-char *cand4;
-{
-    if (wn_cmpu(cand4, best4, 4) > 0) wn_copy(best4, cand4, 4);
-    return 0;
-}
-
-int pw_sum4(a4, b4, out4)
-char *a4;
-char *b4;
-char *out4;
-{
-    char a8[8];
-    char b8[8];
-    char s8[8];
-    wn_zero(a8, 8); wn_copy(a8, a4, 4);
-    wn_zero(b8, 8); wn_copy(b8, b4, 4);
-    wn_add(s8, a8, b8, 8);
-    if (s8[4] != 0 || s8[5] != 0 || s8[6] != 0 || s8[7] != 0) return -1;
-    wn_copy(out4, s8, 4);
-    return 0;
-}
-
-int pw_mgro(inst, need4)
-struct wr_wins *inst;
-char *need4;
-{
-    char n8[8];
-    char p8[8];
-    char d4[4];
-    char o4[4];
-    if (wn_cmpu(need4, inst->wi_mem.vm_sz4, 4) <= 0) return 0;
-    wn_zero(n8, 8); wn_copy(n8, need4, 4);
-    wn_zero(p8, 8); p8[0] = 0377; p8[1] = 0377;
-    wn_add(n8, n8, p8, 8);
-    wn_shru(n8, n8, 16, 8);
-    if (n8[4] != 0 || n8[5] != 0 || n8[6] != 0 || n8[7] != 0) return -1;
-    if (wn_cmpu(n8, inst->wi_mpgs, 4) <= 0) return 0;
-    wn_sub(d4, n8, inst->wi_mpgs, 4);
-    return we_mgr4(inst, d4, o4);
-}
-
-int pw_fsz4(path, out_sz4)
-char *path;
-char *out_sz4;
-{
-    C_FILE *c_open();
-    C_FILE *fp;
-    char buf[256];
-    char n4[4];
-    int nr;
-    wn_zero(out_sz4, 4);
-    fp = c_open(path, "rb");
-    if (!fp) return -1;
-    while ((nr = c_read(fp, buf, 256)) > 0) {
-        wn_u32i(n4, nr, 4);
-        if (pw_sum4(out_sz4, n4, out_sz4) != 0) {
-            c_close(fp);
-            return -1;
-        }
-    }
-    c_close(fp);
-    return 0;
-}
-
-int pw_f2mm(mem, dst4, path)
-vmem_t *mem;
-char *dst4;
-char *path;
-{
-    C_FILE *c_open();
-    C_FILE *fp;
-    char buf[256];
-    char cur4[4];
-    char n4[4];
-    int nr;
-    fp = c_open(path, "rb");
-    if (!fp) return -1;
-    wn_copy(cur4, dst4, 4);
-    while ((nr = c_read(fp, buf, 256)) > 0) {
-        if (vm_wr(mem, cur4, buf, nr) != 0) {
-            c_close(fp);
-            return -1;
-        }
-        wn_u32i(n4, nr, 4);
-        wn_add(cur4, cur4, n4, 4);
-    }
-    c_close(fp);
-    return 0;
-}
-
 int pw_mm2f(mem, ptr4, len4, path, app)
 vmem_t *mem;
 char *ptr4;
@@ -189,15 +85,21 @@ int app;
 {
     C_FILE *c_open();
     C_FILE *fp;
-    char end4[4];
+    char a8[8];
+    char b8[8];
+    char s8[8];
     char cur4[4];
     char rem4[4];
     char c4[4];
     char buf[256];
     int chunk;
 
-    if (pw_sum4(ptr4, len4, end4) != 0 ||
-        wn_cmpu(end4, mem->vm_sz4, 4) > 0) return -1;
+    wn_zero(a8, 8); wn_copy(a8, ptr4, 4);
+    wn_zero(b8, 8); wn_copy(b8, len4, 4);
+    wn_add(s8, a8, b8, 8);
+    if (s8[4] != 0 || s8[5] != 0 || s8[6] != 0 || s8[7] != 0 ||
+        wn_cmpu(s8, mem->vm_sz4, 4) > 0) return -1;
+
     if (app) {
         fp = c_open(path, "r+");
         if (!fp) fp = c_open(path, "wb");
@@ -225,59 +127,6 @@ int app;
         wn_sub(rem4, rem4, c4, 4);
     }
     c_close(fp);
-    return 0;
-}
-
-int pw_prep(inst, hidx, dend4, rep_f)
-struct wr_wins *inst;
-int hidx;
-char *dend4;
-char *rep_f;
-{
-    char *c_mcpy();
-    char z4[4];
-    char o12[4];
-    char mb[16];
-    char base4[4];
-    char end4[4];
-    char nptr4[4];
-    char rlen4[4];
-    char pad8[4];
-    char tmp4[4];
-    char need4[4];
-
-    if (pw_fsz4(rep_f, rlen4) != 0) return -1;
-    wn_zero(z4, 4);
-    if (vm_rd(&inst->wi_mem, z4, mb, 16) != 0) return -1;
-
-    base4[0] = 0; base4[1] = 4; base4[2] = 0; base4[3] = 0; /* 1024 */
-    pw_max4(base4, dend4);
-    if (pw_sum4(mb + 0, mb + 4, end4) == 0) pw_max4(base4, end4);
-    if (pw_sum4(mb + 8, mb + 12, end4) == 0) pw_max4(base4, end4);
-    if (hidx >= 0 && hidx < inst->wi_nglb) {
-        pw_max4(base4, inst->wi_glb[hidx].gb_val);
-    }
-
-    pw_al84(base4, nptr4);
-    wn_u32i(pad8, 8, 4);
-    if (pw_sum4(nptr4, rlen4, tmp4) != 0 ||
-        pw_sum4(tmp4, pad8, need4) != 0 ||
-        pw_mgro(inst, need4) != 0) return -1;
-    if (!wn_eqz(rlen4, 4) && pw_f2mm(&inst->wi_mem, nptr4, rep_f) != 0) {
-        return -1;
-    }
-
-    wn_copy(mb + 0, nptr4, 4);
-    wn_copy(mb + 4, rlen4, 4);
-    if (vm_wr(&inst->wi_mem, z4, mb, 8) != 0) return -1;
-    wn_u32i(o12, 12, 4);
-    if (vm_wr(&inst->wi_mem, o12, z4, 4) != 0) return -1;
-
-    if (hidx >= 0 && hidx < inst->wi_nglb && inst->wi_glb[hidx].gb_mut) {
-        pw_al84(tmp4, need4);
-        wn_zero(inst->wi_glb[hidx].gb_val, 16);
-        c_mcpy(inst->wi_glb[hidx].gb_val, need4, 4);
-    }
     return 0;
 }
 
@@ -351,14 +200,9 @@ int main(argc, argv)
 int argc;
 char **argv;
 {
-    C_FILE *c_open();
     char *c_mset();
-    int mode;
-    int ram_kb;
     char *mod_f;
     char *st_f;
-    char *meta_f;
-    char *rep_f;
     char *req_f;
     char *out_f;
     char *stp_f;
@@ -366,11 +210,8 @@ char **argv;
     struct wr_wins inst;
     struct wr_val res[1];
     int step_fn;
-    int hidx;
     int err;
     int sret;
-    C_FILE *fp;
-    char dend4[4];
     char cur4[4];
     char max4[4];
     char z4[4];
@@ -379,17 +220,13 @@ char **argv;
     char one4[4];
     char mb8[8];
 
-    if (argc < 11) return 1;
-    mode   = pw_atoi(argv[1]);
-    ram_kb = pw_atoi(argv[3]);
-    vm_cfg(argv[2], ram_kb);
-    mod_f  = argv[4];
-    st_f   = argv[5];
-    meta_f = argv[6];
-    rep_f  = argv[7];
-    req_f  = argv[8];
-    out_f  = argv[9];
-    stp_f  = argv[10];
+    if (argc < 8) return 1;
+    vm_cfg(argv[1], pw_atoi(argv[2]));
+    mod_f = argv[3];
+    st_f  = argv[4];
+    req_f = argv[5];
+    out_f = argv[6];
+    stp_f = argv[7];
 
     if (pw_rstp(stp_f, cur4, max4) != 0) return 1;
     c_mset(&mod, 0, sizeof mod);
@@ -401,29 +238,7 @@ char **argv;
     }
     inst.wi_ychn = 1;
     step_fn = pw_fexp(&mod, "step", 0);
-    hidx = pw_fexp(&mod, "__heap_ptr", 3);
     if (step_fn < 0) return pw_exit(&mod, &inst, 1);
-
-    if (mode == 2 || mode == 3) {
-        fp = c_open(meta_f, "rb");
-        if (!fp || c_read(fp, dend4, 4) != 4) {
-            if (fp) c_close(fp);
-            return pw_exit(&mod, &inst, 1);
-        }
-        c_close(fp);
-        if (pw_prep(&inst, hidx, dend4, rep_f) != 0) {
-            return pw_exit(&mod, &inst, 1);
-        }
-    }
-    if (mode == 3) {
-        if (wn_cmpu(cur4, max4, 4) >= 0) {
-            c_eputs("dc-wrun: max steps exceeded\n");
-            return pw_exit(&mod, &inst, 1);
-        }
-        if (pw_pstp(&mod, &inst, step_fn) != 0) {
-            return pw_exit(&mod, &inst, 1);
-        }
-    }
 
     wn_zero(z4, 4);
     wn_u32i(o8, 8, 4);

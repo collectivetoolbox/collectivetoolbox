@@ -1,5 +1,5 @@
 #define VM_PGSZ 512
-#define VM_NCCH 8
+#define VM_NCCH 4
 #define VM_NFDS 3
 #define vmem_t struct dc_vmem
 /* SPDX-License-Identifier: AGPL-3.0-or-later */

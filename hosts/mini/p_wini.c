@@ -23,8 +23,8 @@
 
 /*
  * p_wini.c -- `dc-wini`: 16-bit Research UNIX V4/V5 WebAssembly module parser,
- * instance & 32-byte mailbox initializer (`init`), and swap-shard destructor
- * (`drop`) pass (`< 40 KiB`).
+ * instance & 32-byte mailbox initializer (`init`), capability-reply stager
+ * (`prep`), and swap-shard destructor (`drop`) pass (`< 45 KiB`).
  */
 
 int wi_atoi(s)
@@ -143,6 +143,127 @@ char *need4;
     return we_mgr4(inst, d4, o4);
 }
 
+int wi_prep(mod_f, st_f, meta_f, rep_f, stp_f, mode)
+char *mod_f;
+char *st_f;
+char *meta_f;
+char *rep_f;
+char *stp_f;
+int mode;
+{
+    C_FILE *c_open();
+    char *c_mset();
+    char *c_mcpy();
+    struct wr_wmod mod;
+    struct wr_wins inst;
+    struct wr_frm *f;
+    C_FILE *fp;
+    int step_fn;
+    int hidx;
+    char dend4[4];
+    char b8[8];
+    char z4[4];
+    char o12[4];
+    char mb[16];
+    char base4[4];
+    char end4[4];
+    char nptr4[4];
+    char rlen4[4];
+    char pad8[4];
+    char tmp4[4];
+    char need4[4];
+
+    fp = c_open(meta_f, "rb");
+    if (!fp || c_read(fp, dend4, 4) != 4) {
+        if (fp) c_close(fp);
+        return 1;
+    }
+    c_close(fp);
+
+    if (mode == 3) {
+        fp = c_open(stp_f, "rb");
+        if (!fp || c_read(fp, b8, 8) != 8) {
+            if (fp) c_close(fp);
+            return 1;
+        }
+        c_close(fp);
+        if (wn_cmpu(b8, b8 + 4, 4) >= 0) {
+            c_eputs("dc-wini: max steps exceeded\n");
+            return 1;
+        }
+    }
+
+    if (wi_fsz4(rep_f, rlen4) != 0) return 1;
+    c_mset(&mod, 0, sizeof mod);
+    c_mset(&inst, 0, sizeof inst);
+    if (we_mres(&mod, mod_f) != WR_OK) return 1;
+    if (we_ires(&inst, &mod, st_f) != WR_OK) {
+        we_mdet(&mod);
+        return 1;
+    }
+    step_fn = wp_fexp(&mod, "step", 0);
+    hidx = wp_fexp(&mod, "__heap_ptr", 3);
+    if (step_fn < 0) goto pfail;
+
+    wn_zero(z4, 4);
+    if (vm_rd(&inst.wi_mem, z4, mb, 16) != 0) goto pfail;
+
+    base4[0] = 0; base4[1] = 4; base4[2] = 0; base4[3] = 0;
+    wi_max4(base4, dend4);
+    if (wi_sum4(mb + 0, mb + 4, end4) == 0) wi_max4(base4, end4);
+    if (wi_sum4(mb + 8, mb + 12, end4) == 0) wi_max4(base4, end4);
+    if (hidx >= 0 && hidx < inst.wi_nglb) {
+        wi_max4(base4, inst.wi_glb[hidx].gb_val);
+    }
+
+    wi_al84(base4, nptr4);
+    wn_u32i(pad8, 8, 4);
+    if (wi_sum4(nptr4, rlen4, tmp4) != 0 ||
+        wi_sum4(tmp4, pad8, need4) != 0 ||
+        wi_mgro(&inst, need4) != 0) goto pfail;
+    if (!wn_eqz(rlen4, 4) && wi_f2mm(&inst.wi_mem, nptr4, rep_f) != 0) {
+        goto pfail;
+    }
+
+    wn_copy(mb + 0, nptr4, 4);
+    wn_copy(mb + 4, rlen4, 4);
+    if (vm_wr(&inst.wi_mem, z4, mb, 8) != 0) goto pfail;
+    wn_u32i(o12, 12, 4);
+    if (vm_wr(&inst.wi_mem, o12, z4, 4) != 0) goto pfail;
+
+    if (hidx >= 0 && hidx < inst.wi_nglb && inst.wi_glb[hidx].gb_mut) {
+        wi_al84(tmp4, need4);
+        wn_zero(inst.wi_glb[hidx].gb_val, 16);
+        c_mcpy(inst.wi_glb[hidx].gb_val, need4, 4);
+    }
+
+    if (mode == 3) {
+        if (we_fgro(&inst) != WR_OK ||
+            we_fget(&f, mod.wm_fnc[step_fn].fd_nloc) != WR_OK) goto pfail;
+        if (we_inif(&mod, f, step_fn, C_NULL, 0) != WR_OK) {
+            we_fput(f);
+            goto pfail;
+        }
+        inst.wi_frm[inst.wi_nfrm++] = f;
+    }
+
+    if (we_isav(&inst, st_f) != WR_OK) goto pfail;
+    we_free(&inst);
+    we_mdet(&mod);
+    return 0;
+
+pfail:
+    if (inst.wi_mem.vm_id > 0) {
+        vm_det(&inst.wi_mem);
+        inst.wi_mem.vm_pgd = 0;
+        inst.wi_mem.vm_ram = C_NULL;
+        inst.wi_mem.vm_msh = -1;
+    }
+    we_free(&inst);
+    we_mdet(&mod);
+    return 1;
+}
+
 int main(argc, argv)
 int argc;
 char **argv;
@@ -186,6 +307,11 @@ char **argv;
     if (c_scmp(cmd, "drop") == 0) {
         we_mdrp(argv[4], argv[5]);
         return 0;
+    }
+    if (c_scmp(cmd, "prep") == 0) {
+        if (argc < 10) return 1;
+        return wi_prep(argv[4], argv[5], argv[6], argv[7], argv[8],
+                       wi_atoi(argv[9]));
     }
 
     if (c_scmp(cmd, "init") != 0 || argc < 11) return 1;
@@ -234,7 +360,7 @@ char **argv;
     }
     hidx = wp_fexp(&mod, "__heap_ptr", 3);
 
-    base4[0] = 0; base4[1] = 4; base4[2] = 0; base4[3] = 0; /* 1024 */
+    base4[0] = 0; base4[1] = 4; base4[2] = 0; base4[3] = 0;
     wi_max4(base4, dend4);
     if (hidx >= 0 && hidx < inst.wi_nglb) {
         wi_max4(base4, inst.wi_glb[hidx].gb_val);
@@ -260,7 +386,6 @@ char **argv;
         c_mcpy(inst.wi_glb[hidx].gb_val, end4, 4);
     }
 
-    /* Push initial `step` frame (below any `start` frame pushed by `we_pini`). */
     sfrm = (inst.wi_nfrm > 0) ? inst.wi_frm[0] : C_NULL;
     inst.wi_nfrm = 0;
     if (we_fgro(&inst) != WR_OK ||

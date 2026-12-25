@@ -11,10 +11,10 @@ mv a.out dc-xwm
 cc -c wasm_asm.c wasm_as2.c p_asm.c
 cc p_asm.o wasm_asm.o wasm_as2.o dctf.o dctf_m.o wr_num.o cmp_v5.o
 mv a.out dc-asm
-cc -c wr_parse.c wr_prs2.c wr_prs3.c wr_stk.c wr_init.c wr_ini2.c wr_ckpt.c wr_mckp.c
+cc -c wr_parse.c wr_prs2.c wr_prs3.c wr_stk.c wr_init.c wr_ini2.c wr_ckpt.c wr_mckp.c wr_msav.c
 cc -c wr_ext.c wr_xfc.c wr_ops.c wr_cal.c wr_exec.c wr_disp.c wr_simd.c wr_sim2.c
 cc -c p_wini.c p_wrun.c p_wxop.c
-cc p_wini.o wr_parse.o wr_prs2.o wr_prs3.o wr_stk.o wr_init.o wr_ini2.o wr_ckpt.o wr_mckp.o vmem.o wr_num.o cmp_v5.o
+cc p_wini.o wr_parse.o wr_prs2.o wr_prs3.o wr_stk.o wr_init.o wr_ini2.o wr_ckpt.o wr_mckp.o wr_msav.o vmem.o wr_num.o cmp_v5.o
 mv a.out dc-wini
 cc p_wrun.o wr_parse.o wr_stk.o wr_init.o wr_ckpt.o wr_mckp.o wr_ext.o wr_ops.o wr_cal.o wr_exec.o wr_disp.o vmem.o wr_num.o cmp_v5.o
 mv a.out dc-wrun
