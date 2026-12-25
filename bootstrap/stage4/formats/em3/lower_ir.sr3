@@ -862,6 +862,135 @@ v/srTopDecl/mkEm3ChkNarrowDecl s/fnName s/brandName srTypeKind/rawKind
             span: zeroSrSpan
         }.
 
+: Synthesizes `v/s/__em3_node_content dc/nd` (`Dc 2623`) querying the
+: active pinned System graph snapshot via `Dc 1939` + `Dc 2616`.
+: @dc l8590110681
+v/srTopDecl/mkEm3NodeContentDecl
+    immu srType/dcTy mkPrimType srTypeKind:primDc.
+    immu srType/dcsTy mkPrimType srTypeKind:primDcs.
+    immu srType/sTy mkPrimType srTypeKind:primS.
+    immu srType/errTy mkPrimType srTypeKind:primError.
+    immu srExpr/qList
+        srListE /dcTy
+            l/srExpr:
+                srDcE dcShort u32:1939
+                srDcE dcShort u32:617
+                srValRef "nd"
+                srDcE dcShort u32:600
+                srDcE dcShort u32:618
+            }.
+    immu srExpr/reqE
+        srUnaryE u32:2616 srUnaryE u32:2613 srConvE /dcsTy /qList.
+    immu srMatchArm/okArm
+        structNew srMatchArm:
+            variant: "ok"
+            variantDc: option/dc:none
+            binding:
+                option/srParam:some
+                    structNew srParam:
+                        ty: /sTy
+                        name: "res"
+                        span: zeroSrSpan
+                    }
+            body: srValRef "res"
+            commentsBefore: l/srComment: }
+            span: zeroSrSpan
+        }.
+    immu srMatchArm/errArm
+        structNew srMatchArm:
+            variant: "err"
+            variantDc: option/dc:none
+            binding:
+                option/srParam:some
+                    structNew srParam:
+                        ty: /errTy
+                        name: "_e"
+                        span: zeroSrSpan
+                    }
+            body: srStrE ""
+            commentsBefore: l/srComment: }
+            span: zeroSrSpan
+        }.
+    immu srExpr/body
+        srMatchE /reqE l/srMatchArm: /okArm /errArm } l/srExpr: }.
+    immu srParam/pnd
+        structNew srParam: ty: /dcTy name: "nd" span: zeroSrSpan } }.
+    srTopDecl:routine
+        structNew srRoutineDecl:
+            isPub: false
+            pubDcSyntax: false
+            isSlInternal: false
+            dcId: option/dc:none
+            returnType: /sTy
+            name: "__em3_node_content"
+            params: l/srParam: /pnd }
+            isSlurpy: false
+            tests: l/srTestBlock: }
+            bodyBox: l/srExpr: /body }
+            inlineBody: false
+            commentsBefore: l/srComment: }
+            span: zeroSrSpan
+        }.
+
+: Synthesizes a checked-overflow narrow-integer brand constructor
+: (`__em3_chk_i8_res`, `__em3_chk_u16_res`, `__em3_chk_i16_res`)
+: returning `result/brand` with `error:overflow` on out-of-range
+: values.
+: @dc l8590110682
+v/srTopDecl/mkEm3ChkNarrowResDecl s/fnName s/brandName
+        srTypeKind/rawKind b/isSigned i32/loI i32/hiI u32/hiU
+    immu srType/rawTy mkPrimType /rawKind.
+    immu srType/brTy srNominalTy /brandName.
+    immu srType/resTy mkUnaryType srTypeKind:result } /brTy.
+    immu srExpr/oobCond
+        if /isSigned
+            srBinaryE u32:2534
+                srBinaryE u32:2537 srValRef "v" } srI32E /loI
+                srBinaryE u32:2539 srValRef "v" } srI32E /hiI.
+        else
+            srBinaryE u32:2539 srValRef "v" } srU32E /hiU.
+    immu srExpr/errOv
+        with
+            with
+                mkBaseExpr /ekResultErr zeroSrSpan
+                types:
+                l/srType: /brTy }
+            args:
+            l/srExpr:
+                with
+                    mkBaseExpr /ekErrorTag zeroSrSpan
+                    strVal:
+                    "overflow"
+            }.
+    immu srExpr/wv srWrapE /brTy srValRef "v".
+    immu srExpr/okWrap
+        with
+            with
+                mkBaseExpr /ekResultOk zeroSrSpan
+                types:
+                l/srType: /brTy }
+            args:
+            l/srExpr: /wv }.
+    immu srExpr/body srIfE /oobCond /errOv /okWrap.
+    immu srParam/pv
+        structNew srParam: ty: /rawTy name: "v" span: zeroSrSpan } }.
+    srTopDecl:routine
+        structNew srRoutineDecl:
+            isPub: false
+            pubDcSyntax: false
+            isSlInternal: false
+            dcId: option/dc:none
+            returnType: /resTy
+            name: /fnName
+            params: l/srParam: /pv }
+            isSlurpy: false
+            tests: l/srTestBlock: }
+            bodyBox: l/srExpr: /body }
+            inlineBody: false
+            commentsBefore: l/srComment: }
+            span: zeroSrSpan
+        }.
+
 : Emits the synthesized `__Em3CoreError` prelude declaration list.
 : @dc l8590107631
 pub v/l/srTopDecl/emitEm3PreludeDecls
@@ -894,6 +1023,7 @@ pub v/l/srTopDecl/emitEm3PreludeDecls
         mkEm3Brand "__Em3I16" srTypeKind:primI32
         /errDecl
         mkEm3FrameSubdocDecl
+        mkEm3NodeContentDecl
         mkEm3ExactDivDecl
         mkEm3PowDecl
         mkEm3ChkNarrowDecl
@@ -914,6 +1044,30 @@ pub v/l/srTopDecl/emitEm3PreludeDecls
             u32:65535
         mkEm3ChkNarrowDecl
             "__em3_chk_i16"
+            "__Em3I16"
+            srTypeKind:primI32
+            true
+            i32:-32768
+            i32:32767
+            u32:0
+        mkEm3ChkNarrowResDecl
+            "__em3_chk_i8_res"
+            "__Em3I8"
+            srTypeKind:primI32
+            true
+            i32:-128
+            i32:127
+            u32:0
+        mkEm3ChkNarrowResDecl
+            "__em3_chk_u16_res"
+            "__Em3U16"
+            srTypeKind:primU32
+            false
+            i32:0
+            i32:0
+            u32:65535
+        mkEm3ChkNarrowResDecl
+            "__em3_chk_i16_res"
             "__Em3I16"
             srTypeKind:primI32
             true

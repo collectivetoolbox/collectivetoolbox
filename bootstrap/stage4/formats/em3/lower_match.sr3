@@ -1,0 +1,528 @@
+: SPDX-License-Identifier: AGPL-3.0-or-later
+:
+: This file is part of Collective Toolbox, a database and document
+: workspace and utilities.
+: Copyright (C) 2026 Collective Toolbox Developers
+: Contact: info@collectivetoolbox.com
+:
+: This program is free software: you can redistribute it and/or modify
+: it under the terms of the GNU Affero General Public License as
+: published by the Free Software Foundation, either version 3 of the
+: License, or (at your option) any later version.
+:
+: This program is distributed in the hope that it will be useful, but
+: WITHOUT ANY WARRANTY; without even the implied warranty of
+: MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+: Affero General Public License for more details.
+:
+: You should have received a copy of the GNU Affero General Public
+: License along with this program.  If not, see
+: <https://www.gnu.org/licenses/>.
+
+: Pass 2 (`BootstrapEm3ToStageR3`, `f1685`) deep pattern-matching
+: decision-tree compiler for literals, tuples, structs
+: (`Dc 2311..2312`), enum/option/result variants, sequences with
+: optional `...$rest` (`Dc 2313..2315`), or-patterns, and guards
+: (`std/formats/em3/lower_match`).
+ns std/formats/em3/lower_match.
+use std/formats/stager/ast:
+    srComment srTypeKind srType srParam srMatchArm srExpr mkPrimType
+}.
+use std/formats/em3/ast:
+    em3Sym em3Type em3IntLit em3ScopedRef em3Pat em3PatKind em3PatBind
+    em3PatField em3CtorPatData em3SeqPatItem
+}.
+use std/formats/em3/ast_expr: em3FieldDecl em3VariantDecl }.
+use std/formats/em3/lower_ir:
+    zeroSrSpan symToS srBoolE srU64E srStrE srBytesE srDcE srValRef
+    srUnaryE srBinaryE srTernaryE srUnwrapE srIfE srBlockE srImmuE
+    srPosFieldE srNamedFieldE srMatchE lowerEm3Type
+}.
+use std/formats/em3/lower_env: em3TypeEntry em3LowerEnv lookupType }.
+use std/formats/em3/lower_ops: lowerIntLit narrowChkHelperForSrType }.
+use std/formats/em3/lower_closures: em3LocalCapInfo }.
+
+: Extracts the element [`srType`] of a `list`/`option`/`result` type,
+: or `void` when unavailable.
+: @dc l8590110775
+v/srType/firstArgSrTy srType/ty
+    match get field /ty args: } u64:0
+        case some srType/t0: /t0.
+        case none: mkPrimType srTypeKind:primVoid.
+
+: Resolves field name and [`srType`] for the `idx`-th pattern field of
+: a struct [`em3TypeEntry`].
+: @dc l8590110776
+v/s/structPatFieldName em3TypeEntry/te em3PatField/pf u64/idx
+    match field /pf fieldName:
+        case some em3Sym/fn: symToS /fn.
+        case none:
+            match get field /te fields: } /idx
+                case some em3FieldDecl/fl: symToS field /fl name:.
+                case none: "".
+
+: Looks up the [`srType`] of field `fname` on struct `te`.
+: @dc l8590110777
+v/srType/structPatFieldTy em3TypeEntry/te s/fname
+    foreach em3FieldDecl/fl: field /te fields:
+        immu s/fln symToS field /fl name:.
+        if eq /fln /fname } return lowerEm3Type field /fl ty:.
+    mkPrimType srTypeKind:primVoid.
+
+: Resolves the variant name of a constructor pattern (`Dc
+: 2311..2312`).
+: @dc l8590110778
+v/s/ctorPatVarName em3CtorPatData/cd
+    match field /cd headScoped:
+        case some em3ScopedRef/sr: symToS field /sr member:.
+        case none: symToS field /cd headSym:.
+
+: Infers the payload [`srType`] of an enum/option/result variant
+: pattern.
+: @dc l8590110779
+v/srType/ctorPatPayloadTy em3LowerEnv/env srType/scrutTy
+        em3CtorPatData/cd
+    immu s/vn ctorPatVarName /cd.
+    if or eq /vn "some" } eq /vn "ok"
+        return firstArgSrTy /scrutTy.
+    if eq /vn "err" } return mkPrimType srTypeKind:primError.
+    match field /cd headScoped:
+        case some em3ScopedRef/sr:
+            match lookupType /env symToS field /sr baseSym:
+                case some em3TypeEntry/te:
+                    foreach em3VariantDecl/vd: field /te variants:
+                        immu s/vdn symToS field /vd name:.
+                        if eq /vdn /vn
+                            match get field /vd payloads: } u64:0
+                                case some em3Type/pt:
+                                    return lowerEm3Type /pt.
+                                case none: nop.
+                case none: nop.
+        case none: nop.
+    firstArgSrTy /scrutTy.
+
+: Collects all pattern-bound variables and their inferred [`srType`]s
+: into `acc` so arm guards and bodies can resolve them in `locals`.
+: @dc l8590110780
+pub v/l/em3LocalCapInfo/collectPatBindings em3LowerEnv/env em3Pat/pat
+        srType/scrutTy l/em3LocalCapInfo/acc
+    let l/em3LocalCapInfo/out /acc.
+    match field /pat kind:
+        case binding em3PatBind/pb:
+            return
+                concat /out
+                    l/em3LocalCapInfo:
+                        structNew em3LocalCapInfo:
+                            name: sFromDcs field /pb name:
+                            isMut: false
+                            isBorrow: false
+                            srTy: option/srType:some /scrutTy
+                            tyName: ""
+                        }
+                    }.
+        case tuplePats l/em3Pat/ps:
+            let u64/i u64:0.
+            while lt /i len /ps
+                match get /ps /i
+                    case some em3Pat/pi:
+                        immu srType/ti
+                            match get field /scrutTy args: } /i
+                                case some srType/t: /t.
+                                case none:
+                                    mkPrimType srTypeKind:primVoid.
+                        set /out collectPatBindings /env /pi /ti /out.
+                    case none: nop.
+                set /i wrapAdd /i u64:1.
+        case ctorPat em3CtorPatData/cd:
+            immu s/hn symToS field /cd headSym:.
+            match lookupType /env /hn
+                case some em3TypeEntry/te:
+                    if eq field /te kind: } u8:0
+                        let u64/fi u64:0.
+                        while lt /fi len field /cd fields:
+                            match get field /cd fields: } /fi
+                                case some em3PatField/pf:
+                                    immu s/fnm
+                                        structPatFieldName /te
+                                            /pf
+                                            /fi.
+                                    immu srType/fty
+                                        structPatFieldTy /te /fnm.
+                                    set /out
+                                        collectPatBindings /env
+                                            field /pf pat:
+                                            /fty
+                                            /out.
+                                case none: nop.
+                            set /fi wrapAdd /fi u64:1.
+                        return /out.
+                case none: nop.
+            match get field /cd fields: } u64:0
+                case some em3PatField/pf0:
+                    immu srType/pty
+                        ctorPatPayloadTy /env /scrutTy /cd.
+                    set /out
+                        collectPatBindings /env
+                            field /pf0 pat:
+                            /pty
+                            /out.
+                case none: nop.
+        case seqPats l/em3SeqPatItem/items:
+            immu srType/elTy firstArgSrTy /scrutTy.
+            foreach em3SeqPatItem/it: /items
+                match /it
+                    case elem em3Pat/ep:
+                        set /out
+                            collectPatBindings /env /ep /elTy /out.
+                    case rest option/em3PatBind/optRb:
+                        match /optRb
+                            case some em3PatBind/rb:
+                                set /out
+                                    concat /out
+                                        l/em3LocalCapInfo:
+                                            structNew em3LocalCapInfo:
+                                                name:
+                                                    sFromDcs
+                                                        field
+                                                            /rb
+                                                            name:
+                                                isMut: false
+                                                isBorrow: false
+                                                srTy:
+                                                    option/srType:some
+                                                        /scrutTy
+                                                tyName: ""
+                                            }
+                                        }.
+                            case none: nop.
+        else nop.
+    /out.
+
+: Compiles a sequence pattern (`Dc 2313..2315`, `[p0, ..., ...$rest,
+: s0, ...]`) into a fault-free StageR 3 length-checked `get`/`slice`
+: decision tree.
+: @dc l8590110781
+v/result/srExpr/compileSeqPatTree em3LowerEnv/env srExpr/scrut
+        srType/scrutTy l/em3SeqPatItem/items srExpr/onMatch
+        srExpr/onFail
+    let buf/em3Pat/preB bufNew em3Pat: u64:4.
+    let buf/em3Pat/sufB bufNew em3Pat: u64:4.
+    let b/hasRest false.
+    let option/s/restNm option/s:none.
+    foreach em3SeqPatItem/it: /items
+        match /it
+            case elem em3Pat/ep:
+                if /hasRest bufPush /sufB /ep } bufPush /preB /ep.
+            case rest option/em3PatBind/optRb:
+                set /hasRest true.
+                match /optRb
+                    case some em3PatBind/rb:
+                        set /restNm
+                            option/s:some sFromDcs field /rb name:.
+                    case none: nop.
+    immu l/em3Pat/pre bufFreeze /preB.
+    immu l/em3Pat/suf bufFreeze /sufB.
+    immu u64/preLen len /pre.
+    immu u64/sufLen len /suf.
+    immu srType/elTy firstArgSrTy /scrutTy.
+    let srExpr/cur /onMatch.
+    let u64/si /sufLen.
+    while gt /si u64:0
+        set /si wrapSub /si u64:1.
+        immu em3Pat/sp okOr? get /suf /si } error:outOfBounds.
+        immu u64/fromEnd wrapSub /sufLen /si.
+        immu srExpr/idxE
+            srBinaryE u32:2519
+                srUnaryE u32:2543 /scrut
+                srU64E /fromEnd.
+        immu srExpr/sub
+            compilePatTree? /env
+                srValRef "__em3_se"
+                /elTy
+                /sp
+                /cur
+                /onFail.
+        immu srMatchArm/sArm
+            structNew srMatchArm:
+                variant: "some"
+                variantDc: option/dc:none
+                binding:
+                    option/srParam:some
+                        structNew srParam:
+                            ty: /elTy
+                            name: "__em3_se"
+                            span: zeroSrSpan
+                        }
+                body: /sub
+                commentsBefore: l/srComment: }
+                span: zeroSrSpan
+            }.
+        immu srMatchArm/nArm
+            structNew srMatchArm:
+                variant: "none"
+                variantDc: option/dc:none
+                binding: option/srParam:none
+                body: /onFail
+                commentsBefore: l/srComment: }
+                span: zeroSrSpan
+            }.
+        set /cur
+            srMatchE
+                srBinaryE u32:2563 /scrut /idxE
+                l/srMatchArm: /sArm /nArm }
+                l/srExpr: }.
+    match /restNm
+        case some s/rnm:
+            immu srExpr/endIdx
+                if eq /sufLen u64:0
+                    srUnaryE u32:2543 /scrut.
+                else
+                    srBinaryE u32:2519
+                        srUnaryE u32:2543 /scrut
+                        srU64E /sufLen.
+            immu srExpr/slE
+                srTernaryE u32:2564 /scrut srU64E /preLen } /endIdx.
+            immu srMatchArm/slSome
+                structNew srMatchArm:
+                    variant: "some"
+                    variantDc: option/dc:none
+                    binding:
+                        option/srParam:some
+                            structNew srParam:
+                                ty: /scrutTy
+                                name: /rnm
+                                span: zeroSrSpan
+                            }
+                    body: /cur
+                    commentsBefore: l/srComment: }
+                    span: zeroSrSpan
+                }.
+            immu srMatchArm/slNone
+                structNew srMatchArm:
+                    variant: "none"
+                    variantDc: option/dc:none
+                    binding: option/srParam:none
+                    body: /onFail
+                    commentsBefore: l/srComment: }
+                    span: zeroSrSpan
+                }.
+            set /cur
+                srMatchE /slE
+                    l/srMatchArm: /slSome /slNone }
+                    l/srExpr: }.
+        case none: nop.
+    let u64/pi /preLen.
+    while gt /pi u64:0
+        set /pi wrapSub /pi u64:1.
+        immu em3Pat/pp okOr? get /pre /pi } error:outOfBounds.
+        immu srExpr/sub
+            compilePatTree? /env
+                srValRef "__em3_pe"
+                /elTy
+                /pp
+                /cur
+                /onFail.
+        immu srMatchArm/sArm
+            structNew srMatchArm:
+                variant: "some"
+                variantDc: option/dc:none
+                binding:
+                    option/srParam:some
+                        structNew srParam:
+                            ty: /elTy
+                            name: "__em3_pe"
+                            span: zeroSrSpan
+                        }
+                body: /sub
+                commentsBefore: l/srComment: }
+                span: zeroSrSpan
+            }.
+        immu srMatchArm/nArm
+            structNew srMatchArm:
+                variant: "none"
+                variantDc: option/dc:none
+                binding: option/srParam:none
+                body: /onFail
+                commentsBefore: l/srComment: }
+                span: zeroSrSpan
+            }.
+        set /cur
+            srMatchE
+                srBinaryE u32:2563 /scrut srU64E /pi
+                l/srMatchArm: /sArm /nArm }
+                l/srExpr: }.
+    immu u64/minLen wrapAdd /preLen /sufLen.
+    immu u32/cmpOp if /hasRest u32:2540 u32:2535.
+    immu srExpr/lenCond
+        srBinaryE /cmpOp srUnaryE u32:2543 /scrut } srU64E /minLen.
+    result/srExpr:ok srIfE /lenCond /cur /onFail.
+
+: Compiles a general EM3 pattern (`em3Pat`) against `scrut` into a
+: fault-free StageR 3 decision tree branching to `onMatch` or
+: `onFail`.
+: @dc l8590110782
+pub v/result/srExpr/compilePatTree em3LowerEnv/env srExpr/scrut
+        srType/scrutTy em3Pat/pat srExpr/onMatch srExpr/onFail
+    match field /pat kind:
+        case wildcard: result/srExpr:ok /onMatch.
+        case binding em3PatBind/pb:
+            immu s/bn sFromDcs field /pb name:.
+            result/srExpr:ok
+                srBlockE
+                    l/srExpr:
+                        srImmuE /scrutTy /bn /scrut
+                        /onMatch
+                    }.
+        case boolLit b/bv:
+            result/srExpr:ok
+                srIfE
+                    srBinaryE u32:2535 /scrut srBoolE /bv
+                    /onMatch
+                    /onFail.
+        case intLit em3IntLit/il:
+            immu srExpr/lv lowerIntLit? /il option/em3Type:none.
+            immu srExpr/cond
+                if isSome narrowChkHelperForSrType /scrutTy
+                    srBinaryE u32:2535
+                        srUnwrapE /scrut
+                        srUnwrapE /lv.
+                else
+                    srBinaryE u32:2535 /scrut /lv.
+            result/srExpr:ok srIfE /cond /onMatch /onFail.
+        case strLit dcs/sv:
+            result/srExpr:ok
+                srIfE
+                    srBinaryE u32:2535 /scrut srStrE sFromDcs /sv
+                    /onMatch
+                    /onFail.
+        case dcsLit dcs/dv:
+            result/srExpr:ok
+                srIfE
+                    srBinaryE u32:2535
+                        /scrut
+                        srUnaryE u32:2612 srStrE sFromDcs /dv
+                    /onMatch
+                    /onFail.
+        case bytesLit l/u8/bs:
+            result/srExpr:ok
+                srIfE
+                    srBinaryE u32:2535 /scrut srBytesE /bs
+                    /onMatch
+                    /onFail.
+        case dcLit dc/d:
+            result/srExpr:ok
+                srIfE
+                    srBinaryE u32:2535 /scrut srDcE /d
+                    /onMatch
+                    /onFail.
+        case noneLit:
+            immu srMatchArm/nArm
+                structNew srMatchArm:
+                    variant: "none"
+                    variantDc: option/dc:none
+                    binding: option/srParam:none
+                    body: /onMatch
+                    commentsBefore: l/srComment: }
+                    span: zeroSrSpan
+                }.
+            result/srExpr:ok
+                srMatchE /scrut
+                    l/srMatchArm: /nArm }
+                    l/srExpr: /onFail }.
+        case tuplePats l/em3Pat/ps:
+            let srExpr/cur /onMatch.
+            let u64/i len /ps.
+            while gt /i u64:0
+                set /i wrapSub /i u64:1.
+                immu em3Pat/pi okOr? get /ps /i } error:outOfBounds.
+                immu srType/ti
+                    match get field /scrutTy args: } /i
+                        case some srType/t: /t.
+                        case none: mkPrimType srTypeKind:primVoid.
+                immu u32/idx conv? u32: /i.
+                set /cur
+                    compilePatTree? /env
+                        srPosFieldE /scrut /idx
+                        /ti
+                        /pi
+                        /cur
+                        /onFail.
+            result/srExpr:ok /cur.
+        case ctorPat em3CtorPatData/cd:
+            immu s/hn symToS field /cd headSym:.
+            match lookupType /env /hn
+                case some em3TypeEntry/te:
+                    if eq field /te kind: } u8:0
+                        let srExpr/cur /onMatch.
+                        let u64/fi len field /cd fields:.
+                        while gt /fi u64:0
+                            set /fi wrapSub /fi u64:1.
+                            immu em3PatField/pf
+                                okOr?
+                                    get field /cd fields: } /fi
+                                    error:outOfBounds.
+                            immu s/fnm structPatFieldName /te /pf /fi.
+                            immu srType/fty structPatFieldTy /te /fnm.
+                            set /cur
+                                compilePatTree? /env
+                                    srNamedFieldE /scrut /fnm
+                                    /fty
+                                    field /pf pat:
+                                    /cur
+                                    /onFail.
+                        return result/srExpr:ok /cur.
+                case none: nop.
+            immu s/vn ctorPatVarName /cd.
+            match get field /cd fields: } u64:0
+                case none:
+                    immu srMatchArm/vArm
+                        structNew srMatchArm:
+                            variant: /vn
+                            variantDc: option/dc:none
+                            binding: option/srParam:none
+                            body: /onMatch
+                            commentsBefore: l/srComment: }
+                            span: zeroSrSpan
+                        }.
+                    return
+                        result/srExpr:ok
+                            srMatchE /scrut
+                                l/srMatchArm: /vArm }
+                                l/srExpr: /onFail }.
+                case some em3PatField/pf0:
+                    immu srType/pty
+                        ctorPatPayloadTy /env /scrutTy /cd.
+                    immu srExpr/sub
+                        compilePatTree? /env
+                            srValRef "__em3_pv"
+                            /pty
+                            field /pf0 pat:
+                            /onMatch
+                            /onFail.
+                    immu srMatchArm/vArm
+                        structNew srMatchArm:
+                            variant: /vn
+                            variantDc: option/dc:none
+                            binding:
+                                option/srParam:some
+                                    structNew srParam:
+                                        ty: /pty
+                                        name: "__em3_pv"
+                                        span: zeroSrSpan
+                                    }
+                            body: /sub
+                            commentsBefore: l/srComment: }
+                            span: zeroSrSpan
+                        }.
+                    result/srExpr:ok
+                        srMatchE /scrut
+                            l/srMatchArm: /vArm }
+                            l/srExpr: /onFail }.
+        case seqPats l/em3SeqPatItem/items:
+            compileSeqPatTree /env
+                /scrut
+                /scrutTy
+                /items
+                /onMatch
+                /onFail.
+        else result/srExpr:ok /onMatch.

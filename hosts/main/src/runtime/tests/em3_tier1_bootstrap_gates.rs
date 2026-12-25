@@ -855,3 +855,193 @@ fn test_g8_type_inference_named_args_narrow_ints_and_cli_sig() -> Result<()> {
         Ok(())
     })
 }
+
+#[ctb_utilities::ctb_test]
+fn test_g8_helpers_errdefer_try_catch_and_multimodule() -> Result<()> {
+    let _serial_guard = GATE_TEST_LOCK
+        .lock()
+        .map_err(|e| anyhow::anyhow!("GATE_TEST_LOCK poisoned: {e}"))?;
+    ctb_wasm_substitutes::ensure_registered();
+
+    with_stager_host_bridge_forbidden_for_test(|| {
+        let pass1_dc = DcChar::from_long(PASS1_COMPILE_DCS_ID);
+        let f1685_dc = DcChar::from_format(1685);
+
+        // Exercises:
+        // - `try { ... } catch (error $e) { ... }` on both error and ok paths
+        // - Checked-overflow narrow-int `+?` (`100_i8 +? 50_i8` -> `error:overflow`)
+        // - `errdefer` cleanup on result-returning routine
+        // - `__em3_pow` (`2 ^ 3 == 8`) and `__em3_exact_div` (`10 / 2 == 5`)
+        let prog_em3 = concat!(
+            "@EM3Syntax(Strict 3.0)\n",
+            "ns app/em3_g8_try_math;\n",
+            "fn checkedAdd(i8 $a, i8 $b): result/<u8[], error> {\n",
+            "    errdefer { nop; };\n",
+            "    immu i8 $sum = $a +? $b;\n",
+            "    ok(b\"ok\");\n",
+            "}\n",
+            "fn mathCheck(): result/<u8[], error> {\n",
+            "    immu int $p = 2 ^? 3;\n",
+            "    immu int $q = 10 /? 2;\n",
+            "    if ($p == 8) {\n",
+            "        if ($q == 5) {\n",
+            "            return ok(b\":m85\");\n",
+            "        }\n",
+            "    }\n",
+            "    ok(b\":bad\");\n",
+            "}\n",
+            "pub fn step(u8[] $input): u8[] {\n",
+            "    let $out = $input;\n",
+            "    immu u8[] $c1 = try {\n",
+            "        checkedAdd(100_i8, 50_i8);\n",
+            "    } catch (error $e) {\n",
+            "        b\":ovf\";\n",
+            "    };\n",
+            "    immu u8[] $c2 = try {\n",
+            "        checkedAdd(10_i8, 20_i8);\n",
+            "    } catch (error $e) {\n",
+            "        b\":bad\";\n",
+            "    };\n",
+            "    immu u8[] $c3 = try {\n",
+            "        mathCheck();\n",
+            "    } catch (error $e) {\n",
+            "        b\":err\";\n",
+            "    };\n",
+            "    (&mut out).append($c1);\n",
+            "    (&mut out).append(b\":\");\n",
+            "    (&mut out).append($c2);\n",
+            "    (&mut out).append($c3);\n",
+            "    $out;\n",
+            "}\n",
+        );
+
+        let em3_toks = run_dcs_routine(pass1_dc, &chars_from_ascii(prog_em3))?;
+        let raw_toks: Vec<DcChar> = em3_toks.to_dc_string()?.chars().collect();
+        ensure!(
+            raw_toks.first().copied() == Some(DcChar::from_short(2243)),
+            "Gate G8: Pass 1 failed on try/catch/errdefer/math module"
+        );
+        let sr3_doc = run_dcs_routine(f1685_dc, &raw_toks)?;
+        let sr3_toks: Vec<DcChar> = sr3_doc.to_dc_string()?.chars().collect();
+        ensure!(
+            sr3_toks.first().copied() == Some(DcChar::from_short(2221)),
+            "Gate G8: f1685 failed on try/catch/errdefer/math module"
+        );
+        let prog_in = dcs_from_ascii("go");
+        let out_auto = compile_and_run_lowered_stager_tokens(
+            &sr3_toks,
+            &prog_in,
+            DcWasmExecutionBackend::Auto,
+        )?;
+        let out_tiny = compile_and_run_lowered_stager_tokens(
+            &sr3_toks,
+            &prog_in,
+            DcWasmExecutionBackend::ForceTinyWasm,
+        )?;
+        ensure!(
+            out_auto == dcs_from_ascii("go:ovf:ok:m85"),
+            "Gate G8: unexpected try/catch/math output: {out_auto:?}"
+        );
+        ensure!(
+            out_auto == out_tiny,
+            "Gate G10: Auto vs ForceTinyWasm diverged on try/catch/math program"
+        );
+
+        // Exercises multi-module `f1685` bundling: a pass-through StageR 3 module
+        // (`Dc 2221..2222`) prepended before an EM3 module (`Dc 2243..2244`).
+        let mut bundled = Vec::with_capacity(sr3_toks.len() + raw_toks.len());
+        bundled.extend_from_slice(&sr3_toks);
+        bundled.extend_from_slice(&raw_toks);
+        let bundled_out = run_dcs_routine(f1685_dc, &bundled)?;
+        let bundled_chars: Vec<DcChar> =
+            bundled_out.to_dc_string()?.chars().collect();
+        ensure!(
+            bundled_chars.len() == sr3_toks.len() * 2
+                && bundled_chars.starts_with(&sr3_toks)
+                && bundled_chars.ends_with(&sr3_toks),
+            "Gate G8: multi-module f1685 pass-through + EM3 lowering mismatch (got {} vs expected {})",
+            bundled_chars.len(),
+            sr3_toks.len() * 2
+        );
+
+        Ok(())
+    })
+}
+
+#[ctb_utilities::ctb_test]
+fn test_g8_deep_pattern_matching() -> Result<()> {
+    let _serial_guard = GATE_TEST_LOCK
+        .lock()
+        .map_err(|e| anyhow::anyhow!("GATE_TEST_LOCK poisoned: {e}"))?;
+    ctb_wasm_substitutes::ensure_registered();
+
+    with_stager_host_bridge_forbidden_for_test(|| {
+        let pass1_dc = DcChar::from_long(PASS1_COMPILE_DCS_ID);
+        let f1685_dc = DcChar::from_format(1685);
+
+        // Exercises:
+        // - Literal `match` arm (`eq 2_u32 => ...`)
+        // - Struct pattern destructuring (`Dc 2311..2312`) with guard (`if ($a == 1_u32)`)
+        // - Sequence pattern (`Dc 2313..2315`) with prefix literal + `...$rest`
+        let prog_em3 = concat!(
+            "@EM3Syntax(Strict 3.0)\n",
+            "ns app/em3_g8_match;\n",
+            "struct Pt {\n",
+            "    u32 x;\n",
+            "    u32 y;\n",
+            "}\n",
+            "pub fn step(u8[] $input): u8[] {\n",
+            "    immu Pt $p = Pt(x: 1_u32, y: 2_u32);\n",
+            "    immu u8[] $s1 = match ($p) {\n",
+            "        case Pt(x: 1_u32, y: $b) => match ($b) {\n",
+            "            eq 2_u32 => b\"pt:\";\n",
+            "            else => b\"no:\";\n",
+            "        };\n",
+            "        else => b\"bad:\";\n",
+            "    };\n",
+            "    immu u8[] $s2 = match ($input) {\n",
+            "        case [111_u8, ...$rest] => $rest;\n",
+            "        else => b\"?\";\n",
+            "    };\n",
+            "    let $out = $s1;\n",
+            "    (&mut out).append($s2);\n",
+            "    $out;\n",
+            "}\n",
+        );
+
+        let em3_toks = run_dcs_routine(pass1_dc, &chars_from_ascii(prog_em3))?;
+        let raw_toks: Vec<DcChar> = em3_toks.to_dc_string()?.chars().collect();
+        ensure!(
+            raw_toks.first().copied() == Some(DcChar::from_short(2243)),
+            "Gate G8: Pass 1 failed on deep pattern-matching module"
+        );
+        let sr3_doc = run_dcs_routine(f1685_dc, &raw_toks)?;
+        let sr3_toks: Vec<DcChar> = sr3_doc.to_dc_string()?.chars().collect();
+        ensure!(
+            sr3_toks.first().copied() == Some(DcChar::from_short(2221)),
+            "Gate G8: f1685 failed on deep pattern-matching module"
+        );
+        // Input "ok" = [111, 107] -> matches [111_u8, ...$rest] with $rest = "k" -> "pt:k"
+        let prog_in = dcs_from_ascii("ok");
+        let out_auto = compile_and_run_lowered_stager_tokens(
+            &sr3_toks,
+            &prog_in,
+            DcWasmExecutionBackend::Auto,
+        )?;
+        let out_tiny = compile_and_run_lowered_stager_tokens(
+            &sr3_toks,
+            &prog_in,
+            DcWasmExecutionBackend::ForceTinyWasm,
+        )?;
+        ensure!(
+            out_auto == dcs_from_ascii("pt:k"),
+            "Gate G8: unexpected deep pattern-matching output: {out_auto:?}"
+        );
+        ensure!(
+            out_auto == out_tiny,
+            "Gate G10: Auto vs ForceTinyWasm diverged on deep pattern-matching program"
+        );
+
+        Ok(())
+    })
+}
