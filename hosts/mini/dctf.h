@@ -92,5 +92,3 @@ struct dc_cb {
     int clen;
     int ccap;
 };
-
-cp_t *cp_at();

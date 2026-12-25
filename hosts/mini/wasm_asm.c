@@ -92,6 +92,7 @@ int len;
 int pos;
 int expected;
 {
+    cp_t *cp_at();
     int n;
     if (pos < 0 || pos >= len) return 0;
     return cp_is_short(cp_at(src, pos), &n) && n == expected;
@@ -107,6 +108,7 @@ cp_t *src;
 int len;
 int *pos;
 {
+    cp_t *cp_at();
     int p;
     int n;
     int dep;
@@ -159,6 +161,7 @@ cp_t *src;
 int len;
 int *pos;
 {
+    cp_t *cp_at();
     int p;
     int dep;
     int n;
@@ -246,6 +249,7 @@ int len;
 int *pos;
 char *out;
 {
+    cp_t *cp_at();
     int p;
     int dep;
     int n;
@@ -347,7 +351,7 @@ asm_sig_t *sig;
         }
     }
     if (m->am_ntyp >= m->am_ctyp) {
-        nc = m->am_ctyp ? (m->am_ctyp * 2) : 16;
+        nc = m->am_ctyp ? (((sizeof nc) < 4) ? (m->am_ctyp + 4) : (m->am_ctyp * 2)) : 4;
         nt = c_reallc(m->am_typ, m->am_ctyp * sizeof *nt, nc * sizeof *nt);
         if (!nt) return -1;
         m->am_typ = nt;
@@ -373,7 +377,7 @@ asm_glb_t *g;
     asm_glb_t *dst;
     if (wa_fglb(m, g->ag_name) >= 0) return -1;
     if (m->am_nglb >= m->am_cglb) {
-        nc = m->am_cglb ? (m->am_cglb * 2) : 16;
+        nc = m->am_cglb ? (((sizeof nc) < 4) ? (m->am_cglb + 4) : (m->am_cglb * 2)) : 4;
         ng = c_reallc(m->am_glb, m->am_cglb * sizeof *ng, nc * sizeof *ng);
         if (!ng) return -1;
         m->am_glb = ng;
@@ -402,7 +406,7 @@ int len;
     int nc;
     asm_dat_t *nd;
     if (m->am_ndat >= m->am_cdat) {
-        nc = m->am_cdat ? (m->am_cdat * 2) : 16;
+        nc = m->am_cdat ? (((sizeof nc) < 4) ? (m->am_cdat + 4) : (m->am_cdat * 2)) : 4;
         nd = c_reallc(m->am_dat, m->am_cdat * sizeof *nd, nc * sizeof *nd);
         if (!nd) return -1;
         m->am_dat = nd;
@@ -429,7 +433,7 @@ asm_fnc_t *f;
         if (c_scmp(m->am_fnc[i].af_name, f->af_name) == 0) return -1;
     }
     if (m->am_nfnc >= m->am_cfnc) {
-        nc = m->am_cfnc ? (m->am_cfnc * 2) : 16;
+        nc = m->am_cfnc ? (((sizeof nc) < 4) ? (m->am_cfnc + 4) : (m->am_cfnc * 2)) : 4;
         nf = c_reallc(m->am_fnc, m->am_cfnc * sizeof *nf, nc * sizeof *nf);
         if (!nf) return -1;
         m->am_fnc = nf;
@@ -706,6 +710,7 @@ int allow_els;
 bytebuf_t *code;
 {
     extern int wa_ridt();
+    cp_t *cp_at();
     int p;
     int n;
     int op;

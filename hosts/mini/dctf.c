@@ -382,8 +382,10 @@ int extra;
     if (need <= b->cap) return 0;
     ncap = b->cap ? b->cap : 64;
     while (ncap < need) {
-        if (ncap > 15000 && (sizeof ncap) < 4) {
-            ncap = need;
+        if ((sizeof ncap) < 4 && ncap >= 2048) {
+            if (need > 28000) return -1;
+            ncap = ncap + 1024;
+            if (ncap < need) ncap = need;
             break;
         }
         ncap = ncap * 2;

@@ -1,5 +1,5 @@
-#define WA_MSYM 128
-#define WA_MPAR 64
+#define WA_MSYM 64
+#define WA_MPAR 24
 #define WA_MRES 8
 #define asm_sig_t struct dc_asig
 #define asm_glb_t struct dc_aglb

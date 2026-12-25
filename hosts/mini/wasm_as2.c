@@ -78,6 +78,7 @@ int *pos;
 int *out_has;
 asm_sig_t *out_sig;
 {
+    cp_t *cp_at();
     int p;
     int n;
     char vt;
@@ -174,6 +175,7 @@ char *out_vt;
 asm_sig_t *out_sig;
 {
     char *c_mcpy();
+    cp_t *cp_at();
     int p;
     int n;
     int hsig;
@@ -315,6 +317,7 @@ char **out_bytes;
 int *out_len;
 {
     char *c_alloc();
+    cp_t *cp_at();
     int p;
     int neg;
     int plen;
@@ -404,6 +407,7 @@ asm_sig_t *ext_sig;
     char *c_mset();
     char *c_mcpy();
     char *c_reallc();
+    cp_t *cp_at();
     asm_fnc_t f;
     asm_sig_t inl_sig;
     asm_sig_t *use_sig;

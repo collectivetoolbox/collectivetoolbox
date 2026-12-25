@@ -21,6 +21,6 @@ mv a.out dc-wrun
 cc p_wxop.o wr_parse.o wr_stk.o wr_init.o wr_ckpt.o wr_mckp.o wr_xfc.o wr_simd.o wr_sim2.o vmem.o wr_num.o cmp_v5.o
 mv a.out dc-wxop
 cc -c p_sup.c p_sup2.c
-cc p_sup.o p_sup2.o dctf.o dctf_m.o wr_num.o cmp_v5.o
+cc -n p_sup.o p_sup2.o dctf.o dctf_m.o wr_num.o cmp_v5.o
 mv a.out dc-exec
 size dc-idx dc-qry dc-xwm dc-asm dc-wini dc-wrun dc-wxop dc-exec
