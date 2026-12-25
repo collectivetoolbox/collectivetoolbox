@@ -359,6 +359,58 @@ int vm_nid()
     return g_vmnid;
 }
 
+/*
+ * vm_dnid: allocate a cross-process collision-free on-disk arena ID using
+ * `<wdir>/v.seq` (probing `v<id>_0` so existing shards in `<wdir>` are never
+ * overwritten across cooperating `dc-idx` / `dc-wrun` processes).
+ */
+int vm_dnid()
+{
+    C_FILE *c_open();
+    char *dir;
+    char spth[160];
+    char pth0[160];
+    char b2[2];
+    C_FILE *fp;
+    int p;
+    int i;
+    int id;
+
+    dir = g_vmwdr[0] ? g_vmwdr : ".";
+    p = 0;
+    for (i = 0; dir[i] && p < 136; i++) spth[p++] = dir[i];
+    if (p > 0 && spth[p - 1] != '/') spth[p++] = '/';
+    spth[p++] = 'v'; spth[p++] = '.'; spth[p++] = 's';
+    spth[p++] = 'e'; spth[p++] = 'q'; spth[p] = '\0';
+
+    id = g_vmnid;
+    fp = c_open(spth, "rb");
+    if (fp) {
+        if (c_read(fp, b2, 2) == 2) {
+            i = (b2[0] & 0377) | ((b2[1] & 0377) << 8);
+            if (i > id && i < 30000) id = i;
+        }
+        c_close(fp);
+    }
+    for (;;) {
+        id = id + 1;
+        if (id <= 0 || id > 30000) id = 1;
+        vm_spth(id, 0, pth0);
+        fp = c_open(pth0, "rb");
+        if (!fp) break;
+        c_close(fp);
+    }
+    if (id > g_vmnid) g_vmnid = id;
+    b2[0] = id & 0377;
+    b2[1] = (id >> 8) & 0377;
+    fp = c_open(spth, "wb");
+    if (fp) {
+        c_write(fp, b2, 2);
+        c_close(fp);
+    }
+    return id;
+}
+
 /* vm_init: initialize an empty virtual byte arena `v`. */
 int vm_init(v)
 vmem_t *v;
@@ -472,6 +524,7 @@ vmem_t *v;
     old_ram = v->vm_ram;
     v->vm_ram = C_NULL;
     v->vm_pgd = 1;
+    v->vm_id = vm_dnid();
     v->vm_msh = -1;
 
     if (old_ram && !wn_eqz(v->vm_sz4, 4)) {

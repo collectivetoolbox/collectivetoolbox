@@ -128,9 +128,18 @@ char *out4;
     int bp;
     int bt;
 
+    if (wp_rdu8(r, &b) != 0) return -1;
+    if ((b & 0200) == 0) {
+        out4[0] = b;
+        out4[1] = 0;
+        out4[2] = 0;
+        out4[3] = 0;
+        return 0;
+    }
     wn_zero(tmp, 4);
-    shift = 0;
-    cnt = 0;
+    tmp[0] = b & 0177;
+    shift = 7;
+    cnt = 1;
     do {
         if (cnt >= 5) return -1;
         if (wp_rdu8(r, &b) != 0) return -1;
@@ -179,9 +188,19 @@ char *out4;
     int lo;
     int sbit;
 
+    if (wp_rdu8(r, &b) != 0) return -1;
+    if ((b & 0200) == 0) {
+        sbit = (b & 0100) ? 0377 : 0;
+        out4[0] = (b | (sbit & 0200)) & 0377;
+        out4[1] = sbit;
+        out4[2] = sbit;
+        out4[3] = sbit;
+        return 0;
+    }
     wn_zero(tmp, 4);
-    shift = 0;
-    cnt = 0;
+    tmp[0] = b & 0177;
+    shift = 7;
+    cnt = 1;
     do {
         if (cnt >= 5) return -1;
         if (wp_rdu8(r, &b) != 0) return -1;

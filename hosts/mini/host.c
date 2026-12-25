@@ -1,5 +1,8 @@
 #include "compat.h"
+#include "vmem.h"
 #include "dctf.h"
+#include "graph.h"
+#include "wasm_asm.h"
 #include "wr_be.h"
 #include "host.h"
 #define act_ctx_t struct dc_actx
@@ -23,111 +26,97 @@
  */
 
 /*
- * Dc document execution host built on the portable wr_be.h backend.
- * Pure pre-ANSI K&R C (compiles on both modern GCC and UNIX V4/V5 /bin/cc).
+ * host.c -- `Dc 1936 "Dc document execution kernel"` session runner and
+ * 32-byte linear-memory mailbox ABI driver (`wr_mrd` / `wr_mwr` / `wr_mgr4`).
  *
- * External symbol naming (7-char PDP-11 /bin/ld uniqueness):
- *   h_al8    - host_align8()
- *   h_r32    - host_read_le32()   (16-bit safe on PDP-11)
- *   h_w32    - host_write_le32()  (16-bit safe on PDP-11)
- *   h_wfbt   - host_write_file_bytes()
- *   h_prep   - host_prepare_reply()
- *   h_cyld   - host_capability_yield()
- *   hst_init - host_init()
- *   hst_free - host_free()
- *   h_rmod   - host_run_module()
- *   hst_rwb  - host_run_wasm_bytes()
- *   hst_rws  - host_run_wasm_source()
- *   hst_rdoc - host_run_document()
+ * Never dereferences raw linear-memory C pointers (`wr_mptr`), so identical
+ * execution runs over contiguous RAM and sharded `--ram-kb` disk paging.
  */
 
-/*
- * struct dc_actx (act_ctx_t):
- * Per-invocation frame pushed onto the global `g_hctx` chain while executing
- * a guest Wasm module, allowing the C yield callback `h_cyld` to locate the
- * active host state and guest instance.
- *   ax_host - owning execution host
- *   ax_mod  - loaded Wasm module being executed
- *   ax_inst - active Wasm instance
- *   ax_hidx - export index of `__heap_ptr` global (-1 if absent)
- *   ax_dend - initial linear-memory data end offset
- *   ax_lbl  - human-readable module label for diagnostics (e.g. "kernel-1936")
- *   ax_err  - set to 1 if a host yield callback encounters a fatal error
- *   ax_prev - saved outer context for nested module calls
- */
 struct dc_actx {
     dc_host_t *ax_host;
     wr_mod_t *ax_mod;
     wr_inst_t *ax_inst;
     int ax_hidx;
-    int ax_dend;
+    char ax_dn4[4];
     char *ax_lbl;
     int ax_err;
     struct dc_actx *ax_prev;
 };
 
-/* Currently executing module context (used by yield callback h_cyld). */
 act_ctx_t *g_hctx;
 
 extern int h_mfree();
 extern int h_sreq();
-extern int wa_asm();
-extern int grp_rsrc();
-extern int grp_xwm();
-extern int grp_gwm();
+extern int wn_zero();
+extern int wn_copy();
+extern int wn_u32i();
+extern int wn_fiti();
+extern int wn_cmpu();
+extern int wn_add();
 
-/* h_al8 (host_align8): round `x` up to the next 8-byte boundary. */
-int h_al8(x)
-int x;
+/* h_al84: round 32-bit `in4` up to the next 8-byte boundary in `out4`. */
+int h_al84(in4, out4)
+char *in4;
+char *out4;
 {
-    return (x + 7) & ~7;
+    char s4[4];
+    char tmp[4];
+    wn_u32i(s4, 7, 4);
+    wn_add(tmp, in4, s4, 4);
+    tmp[0] = (tmp[0] & 0370) & 0377;
+    return wn_copy(out4, tmp, 4);
 }
 
-/*
- * h_r32 (host_read_le32): read a little-endian integer from `p[0..3]`.
- * Uses low 16 bits on 16-bit PDP-11 `int` and full 32 bits on 32/64-bit hosts.
- */
-int h_r32(p)
-char *p;
+/* h_max4: if `cand4 > best4` (unsigned 32-bit), copy `cand4` into `best4`. */
+int h_max4(best4, cand4)
+char *best4;
+char *cand4;
 {
-    int sz;
-    int lo;
-    int hi;
-    lo = (p[0] & 0377) | ((p[1] & 0377) << 8);
-    sz = sizeof sz;
-    if (sz >= 4) {
-        hi = (p[2] & 0377) | ((p[3] & 0377) << 8);
-        return lo | (hi << 16);
-    }
-    return lo;
-}
-
-/*
- * h_w32 (host_write_le32): write non-negative integer `v` as a 4-byte
- * little-endian value at `p[0..3]`.
- */
-int h_w32(p, v)
-char *p;
-int v;
-{
-    int sz;
-    sz = sizeof sz;
-    p[0] = v & 0377;
-    p[1] = (v >> 8) & 0377;
-    if (sz >= 4) {
-        p[2] = (v >> 16) & 0377;
-        p[3] = (v >> 24) & 0377;
-    } else {
-        p[2] = 0;
-        p[3] = 0;
-    }
+    if (wn_cmpu(cand4, best4, 4) > 0) wn_copy(best4, cand4, 4);
     return 0;
 }
 
-/*
- * h_wfbt (host_write_file_bytes): write `data[0..len-1]` to `path` in binary
- * mode. Returns 0 on success, -1 on open/write failure.
- */
+/* h_sum4: `out4 = a4 + b4`, returning `-1` on 32-bit unsigned overflow. */
+int h_sum4(a4, b4, out4)
+char *a4;
+char *b4;
+char *out4;
+{
+    char a8[8];
+    char b8[8];
+    char s8[8];
+    wn_zero(a8, 8); wn_copy(a8, a4, 4);
+    wn_zero(b8, 8); wn_copy(b8, b4, 4);
+    wn_add(s8, a8, b8, 8);
+    if (s8[4] != 0 || s8[5] != 0 || s8[6] != 0 || s8[7] != 0) return -1;
+    wn_copy(out4, s8, 4);
+    return 0;
+}
+
+/* h_mslc: read validated slice `[ptr4 .. +len4)` from `inst` into `out_bb`. */
+int h_mslc(inst, ptr4, len4, out_bb)
+wr_inst_t *inst;
+char *ptr4;
+char *len4;
+bytebuf_t *out_bb;
+{
+    char msz4[4];
+    char end4[4];
+    int olen;
+    wr_msz4(inst, msz4);
+    if (h_sum4(ptr4, len4, end4) != 0 || wn_cmpu(end4, msz4, 4) > 0) {
+        return -1;
+    }
+    if (!wn_fiti(len4, &olen)) return -1;
+    if (olen == 0) return 0;
+    if (bb_reserve(out_bb, out_bb->len + olen) != 0) return -1;
+    if (wr_mrd(inst, ptr4, out_bb->data + out_bb->len, olen) != 0) return -1;
+    out_bb->len = out_bb->len + olen;
+    return 0;
+}
+
+/* h_wfbt: write `data[0..len-1]` to `path` in binary mode. */
 int h_wfbt(path, data, len)
 char *path;
 char *data;
@@ -146,106 +135,103 @@ int len;
 }
 
 /*
- * h_prep (host_prepare_reply): copy `reply[0..reply_len-1]` into guest linear
- * memory above the current data/in/out/heap high-water mark, update ABI slots
- * mem[0..3] (in_ptr), mem[4..7] (in_len), mem[12..15] (out_len = 0), and
- * advance `__heap_ptr`. Returns 0 on success, -1 if memory growth fails.
+ * h_prep: stage `reply[0..reply_len-1]` into guest linear memory above the
+ * active high-water mark, updating mailbox `mem[0..7]`, zeroing `mem[12..15]`,
+ * and advancing `__heap_ptr`.
  */
 int h_prep(ctx, reply, reply_len)
 act_ctx_t *ctx;
 char *reply;
 int reply_len;
 {
-    char *wr_mptr();
-    char *c_mcpy();
-    char *mem;     /* guest linear memory base pointer */
-    int in_ptr;    /* ABI input slice pointer at mem[0..3] */
-    int in_len;    /* ABI input slice length at mem[4..7] */
-    int out_ptr;   /* ABI output slice pointer at mem[8..11] */
-    int out_len;   /* ABI output slice length at mem[12..15] */
-    int cur_heap;  /* current __heap_ptr global value */
-    int base;      /* highest occupied byte offset in linear memory */
-    int new_ptr;   /* 8-byte aligned destination offset for reply */
+    char z4[4];
+    char o12[4];
+    char mb[16];
+    char base4[4];
+    char end4[4];
+    char heap4[4];
+    char nptr4[4];
+    char rlen4[4];
+    char pad8[4];
+    char tmp4[4];
+    char need4[4];
 
-    mem = wr_mptr(ctx->ax_inst);
-    in_ptr = h_r32(mem + 0);
-    in_len = h_r32(mem + 4);
-    out_ptr = h_r32(mem + 8);
-    out_len = h_r32(mem + 12);
-    cur_heap = wr_gget(ctx->ax_inst, ctx->ax_hidx);
+    wn_zero(z4, 4);
+    if (wr_mrd(ctx->ax_inst, z4, mb, 16) != 0) return -1;
 
-    base = WR_MEM_BASE;
-    if (ctx->ax_dend > base) base = ctx->ax_dend;
-    if (in_ptr + in_len > base) base = in_ptr + in_len;
-    if (out_ptr + out_len > base) base = out_ptr + out_len;
-    if (cur_heap > base) base = cur_heap;
-
-    new_ptr = h_al8(base);
-    if (wr_mgrow(ctx->ax_inst, new_ptr + reply_len + 8) != 0) {
-        return -1;
+    wn_u32i(base4, WR_MEM_BASE, 4);
+    h_max4(base4, ctx->ax_dn4);
+    if (h_sum4(mb + 0, mb + 4, end4) == 0) h_max4(base4, end4);
+    if (h_sum4(mb + 8, mb + 12, end4) == 0) h_max4(base4, end4);
+    if (ctx->ax_hidx >= 0) {
+        wr_gg32(ctx->ax_inst, ctx->ax_hidx, heap4);
+        h_max4(base4, heap4);
     }
-    mem = wr_mptr(ctx->ax_inst);
-    if (reply_len > 0) {
-        c_mcpy(mem + new_ptr, reply, reply_len);
+
+    h_al84(base4, nptr4);
+    wn_u32i(rlen4, reply_len, 4);
+    wn_u32i(pad8, 8, 4);
+    if (h_sum4(nptr4, rlen4, tmp4) != 0 ||
+        h_sum4(tmp4, pad8, need4) != 0) return -1;
+    if (wr_mgr4(ctx->ax_inst, need4) != 0) return -1;
+
+    if (reply_len > 0 &&
+        wr_mwr(ctx->ax_inst, nptr4, reply, reply_len) != 0) return -1;
+
+    wn_copy(mb + 0, nptr4, 4);
+    wn_copy(mb + 4, rlen4, 4);
+    if (wr_mwr(ctx->ax_inst, z4, mb, 8) != 0) return -1;
+    wn_u32i(o12, 12, 4);
+    if (wr_mwr(ctx->ax_inst, o12, z4, 4) != 0) return -1;
+
+    if (ctx->ax_hidx >= 0) {
+        h_al84(tmp4, heap4);
+        wr_gs32(ctx->ax_inst, ctx->ax_hidx, heap4);
     }
-    h_w32(mem + 0, new_ptr);
-    h_w32(mem + 4, reply_len);
-    h_w32(mem + 12, 0);
-    wr_gset(ctx->ax_inst, ctx->ax_hidx, h_al8(new_ptr + reply_len));
     return 0;
 }
 
-/*
- * h_cyld (host_capability_yield):
- * Backend callback wired to guest import `env.__ctb_capability_yield`.
- * Reads the request slice at ABI mem[8..15], dispatches it via h_sreq(),
- * and writes the reply back into guest linear memory via h_prep().
- * Sets `ctx->ax_err = 1` on any error.
- */
+/* h_cyld: in-process callback bound to `env.__ctb_capability_yield`. */
 int h_cyld(in)
 wr_inst_t *in;
 {
-    char *wr_mptr();
-    act_ctx_t *ctx;  /* active host execution context from g_hctx */
-    char *mem;       /* guest linear memory base pointer */
-    int out_ptr;     /* guest request slice offset at mem[8..11] */
-    int out_len;     /* guest request slice length at mem[12..15] */
-    bytebuf_t reply; /* encoded host reply bytes */
+    act_ctx_t *ctx;
+    char o8[4];
+    char one4[4];
+    char mb8[8];
+    bytebuf_t req;
+    bytebuf_t reply;
 
     ctx = g_hctx;
     if (!ctx) return 0;
 
-    ctx->ax_host->h_tyld++;
-    mem = wr_mptr(ctx->ax_inst);
-    out_ptr = h_r32(mem + 8);
-    out_len = h_r32(mem + 12);
+    wn_u32i(one4, 1, 4);
+    wn_add(ctx->ax_host->h_tyld4, ctx->ax_host->h_tyld4, one4, 4);
 
-    if (out_ptr + out_len > wr_msiz(ctx->ax_inst)) {
+    wn_u32i(o8, 8, 4);
+    if (wr_mrd(ctx->ax_inst, o8, mb8, 8) != 0) {
+        ctx->ax_err = 1;
+        return 0;
+    }
+    bb_init(&req);
+    if (h_mslc(ctx->ax_inst, mb8 + 0, mb8 + 4, &req) != 0) {
         c_eputs("host error: yield output out of bounds\n");
+        bb_free(&req);
         ctx->ax_err = 1;
         return 0;
     }
 
     bb_init(&reply);
-    if (h_sreq(ctx->ax_host, mem + out_ptr, out_len, &reply) != 0) {
+    if (h_sreq(ctx->ax_host, req.data, req.len, &reply) != 0 ||
+        h_prep(ctx, reply.data, reply.len) != 0) {
         ctx->ax_err = 1;
-        bb_free(&reply);
-        return 0;
     }
-    if (h_prep(ctx, reply.data, reply.len) != 0) {
-        ctx->ax_err = 1;
-        bb_free(&reply);
-        return 0;
-    }
+    bb_free(&req);
     bb_free(&reply);
     return 0;
 }
 
-/*
- * hst_init (host_init):
- * Zero-initialize `h`, attach opaque graph pointer `g`, and set defaults
- * (max recursion depth 16, max steps per module 100000).
- */
+/* hst_init: zero-initialize `h` with default depth 16 and 32-bit `100,000` steps. */
 int hst_init(h, g)
 dc_host_t *h;
 char *g;
@@ -254,17 +240,17 @@ char *g;
     c_mset(h, 0, sizeof *h);
     h->h_grp = g;
     h->h_mdep = 16;
-    h->h_mstp = 100000;
+    /* 100,000 = 0x000186A0 -> LE bytes [0240, 0206, 0001, 0000] */
+    h->h_mstp4[0] = 0240;
+    h->h_mstp4[1] = 0206;
+    h->h_mstp4[2] = 1;
+    h->h_mstp4[3] = 0;
     bb_init(&h->h_dans);
     bb_init(&h->h_aqwasm);
     return 0;
 }
 
-/*
- * hst_free (host_free):
- * Release memoization table entries, byte buffers, and cached active-query
- * Wasm module owned by `h`.
- */
+/* hst_free: release memoization entries, byte buffers, and cached `h_aqmod`. */
 int hst_free(h)
 dc_host_t *h;
 {
@@ -278,44 +264,42 @@ dc_host_t *h;
     return 0;
 }
 
-/*
- * h_rmod (host_run_module):
- * Instantiate loaded Wasm module `mod`, populate the ABI header at mem[0..31]
- * (in_ptr, in_len, out_ptr, out_len, watermark codepoint), and drive exported
- * `step()` until it returns 0 (done), handling 1 (flush chunk) and 2 (host
- * capability request via h_sreq/h_prep). Writes collected output to `out_bytes`.
- * Returns 0 on success, -1 on trap/depth/bounds/step-limit error.
- */
-int h_rmod(h, label, mod, data_end, in_bytes, in_len, out_bytes)
+/* h_rmod: instantiate `mod`, stage mailbox `mem[0..31]`, and drive `step()`. */
+int h_rmod(h, label, mod, dend4, in_bytes, in_len, out_bytes)
 dc_host_t *h;
 char *label;
 wr_mod_t *mod;
-int data_end;
+char *dend4;
 char *in_bytes;
 int in_len;
 bytebuf_t *out_bytes;
 {
     wr_inst_t *wr_inew();
-    char *wr_mptr();
     char *c_mcpy();
-    cp_t wm_cp;      /* graph watermark codepoint copied to mem[16..31] */
-    wr_inst_t *inst; /* live Wasm instance */
-    char *mem;       /* guest linear memory base pointer */
-    int step_fn;     /* export index of `step()` function */
-    int heap_idx;    /* export index of `__heap_ptr` global (-1 if absent) */
-    int in_ptr;      /* aligned offset where in_bytes are staged */
-    int out_ptr;     /* aligned offset reserved for guest output */
-    int reserve;     /* extra headroom bytes reserved past out_ptr */
-    int base;        /* high-water mark before placing in_bytes */
-    int hp;          /* initial __heap_ptr value read from module */
-    int steps;       /* step() iteration counter */
-    int rc;          /* return code (0 = ok, -1 = error) */
-    int sret;        /* return value from step(): 0=done, 1=flush, 2=request */
-    int cur_op;      /* current out_ptr read back from mem[8..11] */
-    int cur_ol;      /* current out_len read back from mem[12..15] */
-    act_ctx_t ctx;   /* activation context pushed onto g_hctx */
-    act_ctx_t *saved;/* previous g_hctx restored on exit */
-    bytebuf_t reply; /* encoded reply for step() == 2 request */
+    cp_t wm_cp;
+    wr_inst_t *inst;
+    int step_fn;
+    int heap_idx;
+    int rc;
+    int sret;
+    char z4[4];
+    char o8[4];
+    char o12[4];
+    char one4[4];
+    char base4[4];
+    char hp4[4];
+    char iptr4[4];
+    char ilen4[4];
+    char optr4[4];
+    char resv4[4];
+    char end4[4];
+    char stp4[4];
+    char mb[32];
+    char mb8[8];
+    act_ctx_t ctx;
+    act_ctx_t *saved;
+    bytebuf_t req;
+    bytebuf_t reply;
 
     if (h->h_depth >= h->h_mdep) {
         c_eputs("host error: max execution depth exceeded\n");
@@ -324,9 +308,7 @@ bytebuf_t *out_bytes;
 
     inst = wr_inew();
     if (!inst) return -1;
-
     wr_ayld(inst, h_cyld);
-
     if (wr_init(inst, mod) != 0) {
         c_eputs("host error: wr_init failed for ");
         c_eputs(label);
@@ -343,45 +325,61 @@ bytebuf_t *out_bytes;
         wr_idel(inst);
         return -1;
     }
-
     heap_idx = wr_fexp(mod, "__heap_ptr", WR_KGLOB);
 
-    base = WR_MEM_BASE;
-    if (data_end > base) base = data_end;
+    wn_u32i(base4, WR_MEM_BASE, 4);
+    if (dend4) h_max4(base4, dend4);
     if (heap_idx >= 0) {
-        hp = wr_gget(inst, heap_idx);
-        if (hp > base) base = hp;
+        wr_gg32(inst, heap_idx, hp4);
+        h_max4(base4, hp4);
     }
-    in_ptr = h_al8(base);
-    out_ptr = h_al8(in_ptr + in_len);
-    reserve = in_len * 2;
-    if (reserve < 1024) reserve = 1024;
 
-    if (wr_mgrow(inst, out_ptr + reserve) != 0) {
+    h_al84(base4, iptr4);
+    wn_u32i(ilen4, in_len, 4);
+    if (h_sum4(iptr4, ilen4, end4) != 0) {
         wr_ifree(inst);
         wr_idel(inst);
         return -1;
     }
-    mem = wr_mptr(inst);
-    if (in_len > 0) {
-        c_mcpy(mem + in_ptr, in_bytes, in_len);
+    h_al84(end4, optr4);
+    wn_u32i(resv4, (in_len > 512) ? in_len : 1024, 4);
+    h_sum4(resv4, ilen4, resv4);
+    if (h_sum4(optr4, resv4, end4) != 0 || wr_mgr4(inst, end4) != 0) {
+        wr_ifree(inst);
+        wr_idel(inst);
+        return -1;
     }
-    h_w32(mem + 0, in_ptr);
-    h_w32(mem + 4, in_len);
-    h_w32(mem + 8, out_ptr);
-    h_w32(mem + 12, 0);
-    grp_gwm(h->h_grp, &wm_cp);
-    c_mcpy(mem + 16, wm_cp.b, 16);
 
-    if (heap_idx >= 0) {
-        wr_gset(inst, heap_idx, out_ptr + reserve);
+    if (in_len > 0 && wr_mwr(inst, iptr4, in_bytes, in_len) != 0) {
+        wr_ifree(inst);
+        wr_idel(inst);
+        return -1;
     }
+
+    wn_zero(z4, 4);
+    wn_copy(mb + 0, iptr4, 4);
+    wn_copy(mb + 4, ilen4, 4);
+    wn_copy(mb + 8, optr4, 4);
+    wn_zero(mb + 12, 4);
+    if (h->h_hpin) {
+        c_mcpy(mb + 16, h->h_pin.b, 16);
+    } else {
+        grp_gwm(h->h_grp, &wm_cp);
+        c_mcpy(mb + 16, wm_cp.b, 16);
+    }
+    if (wr_mwr(inst, z4, mb, 32) != 0) {
+        wr_ifree(inst);
+        wr_idel(inst);
+        return -1;
+    }
+    if (heap_idx >= 0) wr_gs32(inst, heap_idx, end4);
 
     ctx.ax_host = h;
     ctx.ax_mod = mod;
     ctx.ax_inst = inst;
     ctx.ax_hidx = heap_idx;
-    ctx.ax_dend = data_end;
+    if (dend4) wn_copy(ctx.ax_dn4, dend4, 4);
+    else wn_u32i(ctx.ax_dn4, WR_MEM_BASE, 4);
     ctx.ax_lbl = label;
     ctx.ax_err = 0;
     ctx.ax_prev = g_hctx;
@@ -391,36 +389,51 @@ bytebuf_t *out_bytes;
 
     bb_clear(out_bytes);
     rc = 0;
-    for (steps = 0; steps < h->h_mstp; steps++) {
+    wn_zero(stp4, 4);
+    wn_u32i(one4, 1, 4);
+    wn_u32i(o8, 8, 4);
+    wn_u32i(o12, 12, 4);
+
+    while (wn_cmpu(stp4, h->h_mstp4, 4) < 0) {
         sret = 0;
         if (wr_call(inst, step_fn, &sret) != 0 || ctx.ax_err) {
-            c_eputs("host error: trap in step()\n");
+            c_eputs("host error: trap in step() for ");
+            c_eputs(label);
+            c_eputs("\n");
             rc = -1;
             break;
         }
-        h->h_tstep++;
-        mem = wr_mptr(inst);
-        cur_op = h_r32(mem + 8);
-        cur_ol = h_r32(mem + 12);
-        if (cur_op + cur_ol > wr_msiz(inst)) {
-            c_eputs("host error: output slice out of bounds\n");
+        wn_add(stp4, stp4, one4, 4);
+        wn_add(h->h_tstp4, h->h_tstp4, one4, 4);
+        if (wr_mrd(inst, o8, mb8, 8) != 0) {
             rc = -1;
             break;
         }
         if (sret == 0) {
-            if (cur_ol > 0) bb_app(out_bytes, mem + cur_op, cur_ol);
+            if (h_mslc(inst, mb8 + 0, mb8 + 4, out_bytes) != 0) {
+                c_eputs("host error: output slice out of bounds\n");
+                rc = -1;
+            }
             break;
         } else if (sret == 1) {
-            if (cur_ol > 0) bb_app(out_bytes, mem + cur_op, cur_ol);
-            h_w32(mem + 12, 0);
+            if (h_mslc(inst, mb8 + 0, mb8 + 4, out_bytes) != 0 ||
+                wr_mwr(inst, o12, z4, 4) != 0) {
+                c_eputs("host error: flush slice out of bounds\n");
+                rc = -1;
+                break;
+            }
         } else if (sret == 2) {
+            bb_init(&req);
             bb_init(&reply);
-            if (h_sreq(h, mem + cur_op, cur_ol, &reply) != 0 ||
+            if (h_mslc(inst, mb8 + 0, mb8 + 4, &req) != 0 ||
+                h_sreq(h, req.data, req.len, &reply) != 0 ||
                 h_prep(&ctx, reply.data, reply.len) != 0) {
+                bb_free(&req);
                 bb_free(&reply);
                 rc = -1;
                 break;
             }
+            bb_free(&req);
             bb_free(&reply);
         } else {
             c_eputs("host error: unexpected step() return value\n");
@@ -428,7 +441,7 @@ bytebuf_t *out_bytes;
             break;
         }
     }
-    if (steps >= h->h_mstp) {
+    if (rc == 0 && wn_cmpu(stp4, h->h_mstp4, 4) >= 0) {
         c_eputs("host error: max steps exceeded\n");
         rc = -1;
     }
@@ -440,17 +453,13 @@ bytebuf_t *out_bytes;
     return rc;
 }
 
-/*
- * hst_rwb (host_run_wasm_bytes):
- * Load binary Wasm buffer `wasm_bytes[0..wasm_len-1]` into a temporary
- * wr_mod_t, execute it via h_rmod(), and free the module.
- */
-int hst_rwb(h, label, wasm_bytes, wasm_len, data_end, in_bytes, in_len, out_bytes)
+/* hst_rwb: load binary `.wasm` bytes into a temporary `wr_mod_t` and execute. */
+int hst_rwb(h, label, wasm_bytes, wasm_len, dend4, in_bytes, in_len, out_bytes)
 dc_host_t *h;
 char *label;
 char *wasm_bytes;
 int wasm_len;
-int data_end;
+char *dend4;
 char *in_bytes;
 int in_len;
 bytebuf_t *out_bytes;
@@ -467,17 +476,12 @@ bytebuf_t *out_bytes;
         wr_mdel(mod);
         return -1;
     }
-    rc = h_rmod(h, label, mod, data_end, in_bytes, in_len, out_bytes);
+    rc = h_rmod(h, label, mod, dend4, in_bytes, in_len, out_bytes);
     wr_mdel(mod);
     return rc;
 }
 
-/*
- * hst_rws (host_run_wasm_source):
- * Assemble Dc Wasm source codepoints `src[0..src_len-1]` with wa_asm(),
- * optionally dump the binary if `--dump-kernel` / `--dump-doc` is set, and
- * execute the assembled module via hst_rwb().
- */
+/* hst_rws: assemble Dc-WASM tokens via `wa_asmg` and execute via `hst_rwb`. */
 int hst_rws(h, label, src, src_len, in_bytes, in_len, out_bytes)
 dc_host_t *h;
 char *label;
@@ -487,39 +491,37 @@ char *in_bytes;
 int in_len;
 bytebuf_t *out_bytes;
 {
-    bytebuf_t wasm; /* assembled binary Wasm output */
-    int has_yield;  /* set by wa_asm if module imports yield */
-    int data_end;   /* initial linear-memory data end offset */
-    int rc;         /* return code (0 = ok, -1 = error) */
+    bytebuf_t wasm;
+    int has_yield;
+    char dend4[4];
+    int rc;
 
     bb_init(&wasm);
     has_yield = 0;
-    data_end = 32;
+    wn_u32i(dend4, 32, 4);
 
-    if (wa_asm(src, src_len, &wasm, &has_yield, &data_end, h->h_verb) != 0) {
+    if (wa_asmg(h->h_grp, h->h_hpin ? &h->h_pin : C_NULL,
+                src, src_len, &wasm, &has_yield, dend4, h->h_verb) != 0) {
         c_eputs("host error: failed to assemble module\n");
         bb_free(&wasm);
         return -1;
     }
-
     if (h->h_dkern && c_scmp(label, "kernel-1936") == 0) {
         h_wfbt(h->h_dkern, wasm.data, wasm.len);
     }
     if (h->h_ddoc && c_scmp(label, "document") == 0) {
         h_wfbt(h->h_ddoc, wasm.data, wasm.len);
     }
-
-    rc = hst_rwb(h, label, wasm.data, wasm.len, data_end, in_bytes, in_len, out_bytes);
+    rc = hst_rwb(h, label, wasm.data, wasm.len, dend4,
+                 in_bytes, in_len, out_bytes);
     bb_free(&wasm);
     return rc;
 }
 
 /*
- * hst_rdoc (host_run_document):
- * Top-level document runner: resolves and expands Dc 1936 (execution kernel),
- * runs it on `doc_bytes[0..doc_len-1]` to obtain the document's Dc Wasm
- * source, decodes that DcTF output, and runs it on `din[0..din_len-1]` into
- * `doc_output`. Returns 0 on success, -1 on error.
+ * hst_rdoc: compile `doc_bytes[0..doc_len-1]` via `Dc 1936 "Dc document
+ * execution kernel"` and run the compiled Dc-WASM program on `din[0..din_len-1]`
+ * (or pass through direct `Dc 552` / `Dc 1968` / `Dc 1943` kernel envelopes).
  */
 int hst_rdoc(h, doc_bytes, doc_len, din, din_len, doc_output)
 dc_host_t *h;
@@ -529,12 +531,21 @@ char *din;
 int din_len;
 bytebuf_t *doc_output;
 {
-    cp_t kernel_val;     /* resolved graph node ID for Dc 1936 kernel */
-    cp_t k1936;          /* short codepoint Dc 1936 */
-    cpbuf_t kernel_src;  /* expanded Dc Wasm source for kernel 1936 */
-    bytebuf_t kernel_out;/* raw DcTF bytes emitted by kernel 1936 */
-    cpbuf_t doc_wasm_src;/* decoded Dc Wasm source for the target document */
-    int rc;              /* return code (0 = ok, -1 = error) */
+    cp_t kernel_val;
+    cp_t k1936;
+    cp_t c0;
+    cp_t dpin;
+    cp_t wm_cp;
+    cp_t saved_pin;
+    cpbuf_t kernel_src;
+    bytebuf_t kernel_out;
+    cpbuf_t doc_wasm_src;
+    int has_dpin;
+    int saved_hp;
+    int sk;
+    int p0;
+    int sn;
+    int rc;
 
     cb_init(&kernel_src);
     bb_init(&kernel_out);
@@ -556,9 +567,22 @@ bytebuf_t *doc_output;
         return -1;
     }
 
+    sk = dm_skhd(doc_bytes, doc_len);
+    has_dpin = hst_dpn(doc_bytes + sk, doc_len - sk, &dpin);
+    if (has_dpin) {
+        grp_gwm(h->h_grp, &wm_cp);
+        if (!cp_is_zero(&wm_cp) && cp_cmp(&dpin, &wm_cp) > 0) {
+            c_eputs("host error: document pin exceeds graph snapshot\n");
+            cb_free(&kernel_src);
+            bb_free(&kernel_out);
+            cb_free(&doc_wasm_src);
+            return -1;
+        }
+    }
+
     rc = hst_rws(h, "kernel-1936",
                  kernel_src.cdata, kernel_src.clen,
-                 doc_bytes, doc_len,
+                 doc_bytes + sk, doc_len - sk,
                  &kernel_out);
     if (rc != 0) {
         cb_free(&kernel_src);
@@ -567,18 +591,43 @@ bytebuf_t *doc_output;
         return -1;
     }
 
-    if (dt_deca(kernel_out.data, kernel_out.len, &doc_wasm_src) != 0) {
-        c_eputs("host error: kernel output is not valid DcTF\n");
+    p0 = dm_skhd(kernel_out.data, kernel_out.len);
+    if (p0 < kernel_out.len &&
+        dt_dec1(kernel_out.data, kernel_out.len, &p0, &c0) == 0 &&
+        cp_is_short(&c0, &sn) &&
+        (sn == 552 || sn == 1968 || sn == 1943)) {
+        bb_clear(doc_output);
+        rc = bb_app(doc_output, kernel_out.data, kernel_out.len);
+        cb_free(&kernel_src);
+        bb_free(&kernel_out);
+        cb_free(&doc_wasm_src);
+        return rc;
+    }
+
+    if (!has_dpin) {
+        has_dpin = hst_dpn(kernel_out.data, kernel_out.len, &dpin);
+    }
+
+    if (dm_deca(kernel_out.data, kernel_out.len, &doc_wasm_src) != 0) {
+        c_eputs("host error: kernel output is not valid DcMixed3/DcTF\n");
         cb_free(&kernel_src);
         bb_free(&kernel_out);
         cb_free(&doc_wasm_src);
         return -1;
     }
 
+    saved_hp = h->h_hpin;
+    cp_copy(&saved_pin, &h->h_pin);
+    if (has_dpin) {
+        h->h_hpin = 1;
+        cp_copy(&h->h_pin, &dpin);
+    }
     rc = hst_rws(h, "document",
                  doc_wasm_src.cdata, doc_wasm_src.clen,
                  din, din_len,
                  doc_output);
+    h->h_hpin = saved_hp;
+    cp_copy(&h->h_pin, &saved_pin);
 
     cb_free(&kernel_src);
     bb_free(&kernel_out);

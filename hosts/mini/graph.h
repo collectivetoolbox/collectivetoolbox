@@ -164,6 +164,7 @@ extern int grp_free();
 extern int grp_gwm();
 extern int grp_load();
 extern int grp_ldps();
+extern int grp_llst();
 extern int grp_done();
 extern int grp_save();
 extern int grp_open();

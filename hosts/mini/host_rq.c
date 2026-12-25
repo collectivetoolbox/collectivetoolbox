@@ -1,5 +1,8 @@
 #include "compat.h"
+#include "vmem.h"
 #include "dctf.h"
+#include "graph.h"
+#include "wasm_asm.h"
 #include "wr_be.h"
 #include "host.h"
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
@@ -22,64 +25,310 @@
  */
 
 /*
- * host_rq.c -- Guest capability/service request dispatcher (split out from
- * host.c so each translation unit stays within UNIX V4/V5 /lib/c0's symbol
- * table capacity).
+ * host_rq.c -- Guest capability/service request dispatcher (`h_sreq`).
  *
- * External symbol naming (7-char PDP-11 /bin/ld uniqueness):
- *   h_iserr  - host_is_error_frame()
- *   h_sreq   - host_service_request()
- *   h_rmod   - host_run_module()         (host.c)
- *   h_mlook  - host_memo_lookup()        (host_aq.c)
- *   h_mins   - host_memo_insert()        (host_aq.c)
- *   hst_eaq  - host_ensure_active_query()(host_aq.c)
- *   hst_rwb  - host_run_wasm_bytes()     (host.c)
- *   wa_asm   - wasm_assemble()           (wasm_asm.c)
- *   grp_qry  - graph_query()             (graph.c)
- *   grp_xws  - graph_expand_wasm_source()(graph.c)
+ * Handles:
+ *   - Monotonic `Dc 1938 "Resolve to pin"` (`Dc 1965..1966` and legacy `Dc 641`)
+ *     scoping across all inner capabilities.
+ *   - `Dc 1961 "Direct raw query of System block of global graph"` via `grp_qbyt`.
+ *   - `Dc 1940 "Execute pure WASM program"` preserving embedded `DcMixed3`
+ *     binary frames at `1.0x` size (`dm_uwst` / `dm_wrst`) and propagating
+ *     the active `Dc 1938` pin into `wa_asmg` and child execution.
+ *   - `Dc 1939 "Minimal query of system graph"` via bootstrapped active-query
+ *     Wasm module (pin-keyed memoization).
+ *   - `--interactive` stdin hex prompt (`c_getc()`) and `--answer-hex` fallback,
+ *     structured cleanly so future host capabilities (`Dc 2616`, replay logs)
+ *     plug into `h_sreq` without restructuring.
  */
+
 extern int h_rmod();
 extern int h_mlook();
 extern int h_mins();
-extern int wa_asm();
-extern int grp_qry();
-extern int grp_xws();
+extern int wn_u32i();
+
+/* h_iprm: prompt on stderr and read hex reply line from stdin via `c_getc()`. */
+int h_iprm(req_bytes, req_len, reply_bytes)
+char *req_bytes;
+int req_len;
+bytebuf_t *reply_bytes;
+{
+    char *hd;
+    int i;
+    int b;
+    int ch;
+    int hi;
+    int d;
+    int saw_hex;
+
+    hd = "0123456789abcdef";
+    c_eputs("[interactive] request hex: ");
+    for (i = 0; i < req_len; i++) {
+        b = req_bytes[i] & 0377;
+        c_eputch(hd[(b >> 4) & 15]);
+        c_eputch(hd[b & 15]);
+    }
+    c_eputs("\n[interactive] enter reply hex (or empty line for built-in): ");
+
+    bb_clear(reply_bytes);
+    hi = -1;
+    saw_hex = 0;
+    for (;;) {
+        ch = c_getc();
+        if (ch < 0 || ch == '\n') break;
+        if (ch == ' ' || ch == '\t' || ch == '\r') continue;
+        if (ch >= '0' && ch <= '9') d = ch - '0';
+        else if (ch >= 'a' && ch <= 'f') d = 10 + (ch - 'a');
+        else if (ch >= 'A' && ch <= 'F') d = 10 + (ch - 'A');
+        else return -1;
+        saw_hex = 1;
+        if (hi < 0) {
+            hi = d;
+        } else {
+            if (bb_push(reply_bytes, ((hi << 4) | d) & 0377) != 0) return -1;
+            hi = -1;
+        }
+    }
+    if (hi >= 0) return -1;
+    return saw_hex ? 1 : 0;
+}
 
 /*
- * h_iserr (host_is_error_frame):
- * Returns 1 if the decoded codepoint sequence `cps[0..len-1]` is wrapped in
- * an error frame (Dc 552 "Begin error" .. Dc 553 "End error"), else 0.
+ * h_spwm: locate the end byte offset in `buf[p0..len-1]` of the Dc-WASM
+ * program argument (`1927 .. 1928` or `260 262 280 .. 261`) to `Dc 1940`,
+ * skipping `Dc 255`/`Dc 2239` quotes, comments, and `DcMixed3` binary frames!
  */
-int h_iserr(cps, len)
-cp_t *cps;
+int h_spwm(buf, len, p0, out_mend)
+char *buf;
 int len;
+int p0;
+int *out_mend;
 {
-    int a; /* first codepoint's short Dc number */
-    int b; /* last codepoint's short Dc number */
-    if (len >= 2 && cp_is_short(&cps[0], &a) && a == 552 &&
-        cp_is_short(&cps[len - 1], &b) && b == 553) {
+    int p;
+    int sn;
+    int opener;
+    int closer;
+    int dep;
+    int ccls;
+    int bdep;
+    int r;
+    int flen;
+    cp_t c;
+
+    p = p0;
+    /* Skip any optional leading `Dc 1965..1966` or `Dc 641` pin on the Wasm doc */
+    if (dt_dec1(buf, len, &p, &c) != 0) return -1;
+    if (cp_is_short(&c, &sn) && sn == 1965) {
+        for (;;) {
+            if (dt_dec1(buf, len, &p, &c) != 0) return -1;
+            if (cp_is_short(&c, &sn) && (sn == 255 || sn == 2239)) {
+                if (dt_dec1(buf, len, &p, &c) != 0) return -1;
+                continue;
+            }
+            if (cp_is_short(&c, &sn) && sn == 1966) break;
+        }
+        if (dt_dec1(buf, len, &p, &c) != 0) return -1;
+    } else if (cp_is_short(&c, &sn) && sn == 641) {
+        if (dt_dec1(buf, len, &p, &c) != 0) return -1;
+        if (cp_is_short(&c, &sn) && (sn == 255 || sn == 2239)) {
+            if (dt_dec1(buf, len, &p, &c) != 0) return -1;
+        }
+        if (dt_dec1(buf, len, &p, &c) != 0) return -1;
+    }
+
+    /* Skip leading comments before `1927` or `260` */
+    while (cp_is_short(&c, &sn) &&
+           (sn == 246 || sn == 247 || sn == 249 || sn == 250)) {
+        ccls = (sn <= 247) ? 248 : 251;
+        bdep = 1;
+        while (bdep > 0) {
+            if (dt_dec1(buf, len, &p, &c) != 0) return -1;
+            if (cp_is_short(&c, &sn)) {
+                if (sn == 255) {
+                    if (dt_dec1(buf, len, &p, &c) != 0) return -1;
+                } else if (ccls == 251 && (sn == 249 || sn == 250)) {
+                    bdep++;
+                } else if (sn == ccls) {
+                    bdep--;
+                }
+            }
+        }
+        if (dt_dec1(buf, len, &p, &c) != 0) return -1;
+    }
+
+    if (!cp_is_short(&c, &sn) || (sn != 1927 && sn != 260)) return -1;
+    opener = sn;
+    closer = (sn == 1927) ? 1928 : 261;
+    dep = 1;
+    ccls = 0;
+    bdep = 0;
+
+    while (dep > 0) {
+        if (dt_dec1(buf, len, &p, &c) != 0) return -1;
+        if (ccls != 0) {
+            if (cp_is_short(&c, &sn)) {
+                if (sn == 255) {
+                    if (dt_dec1(buf, len, &p, &c) != 0) return -1;
+                } else if (ccls == 251 && (sn == 249 || sn == 250)) {
+                    bdep++;
+                } else if (sn == ccls) {
+                    bdep--;
+                    if (bdep <= 0) ccls = 0;
+                }
+            }
+            continue;
+        }
+        if (!cp_is_short(&c, &sn)) continue;
+        if (sn == 255 || sn == 2239) {
+            if (dt_dec1(buf, len, &p, &c) != 0) return -1;
+            continue;
+        }
+        if (sn == 246 || sn == 247) {
+            ccls = 248;
+            bdep = 1;
+            continue;
+        }
+        if (sn == 249 || sn == 250) {
+            ccls = 251;
+            bdep = 1;
+            continue;
+        }
+        if (sn == 203) {
+            r = dm_rlen(buf, len, p, &flen, C_NULL, C_NULL, C_NULL, C_NULL);
+            if (r < 0) return -1;
+            if (r > 0) p = p + flen;
+            continue;
+        }
+        if (sn == opener) dep++;
+        else if (sn == closer) dep--;
+    }
+
+    *out_mend = p;
+    return 0;
+}
+
+/* h_rpinb: parse `Dc 1965..1966` or legacy `Dc 641` pin at byte `*pos` in `buf`. */
+int h_rpinb(buf, len, pos, out_pin)
+char *buf;
+int len;
+int *pos;
+cp_t *out_pin;
+{
+    int p;
+    int sn;
+    cpbuf_t pcb;
+    cp_t c;
+    int tp;
+    int rc;
+
+    p = *pos;
+    cb_init(&pcb);
+    if (dt_dec1(buf, len, &p, &c) != 0 || cb_push(&pcb, &c) != 0) {
+        cb_free(&pcb);
+        return -1;
+    }
+    if (cp_is_short(&c, &sn) && sn == 1965) {
+        for (;;) {
+            if (dt_dec1(buf, len, &p, &c) != 0 || cb_push(&pcb, &c) != 0) {
+                cb_free(&pcb);
+                return -1;
+            }
+            if (cp_is_short(&c, &sn) && (sn == 255 || sn == 2239)) {
+                if (dt_dec1(buf, len, &p, &c) != 0 || cb_push(&pcb, &c) != 0) {
+                    cb_free(&pcb);
+                    return -1;
+                }
+                continue;
+            }
+            if (cp_is_short(&c, &sn) && sn == 1966) break;
+        }
+    } else if (cp_is_short(&c, &sn) && sn == 641) {
+        if (dt_dec1(buf, len, &p, &c) != 0 || cb_push(&pcb, &c) != 0) {
+            cb_free(&pcb);
+            return -1;
+        }
+        if (cp_is_short(&c, &sn) && sn == 2239) {
+            if (dt_dec1(buf, len, &p, &c) != 0 || cb_push(&pcb, &c) != 0) {
+                cb_free(&pcb);
+                return -1;
+            }
+        }
+        if (cp_is_short(&c, &sn) && sn == 255) {
+            if (dt_dec1(buf, len, &p, &c) != 0 || cb_push(&pcb, &c) != 0) {
+                cb_free(&pcb);
+                return -1;
+            }
+        }
+    } else {
+        cb_free(&pcb);
+        return -1;
+    }
+    tp = 0;
+    rc = dc_rpin(pcb.cdata, pcb.clen, &tp, out_pin, 1);
+    if (rc == 0 && tp == pcb.clen) {
+        *pos = p;
+        cb_free(&pcb);
+        return 0;
+    }
+    cb_free(&pcb);
+    return -1;
+}
+
+/*
+ * hst_dpn: inspect leading tokens of document `buf[0..len-1]` (skipping any
+ * `DcMM\0` file header, leading comments, and optional `Dc 1938`) for a
+ * `Dc 1965..1966` or legacy `Dc 641` pin description. Returns `1` and writes
+ * `out_pin` if found, `0` if unpinned.
+ */
+int hst_dpn(buf, len, out_pin)
+char *buf;
+int len;
+cp_t *out_pin;
+{
+    int p;
+    int tp;
+    int sn;
+    int ccls;
+    int bdep;
+    cp_t c;
+
+    p = dm_skhd(buf, len);
+    while (p < len) {
+        tp = p;
+        if (dt_dec1(buf, len, &tp, &c) != 0) return 0;
+        if (!cp_is_short(&c, &sn) ||
+            (sn != 246 && sn != 247 && sn != 249 && sn != 250)) {
+            break;
+        }
+        p = tp;
+        ccls = (sn <= 247) ? 248 : 251;
+        bdep = 1;
+        while (bdep > 0) {
+            if (dt_dec1(buf, len, &p, &c) != 0) return 0;
+            if (cp_is_short(&c, &sn)) {
+                if (sn == 255) {
+                    if (dt_dec1(buf, len, &p, &c) != 0) return 0;
+                } else if (ccls == 251 && (sn == 249 || sn == 250)) {
+                    bdep++;
+                } else if (sn == ccls) {
+                    bdep--;
+                }
+            }
+        }
+    }
+    tp = p;
+    if (tp < len && dt_dec1(buf, len, &tp, &c) == 0 &&
+        cp_is_short(&c, &sn) && sn == 1938) {
+        p = tp;
+    }
+    if (p < len && h_rpinb(buf, len, &p, out_pin) == 0) {
         return 1;
     }
     return 0;
 }
 
 /*
- * h_sreq (host_service_request):
- * Decodes a DcTF-encoded capability request yielded by a guest Wasm module,
- * dispatches it to the appropriate host handler, and writes the DcTF-encoded
- * reply into `reply_bytes`.
- *
- * Supported request types (after stripping an optional 3-codepoint Dc 1938
- * quota/envelope prefix):
- *   - Dc 1961: direct graph query via grp_qry()
- *   - Dc 1940: nested sub-module execution (extracts Dc 1927..1928 Wasm
- *              source + input string, assembles via wa_asm(), checks memo
- *              cache kind=2, runs via hst_rwb(), and wraps output string)
- *   - Dc 1939: active query via bootstrapped active-query Wasm module
- *              (memo cache kind=1, executed via h_rmod())
- *   - fallback: returns `h->h_dans` if `--answer-hex` (`h->h_hasda`) was set.
- *
- * Returns 0 on success, -1 on decode/assembly/execution/unhandled error.
+ * h_sreq: dispatch a `DcMixed3` / `DcTF` capability request yielded by a guest
+ * module and write the `DcMixed3` / `DcTF` reply into `reply_bytes`.
  */
 int h_sreq(h, req_bytes, req_len, reply_bytes)
 dc_host_t *h;
@@ -87,152 +336,221 @@ char *req_bytes;
 int req_len;
 bytebuf_t *reply_bytes;
 {
-    cpbuf_t req_cps;   /* decoded request codepoints */
-    cpbuf_t resp_cps;  /* response codepoints to encode into reply_bytes */
-    cpbuf_t sub_in;    /* Dc 1940 sub-module decoded input codepoints */
-    bytebuf_t sib;     /* sub_in_bytes: DcTF-encoded input for 1940 sub-module */
-    bytebuf_t sob;     /* sub_out_bytes: raw DcTF output from 1940 sub-module */
-    cpbuf_t soc;       /* sub_out_cps: decoded output codepoints from 1940 sub */
-    cpbuf_t sexp;      /* sub_expanded: macro-expanded Dc Wasm source for 1940 */
-    bytebuf_t sub_wasm;/* assembled binary Wasm bytes for 1940 sub-module */
-    int p;             /* current index into req_cps */
-    int n;             /* temporary short Dc number */
-    int rc;            /* return code (0 = ok, -1 = error) */
-    int mp;            /* module_pos: cursor scanning Dc 1927..1928 bounds */
-    int mod_end;       /* index just past closing Dc 1928 */
-    int depth;         /* nesting depth of Dc 1927 / Dc 1928 delimiters */
-    int shyld;         /* sub_has_yield: non-zero if 1940 sub imports yield */
-    int sdend;         /* sub_data_end: initial linear-memory data end offset */
-    int mrc;           /* memo_rc: 1 = cache hit, 0 = cache miss, <0 = error */
+    int p;
+    int p_verb;
+    int sn;
+    int mend;
+    int sp;
+    int shyld;
+    int mrc;
+    int irc;
+    int has_rpin;
+    int saved_hp;
+    cp_t saved_pin;
+    cp_t rpin;
+    cp_t eff_pin;
+    cp_t wm_cp;
+    cp_t c;
+    int has_eff;
+    char sdend4[4];
+    char pkey[17];
+    cpbuf_t sub_wsrc;
+    bytebuf_t sub_wasm;
+    bytebuf_t sib;
+    bytebuf_t sob;
+    bytebuf_t qreq;
 
-    cb_init(&req_cps);
-    cb_init(&resp_cps);
     bb_clear(reply_bytes);
+    if (h->h_verb) c_eputs("[req]\n");
 
-    if (dt_deca(req_bytes, req_len, &req_cps) != 0) {
-        c_eputs("host error: failed to decode service request\n");
-        cb_free(&req_cps);
-        cb_free(&resp_cps);
+    if (h->h_inter) {
+        irc = h_iprm(req_bytes, req_len, reply_bytes);
+        if (irc < 0) return -1;
+        if (irc > 0) return 0;
+    }
+
+    p = dm_skhd(req_bytes, req_len);
+    if (p >= req_len || dt_dec1(req_bytes, req_len, &p, &c) != 0) {
+        return dc_werr("Malformed capability request", reply_bytes);
+    }
+    if (cp_is_short(&c, &sn) && sn == 552) {
+        c_eputs("host error: guest emitted error frame as capability request\n");
         return -1;
     }
 
-    if (h->h_verb) {
-        c_eputs("[req]\n");
-    }
-
-    if (h_iserr(req_cps.cdata, req_cps.clen)) {
-        c_eputs("host error: guest emitted error frame\n");
-        cb_free(&req_cps);
-        cb_free(&resp_cps);
-        return -1;
-    }
-
-    p = 0;
-    if (p + 3 <= req_cps.clen && cp_is_short(&req_cps.cdata[p], &n) && n == 1938) {
-        p = p + 3;
-    }
-
-    rc = -1;
-    if (p < req_cps.clen && cp_is_short(&req_cps.cdata[p], &n) && n == 1961) {
-        rc = grp_qry(h->h_grp, req_cps.cdata, req_cps.clen, &resp_cps);
-        if (rc == 0) {
-            rc = dt_enca(resp_cps.cdata, resp_cps.clen, reply_bytes);
+    has_rpin = 0;
+    if (cp_is_short(&c, &sn) && sn == 1938) {
+        if (h_rpinb(req_bytes, req_len, &p, &rpin) != 0) {
+            return dc_werr("Invalid Dc 1938 pin_description", reply_bytes);
         }
-    } else if (p < req_cps.clen && cp_is_short(&req_cps.cdata[p], &n) && n == 1940) {
-        mp = p + 1;
-        if (mp < req_cps.clen && cp_is_short(&req_cps.cdata[mp], &n) && n == 1927) {
-            depth = 1;
-            mp++;
-            while (mp < req_cps.clen && depth > 0) {
-                if (cp_is_short(&req_cps.cdata[mp], &n) && n == 1927) depth++;
-                else if (cp_is_short(&req_cps.cdata[mp], &n) && n == 1928) depth--;
-                mp++;
-            }
+        grp_gwm(h->h_grp, &wm_cp);
+        if (!cp_is_zero(&wm_cp) && cp_cmp(&rpin, &wm_cp) > 0) {
+            return dc_werr("Dc 1938 pin exceeds active System graph snapshot",
+                           reply_bytes);
         }
-        mod_end = mp;
-        cb_init(&sub_in);
-        bb_init(&sib);
-        bb_init(&sob);
-        cb_init(&soc);
-
-        if (dc_rstr(req_cps.cdata, req_cps.clen, &mp, &sub_in) == 0 &&
-            dt_enca(sub_in.cdata, sub_in.clen, &sib) == 0) {
-            shyld = 0;
-            sdend = 32;
-            cb_init(&sexp);
-            bb_init(&sub_wasm);
-            if (grp_xws(h->h_grp, req_cps.cdata + p + 1,
-                         mod_end - (p + 1), C_NULL, &sexp) == 0 &&
-                wa_asm(sexp.cdata, sexp.clen,
-                       &sub_wasm, &shyld, &sdend,
-                       h->h_verb) == 0) {
-                mrc = 0;
-                if (!h->h_inter) {
-                    mrc = h_mlook(h, 2, sub_wasm.data, sub_wasm.len,
-                                  sib.data, sib.len,
-                                  &sob);
-                }
-                if (mrc == 1) {
-                    if (dt_deca(sob.data, sob.len, &soc) == 0 &&
-                        dc_wstr(soc.cdata, soc.clen, &resp_cps) == 0 &&
-                        dt_enca(resp_cps.cdata, resp_cps.clen, reply_bytes) == 0) {
-                        rc = 0;
-                    }
-                } else if (mrc == 0 &&
-                           hst_rwb(h, "1940-sub",
-                                   sub_wasm.data, sub_wasm.len,
-                                   sdend,
-                                   sib.data, sib.len,
-                                   &sob) == 0) {
-                    if (!h->h_inter) {
-                        h_mins(h, 2, sub_wasm.data, sub_wasm.len,
-                               sib.data, sib.len,
-                               sob.data, sob.len);
-                    }
-                    if (dt_deca(sob.data, sob.len, &soc) == 0 &&
-                        dc_wstr(soc.cdata, soc.clen, &resp_cps) == 0 &&
-                        dt_enca(resp_cps.cdata, resp_cps.clen, reply_bytes) == 0) {
-                        rc = 0;
-                    }
-                }
-            } else {
-                c_eputs("host error: failed to assemble 1940-sub\n");
-            }
-            cb_free(&sexp);
-            bb_free(&sub_wasm);
+        if (h->h_hpin && cp_cmp(&rpin, &h->h_pin) > 0) {
+            return dc_werr("Dc 1938 pin violates outer monotonic pin bound",
+                           reply_bytes);
         }
-        cb_free(&sub_in);
-        bb_free(&sib);
-        bb_free(&sob);
-        cb_free(&soc);
-    } else if (p < req_cps.clen && cp_is_short(&req_cps.cdata[p], &n) && n == 1939) {
-        if (h->h_noaq) {
-            c_eputs("host error: 1939 requested but --no-active-query set\n");
-        } else if (hst_eaq(h) == 0) {
-            mrc = 0;
-            if (!h->h_inter) {
-                mrc = h_mlook(h, 1, req_bytes, req_len, C_NULL, 0, reply_bytes);
-            }
-            if (mrc == 1) {
-                rc = 0;
-            } else if (mrc == 0) {
-                rc = h_rmod(h, "1939-query", h->h_aqmod, 256,
-                            req_bytes, req_len, reply_bytes);
-                if (rc == 0 && !h->h_inter) {
-                    h_mins(h, 1, req_bytes, req_len, C_NULL, 0,
-                           reply_bytes->data, reply_bytes->len);
-                }
-            }
+        has_rpin = 1;
+        p_verb = p;
+        if (p >= req_len || dt_dec1(req_bytes, req_len, &p, &c) != 0) {
+            return dc_werr("Empty request after Dc 1938 pin", reply_bytes);
         }
-    } else if (h->h_hasda) {
-        rc = bb_app(reply_bytes, h->h_dans.data, h->h_dans.len);
     } else {
-        c_eputs("host error: unhandled service request\n");
-        rc = -1;
+        p_verb = dm_skhd(req_bytes, req_len);
     }
 
-    cb_free(&req_cps);
-    cb_free(&resp_cps);
-    return rc;
-}
+    has_eff = (has_rpin || h->h_hpin) ? 1 : 0;
+    if (has_rpin) cp_copy(&eff_pin, &rpin);
+    else if (h->h_hpin) cp_copy(&eff_pin, &h->h_pin);
+    else cp_zero(&eff_pin);
 
+    /* 1. Dc 1961: Direct raw query of System block of global graph */
+    if (cp_is_short(&c, &sn) && sn == 1961) {
+        if (has_rpin || !h->h_hpin) {
+            return grp_qbyt(h->h_grp, req_bytes, req_len, reply_bytes);
+        }
+        /* Outer session is pinned but inner 1961 omitted 1938: prepend pin! */
+        bb_init(&qreq);
+        cp_short(1938, &c); dt_enc1(&c, &qreq);
+        cp_short(1965, &c); dt_enc1(&c, &qreq);
+        cp_short(641, &c);  dt_enc1(&c, &qreq);
+        dt_enc1(&eff_pin, &qreq);
+        cp_short(1966, &c); dt_enc1(&c, &qreq);
+        bb_app(&qreq, req_bytes + p_verb, req_len - p_verb);
+        irc = grp_qbyt(h->h_grp, qreq.data, qreq.len, reply_bytes);
+        bb_free(&qreq);
+        return irc;
+    }
+
+    /* 2. Dc 1940: Execute pure WASM program (preserving DcMixed3 binary frames!) */
+    if (cp_is_short(&c, &sn) && sn == 1940) {
+        if (h->h_depth >= h->h_mdep) {
+            return dc_werr("Dc 1940 max nesting depth exceeded", reply_bytes);
+        }
+        if (h_spwm(req_bytes, req_len, p, &mend) != 0) {
+            return dc_werr("Invalid wasm_program operand in Dc 1940",
+                           reply_bytes);
+        }
+        bb_init(&sib);
+        sp = mend;
+        if (dm_uwst(req_bytes, req_len, &sp, &sib) != 0 || sp != req_len) {
+            bb_free(&sib);
+            return dc_werr("Invalid [string] input operand in Dc 1940",
+                           reply_bytes);
+        }
+
+        cb_init(&sub_wsrc);
+        bb_init(&sub_wasm);
+        shyld = 0;
+        wn_u32i(sdend4, 32, 4);
+        if (dm_deca(req_bytes + p, mend - p, &sub_wsrc) != 0 ||
+            wa_asmg(h->h_grp, has_eff ? &eff_pin : C_NULL,
+                    sub_wsrc.cdata, sub_wsrc.clen,
+                    &sub_wasm, &shyld, sdend4, h->h_verb) != 0) {
+            cb_free(&sub_wsrc);
+            bb_free(&sub_wasm);
+            bb_free(&sib);
+            return dc_werr("Failed to assemble Dc 1940 wasm_program",
+                           reply_bytes);
+        }
+        cb_free(&sub_wsrc);
+
+        bb_init(&sob);
+        mrc = 0;
+        if (!h->h_inter) {
+            mrc = h_mlook(h, 2, sub_wasm.data, sub_wasm.len,
+                          sib.data, sib.len, &sob);
+        }
+        if (mrc == 0) {
+            saved_hp = h->h_hpin;
+            cp_copy(&saved_pin, &h->h_pin);
+            if (has_eff) {
+                h->h_hpin = 1;
+                cp_copy(&h->h_pin, &eff_pin);
+            }
+            irc = hst_rwb(h, "1940-sub", sub_wasm.data, sub_wasm.len,
+                          sdend4, sib.data, sib.len, &sob);
+            h->h_hpin = saved_hp;
+            cp_copy(&h->h_pin, &saved_pin);
+            if (irc != 0) {
+                bb_free(&sob);
+                bb_free(&sub_wasm);
+                bb_free(&sib);
+                return dc_werr("Guest module trapped in Dc 1940", reply_bytes);
+            }
+            if (!h->h_inter) {
+                h_mins(h, 2, sub_wasm.data, sub_wasm.len,
+                       sib.data, sib.len, sob.data, sob.len);
+            }
+        } else if (mrc < 0) {
+            bb_free(&sob);
+            bb_free(&sub_wasm);
+            bb_free(&sib);
+            return -1;
+        }
+
+        irc = dm_wrst(sob.data, sob.len, reply_bytes);
+        bb_free(&sob);
+        bb_free(&sub_wasm);
+        bb_free(&sib);
+        return irc;
+    }
+
+    /* 3. Dc 1939: Minimal query of system graph */
+    if (cp_is_short(&c, &sn) && sn == 1939) {
+        if (h->h_noaq) {
+            return dc_werr("Dc 1939 disabled by --no-active-query", reply_bytes);
+        }
+        if (hst_eaq(h) != 0) {
+            return dc_werr("Failed to bootstrap Dc 1939 active query",
+                           reply_bytes);
+        }
+        pkey[0] = has_eff ? 1 : 0;
+        for (sp = 0; sp < 16; sp++) pkey[1 + sp] = eff_pin.b[sp];
+
+        mrc = 0;
+        if (!h->h_inter) {
+            mrc = h_mlook(h, 1, req_bytes, req_len, pkey, 17, reply_bytes);
+        }
+        if (mrc == 1) return 0;
+        if (mrc < 0) return -1;
+
+        saved_hp = h->h_hpin;
+        cp_copy(&saved_pin, &h->h_pin);
+        if (has_eff) {
+            h->h_hpin = 1;
+            cp_copy(&h->h_pin, &eff_pin);
+        }
+        if (has_eff && !has_rpin) {
+            bb_init(&qreq);
+            cp_short(1938, &c); dt_enc1(&c, &qreq);
+            cp_short(1965, &c); dt_enc1(&c, &qreq);
+            cp_short(641, &c);  dt_enc1(&c, &qreq);
+            dt_enc1(&eff_pin, &qreq);
+            cp_short(1966, &c); dt_enc1(&c, &qreq);
+            bb_app(&qreq, req_bytes + p_verb, req_len - p_verb);
+            irc = h_rmod(h, "1939-query", h->h_aqmod, h->h_aqdn4,
+                         qreq.data, qreq.len, reply_bytes);
+            bb_free(&qreq);
+        } else {
+            irc = h_rmod(h, "1939-query", h->h_aqmod, h->h_aqdn4,
+                         req_bytes, req_len, reply_bytes);
+        }
+        h->h_hpin = saved_hp;
+        cp_copy(&h->h_pin, &saved_pin);
+
+        if (irc == 0 && !h->h_inter) {
+            h_mins(h, 1, req_bytes, req_len, pkey, 17,
+                   reply_bytes->data, reply_bytes->len);
+        }
+        return irc;
+    }
+
+    /* 4. Custom / future host capability hook (e.g. Dc 2616): --answer-hex */
+    if (h->h_hasda) {
+        return bb_app(reply_bytes, h->h_dans.data, h->h_dans.len);
+    }
+    return dc_werr("Unsupported host capability in mini host", reply_bytes);
+}

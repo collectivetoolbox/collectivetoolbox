@@ -288,7 +288,9 @@ int res_c;
     WR_val b;
     WR_val v;
     WR_val cres[WR_MXRES];
+    WR_val sargs[16];
     WR_val *cargs;
+    int hargs;
     int bd;
     int op;
     int t1;
@@ -480,14 +482,16 @@ int res_c;
                     }
                     cfn = &mod->wm_fnc[t2];
                     cft = &mod->wm_typ[cfn->fd_tidx];
-                    cargs = C_NULL;
-                    if (cft->ft_npar > 0) {
+                    cargs = sargs;
+                    hargs = 0;
+                    if (cft->ft_npar > 16) {
                         cargs = c_calloc(cft->ft_npar, sizeof *cargs);
                         if (!cargs) { we_unwf(inst); return WR_EOOM; }
+                        hargs = 1;
                     }
                     for (i = cft->ft_npar - 1; i >= 0; i--) {
                         if (we_pop(f, &cargs[i]) != WR_OK) {
-                            if (cargs) c_free(cargs);
+                            if (hargs) c_free(cargs);
                             we_unwf(inst);
                             return WR_ETRAP;
                         }
@@ -499,7 +503,7 @@ int res_c;
                         if (t2 < mod->wm_nif) {
                             err = we_hcal(inst, t2, cargs, cft->ft_npar,
                                           cres, cft->ft_nres, &is_yld);
-                            if (cargs) c_free(cargs);
+                            if (hargs) c_free(cargs);
                             if (err == WR_EYLD) {
                                 for (i = 0; i < cft->ft_nres; i++) {
                                     wn_zero(cres[i].vl_b, 16);
@@ -519,12 +523,12 @@ int res_c;
                         }
                         if (we_fgro(inst) != WR_OK ||
                             we_fget(&cf, cfn->fd_nloc) != WR_OK) {
-                            if (cargs) c_free(cargs);
+                            if (hargs) c_free(cargs);
                             we_unwf(inst);
                             return WR_EOOM;
                         }
                         err = we_inif(mod, cf, t2, cargs, cft->ft_npar);
-                        if (cargs) c_free(cargs);
+                        if (hargs) c_free(cargs);
                         if (err != WR_OK) {
                             we_fput(cf);
                             we_unwf(inst);
@@ -540,7 +544,7 @@ int res_c;
                         we_fput(f);
                         err = we_hcal(inst, t2, cargs, cft->ft_npar,
                                       cres, cft->ft_nres, &is_yld);
-                        if (cargs) c_free(cargs);
+                        if (hargs) c_free(cargs);
                         if (err == WR_EYLD) {
                             if (inst->wi_nfrm > 0) {
                                 cf = inst->wi_frm[inst->wi_nfrm - 1];
@@ -569,7 +573,7 @@ int res_c;
                         break;
                     }
                     err = we_inif(mod, f, t2, cargs, cft->ft_npar);
-                    if (cargs) c_free(cargs);
+                    if (hargs) c_free(cargs);
                     if (err != WR_OK) { we_unwf(inst); return err; }
                     break;
                 } else if (op == 032) { /* drop */

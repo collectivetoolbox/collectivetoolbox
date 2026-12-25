@@ -23,10 +23,14 @@ cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" || exit 1
 
 CC="${CC:-gcc}"
 OUT="${OUT:-dc-exec}"
+CFLAGS="${CFLAGS:--O3 -fno-strict-aliasing}"
 
-echo "Building ${OUT} with ${CC}..."
-"${CC}" -O2 -Wall -Wno-implicit-function-declaration -Wno-incompatible-pointer-types -Wno-unused-function -Wno-unused-variable -Wno-unused-but-set-variable -I. \
-    main.c dctf.c graph.c wasm_asm.c host.c host_rq.c host_aq.c wr_std.c wr_num.c wr_parse.c wr_ext.c wr_ops.c wr_flt.c wr_exec.c wr_init.c wr_simd.c wr_sim2.c cmp_std.c \
+echo "Building ${OUT} with ${CC} (${CFLAGS})..."
+"${CC}" ${CFLAGS} -Wall -Wno-implicit-function-declaration -Wno-incompatible-pointer-types -Wno-unused-function -Wno-unused-variable -Wno-unused-but-set-variable -I. \
+    main.c vmem.c dctf.c graph.c grp_idx.c grp_qry.c wasm_asm.c wasm_as2.c \
+    host.c host_rq.c host_aq.c \
+    wr_std.c wr_num.c wr_parse.c wr_ext.c wr_ops.c wr_exec.c wr_init.c wr_simd.c wr_sim2.c \
+    cmp_std.c \
     -o "${OUT}"
 
 echo "Built ./${OUT}"

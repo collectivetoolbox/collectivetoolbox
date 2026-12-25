@@ -1,111 +1,144 @@
-# dc-exec
+# `hosts/mini/` — Minimal Collective Toolbox alternative host
 
-A minimal, portable, debugging-oriented C implementation of the Collective Toolbox (`Dc`) document execution environment, built around a vendored copy of [`abdimoallim/wasmrt`](https://github.com/abdimoallim/wasmrt).
+`hosts/mini/` is a minimal, self-contained, educational C implementation of the Collective Toolbox document execution environment. It is meant to be portable with minimal changes to many systems, favoring simplicity of understanding over performance or capabilities. It's probably mostly interesting for 'retrocomputing' or as a starting point for other ports. It's not fast. It has no dependencies on external libraries.
 
-Designed for simplicity, readability, and inspecting replay/determinism behavior. The project's own code (`dctf`, `graph`, `wasm_asm`, `host`, `main`) is written in portable C89/K&R-friendly style with no compiler extensions (`cp_t` represents 128-bit unsigned integers as `unsigned char b[16]`).
+---
 
-## Files
+## 1. Execution Model & Cold-Boot Chain
 
-- `dctf.h` / `dctf.c` -- DcTF byte/codepoint codec, 128-bit `cp_t` helpers, dynamic buffers, and Dc `number` / `string` codecs.
-- `graph.h` / `graph.c` -- `.ctbnbdl` v3 bundle reader, binary-frame-to-character conversion, sorted node store, `591`/`592` inactive marking, property source resolution (`611`/`571`/`614`), recursive System ID expansion for Wasm source, and raw `1961` query engine (with `1938 641 P` pinning and a 64-bit per-node occurrence Bloom filter).
-- `wasm_asm.h` / `wasm_asm.c` -- Dc Wasm source (`1927 559 275 275 ... 560 1928`) to WebAssembly binary assembler. Intercepts `__ctb_capability_yield()` by importing `env::__ctb_capability_yield` at function index `0` and replacing its stub body with `call 0; end`.
-- `host.h` / `host.c` -- `wasmrt` execution host implementing the `0..31` memory header, `step() -> i32` loop (`0` done, `1` frame, `2` service request), `__ctb_capability_yield()` callback, `1940` nested execution, `1939` active query bootstrapping (`f1683`, `f1680`, `f1684`, `f1681`), and interactive/CLI request answering.
-- `main.c` -- Minimal debugging CLI.
-- `wasmrt.h` / `LICENSE.wasmrt` -- Vendored in-tree copy of `abdimoallim/wasmrt` (Apache-2.0) with fixes noted below.
-- `build.sh` -- Builds `dc-exec` with `gcc` on Linux.
+In Collective Toolbox, display and execution are a single deterministic operation governed by `Dc 1936` (`"Dc document execution kernel"`):
 
-## Building
+1. **System-Graph Loading (`grp_rd.c`, `graph.c`, `grp_idx.c`, `grp_rsr.c`, `grp_xwm.c`, `grp_qry.c`)**:
+   Streams `.ctbnbdl` (v3 and v4) node bundles (either whole `--bundle` files or byte-sliced `--bundle-part` / `--part-list` shards) into sorted `vmem_t` tables, building `O(log N)` indexes for `Dc 591` (`"Supersedes"`), `Dc 592` (`"Retracts"`), `Dc 646` (`"In context of"`), and 64-bit per-node token Bloom filters (plus a fast RAM inverted index when `sizeof(int) >= 4` and unpaged).
+2. **Kernel & Compiler Source Bootstrap (`host.c`, `host_aq.c`, `wasm_asm.c`, `wasm_as2.c`)**:
+   Resolves `Dc 1936` from the System graph, expands its Dc-WASM token graph, assembles it to WebAssembly v1 bytecode (enforcing the frozen `BootstrapKernelVersion::V1` deterministic allowlist), and runs `step()` over the **32-byte linear-memory mailbox ABI** (`mem[0..31]`):
+   - `0..3`   : `in_ptr` (`u32` LE guest input slice offset)
+   - `4..7`   : `in_len` (`u32` LE guest input slice byte length)
+   - `8..11`  : `out_ptr` (`u32` LE guest output / capability-request offset)
+   - `12..15` : `out_len` (`u32` LE guest output / capability-request length)
+   - `16..31` : `Dc 641` (`u128` LE active System-graph watermark / pin)
+   From unlowered graph source alone, `Dc 1936` bootstraps Stage 0 `f1683` (StageL bundler) and `f1680` (StageL->Wasm compiler), compiles Stage 1 `f1684` (StageR bundler) and `f1681` (StageR->StageL compiler), compiles the StageR supervisor kernel (`kernelEntryDcmm`), and compiles the target document into a Dc-WASM program (or returns a direct `Dc 552` error / `Dc 1968` resource-limits / `Dc 1943` replay envelope).
+3. **Deterministic Capability Dispatch (`host_rq.c`, `p_sup.c`, `p_sup2.c`)**:
+   When a guest module calls `env.__ctb_capability_yield` (or returns `2` from `step()`), the supervisor services:
+   - `Dc 1938` (`"Resolve to pin"`): validates `Dc 1965..1966` and legacy `Dc 641` pin bounds monotonically (`new_pin <= outer_pin <= watermark`) and propagates the narrowed pin to all nested queries and child modules.
+   - `Dc 1961` (`"Direct raw query of System block of global graph"`): exact watermark (`641 600`), verbatim/reverse node (`617 .. 618`), and paginated multi-token intersection (`310 640 .. 311`) queries.
+   - `Dc 1940` (`"Execute pure WASM program"`): assembles and runs nested pure Dc-WASM modules while preserving embedded `DcMixed3` (`0x80..0x84`) binary frames at `1.0x` size (`dm_uwst` / `dm_wrst`).
+   - `Dc 1939` (`"Minimal query of system graph"`): lazily cold-boots and memoizes the in-graph `minimal_query.sr3` active-query Wasm module.
+   - `--interactive` / `--answer-hex`: hex prompt on `stdin` or static reply fallback for debugging and future capability extensions (`Dc 2616`).
+
+---
+
+## 2. Addressing Platform Variation Without `#ifdef`s
+
+Every source file in `hosts/mini/` (except the 240-line ISO C OS shim `cmp_std.c`) is written in subset of pre-ANSI Research UNIX V4/V5 K&R C selected to be accepted by various compilers:
+
+| Axis of Variation | How `hosts/mini/` Handles It Without `#ifdef`s |
+| :--- | :--- |
+| **OS & C Library** | All I/O, memory, string, and process primitives go through `compat.h`. Build scripts link **either** `cmp_std.c` (ISO C89 `<stdio.h>`, `<stdlib.h>`, `<string.h>`) **or** `cmp_v5.c` (UNIX V4/V5 `open`, `creat`, `read`, `write`, `seek`, `unlink`, a self-contained coalescing `sbrk()` free-list allocator replacing V4/V5 `/lib/libc.a`'s aborting `alloc.o`, `fork`/`execv`/`wait`, and `c_exit` for V4/V5 `/lib/crt0.o` which executes `clr r0; sys exit` after `main()`). |
+| **Endianness & Word Width (`16` / `32` / `64`-bit)** | Guest `i32` (`char[4]`), `i64` (`char[8]`), `v128` (`char[16]`), `Dc` codepoints (`cp_t.b[16]`), linear-memory offsets, and graph node counts (`gp_cnt4[4]`) are little-endian byte arrays manipulated by `wr_num.c` (`wn_*`) and `dctf.c` (`cp_*`). Native `int` width is only queried at runtime (`sz = sizeof sz; if (sz >= 4) ...`) for progressive fast paths such as `gp_obks` and direct RAM LEB128/branch decoding. |
+| **Float-Free Determinism** | Hardware floats vary incompatibly across targets (PDP-11 DEC D-float vs IEEE-754 NaN payloads). Per `BootstrapKernelVersion::V1` and EM3 software `std/float`, all Wasm floating-point types and opcodes are rejected at parse/assembly time; `libm` (`-lm`) is never needed. |
+| **RAM vs Disk (`56 KiB` to multi-GiB)** | `vmem.h` / `vmem.c` provides a 32-bit virtual byte arena (`vmem_t`). On 32/64-bit hosts it uses contiguous heap RAM (`vm_ram`). On 16-bit hosts—or whenever `c_alloc` returns `C_NULL` or `--ram-kb <N>` is reached—it transparently spills to a 4-page (`2 KiB`) LRU cache backed by `512 KiB` sparse shard files (`<wdir>/v<id>_<shd>`) through a 3-descriptor pool (`VM_NFDS = 3` < V4/V5's 15-fd limit). |
+| **Filesystem & `seek` Limits** | UNIX V4/V5 regular files cap at `1 MiB` (`8 * 256 * 512` bytes), directory entries cap at 14 bytes (`DIRSIZ = 14`), `exec` args cap at `512` bytes (`NCARGS`), and `seek()` takes a 16-bit signed `int`. `vmem` shards cap at `512 KiB` with `<= 11`-char names; `c_sk32`/`c_tl32` in `cmp_v5.c` combine V4/V5 512-byte block `seek(fd, blk, 4)` with byte `seek(fd, rem, 1)`; and `--part-list` streams arbitrary numbers of `<= 512 KiB` bundle slices across multiple disks with a `< 80`-byte `argv`. |
+| **16-Bit Code-Size Ceiling** | On 32/64-bit hosts, `./build.sh` links one binary (`dc-exec`). On 16-bit UNIX V4/V5 (`56 KiB` non-split address space, `64 KiB` physical RAM and no `/lib/c2` on V4), `build_v5.sh` links the **same sources** into eight `39..50 KiB` cooperating passes (`dc-exec` linked `-n` shared text, `dc-idx`, `dc-qry`, `dc-xwm`, `dc-asm`, `dc-wini`, `dc-wrun`, `dc-wxop`) coordinated via `c_run` and `we_msav`/`we_mres` + `we_isav`/`we_ires` Wasm module/instance checkpointing—just like UNIX `/bin/cc` -> `/lib/c0`, `/lib/c1`, `/bin/as`. |
+| **Pre-ANSI K&R Dialect** | Byte `0` of every file with `#include`/`#define` is `#`; `#define` precedes multiline comments; zero `#ifdef`s and zero nested `#include`s (header stacks stay well under `/lib/c0`'s 200-entry `hshtab`); 8-char local identifiers and 7-char unique external symbols; unique struct member prefixes; pointer-returning `extern` functions declared inside calling function bodies (avoiding V4 `/lib/c0` file-scope BSS definitions and V5 unused `.globl` references). |
+
+---
+
+## 3. Source File Map
+
+- **Portability & Virtual Memory**:
+  - `compat.h`, `cmp_std.c`, `cmp_v5.c` — OS shim header, ISO C89 backend, and 1973/1974 Research UNIX V4/V5 PDP-11 syscall + `sbrk()` free-list backend.
+  - `vmem.h`, `vmem.c` — Progressive in-RAM / `512 KiB`-sharded LRU disk-paged 32-bit virtual byte arena (`vmem_t`).
+- **Codecs & System Graph**:
+  - `dctf.h`, `dctf.c`, `dctf_m.c` — 128-bit `cp_t`, strict `DcTF` UTF-8-like codec, `O(1)`-RAM 2-sector token pager (`cp_sfil`/`cp_at`), `DcMixed3`/`DcMixed2` binary-frame codec (`dm_*`), and `[number]`/`[string]`/`[pin_description]` helpers.
+  - `graph.h`, `grp_rd.c`, `graph.c`, `grp_idx.c`, `grp_rsr.c`, `grp_xwm.c`, `grp_qry.c` — Streaming `.ctbnbdl` v3/v4 loader, `u32`-indexed `vmem_t` node/body/supersession/context/Bloom tables, `O(1)` `grp_save`/`grp_open` disk attach, pin-exact `grp_rsrc`/`grp_xwm`, and `Dc 1961` query engine.
+- **Dc-WASM Assembler & Float-Free WebAssembly Engine**:
+  - `wasm_asm.h`, `wasm_asm.c`, `wasm_as2.c` — Two-pass `BootstrapKernelVersion::V1` deterministic Dc-WASM -> `.wasm` binary assembler.
+  - `wr_val.h`, `wasmrt.h`, `wr_be.h`, `wr_num.c`, `wr_parse.c`, `wr_prs2.c`, `wr_prs3.c`, `wr_stk.c`, `wr_init.c`, `wr_ini2.c`, `wr_exec.c`, `wr_disp.c`, `wr_cal.c`, `wr_ops.c`, `wr_ext.c`, `wr_xfc.c`, `wr_simd.c`, `wr_sim2.c`, `wr_ckpt.c`, `wr_mckp.c`, `wr_msav.c`, `wr_std.c`, `wr_std2.c` — Float-free, endian-neutral, explicit-frame-stack WebAssembly interpreter with `vmem_t` bytecode/linear-memory paging, branch-target cache, `O(1)` tail calls, 33-bit `u64` bounds checks, integer `0xFC`/`0xFD` bulk-memory & SIMD ops, and module/instance checkpointing.
+- **Supervisors, 16-Bit Multi-Pass Entry Points, & Self-Tests**:
+  - `host.h`, `host.c`, `host_rq.c`, `host_aq.c`, `main.c` — Single-binary `dc-exec` supervisor and CLI (`build.sh`).
+  - `p_sup.h`, `p_sup.c`, `p_sup2.c`, `p_idx.c`, `p_qry.c`, `p_xwm.c`, `p_asm.c`, `p_wini.c`, `p_wrun.c`, `p_wxop.c` — Eight-binary 16-bit Research UNIX V4/V5 passes (`dc-exec`, `dc-idx`, `dc-qry`, `dc-xwm`, `dc-asm`, `dc-wini`, `dc-wrun`, `dc-wxop`; `build_v5.sh`).
+  - `_cmptst.c`, `_wrtst.c` — Standalone unit/smoke test suites for `compat`+`vmem`+`dctf`+`graph`+`wasm_asm` and `wasmrt`.
+
+---
+
+## 4. Building & Running
+
+### A. Modern Linux / FreeBSD (64-bit & 32-bit)
 
 ```bash
+cd hosts/mini
 ./build.sh
 ```
 
-By default this runs `gcc -O2 ... -lm -o dc-exec`. You can override `CC` or `OUT`:
+Override `CC`, `CFLAGS`, or `OUT` as needed (no `-lm` or external headers beyond C89 `<stdio.h>`, `<stdlib.h>`, `<string.h>`):
 
 ```bash
-CC=clang OUT=dc-exec-clang ./build.sh
+CC=clang CFLAGS="-O2" OUT=dc-exec-clang ./build.sh
 ```
 
-## Examples
-
-### 1. Run a simple document from the CLI (`235 "Hi" l10 236`)
+Run a System-graph document (including cold-boot `Dc 1936` compilation):
 
 ```bash
+# Unpinned graph document ("Hello, World!")
 ./dc-exec \
-  --bundle /path/to/85899_34592.ctbnbdl \
-  --doc-hex f49083ab48690af49083ac \
-  -v
-```
+  --bundle ../../assets/data/graph-bundles/85899_34592.ctbnbdl \
+  --bundle ../../assets/data/graph-bundles/85900_65143.ctbnbdl \
+  --doc-node 8590053885
 
-Or more simply:
-
-```bash
+# Historically Dc 641-pinned document ("Hi!\nOK\n")
 ./dc-exec \
-  --bundle /path/to/85899_34592.ctbnbdl \
-  --doc-hex 48690a \
-  -v
-```
+  --bundle ../../assets/data/graph-bundles/85899_34592.ctbnbdl \
+  --bundle ../../assets/data/graph-bundles/85900_65143.ctbnbdl \
+  --doc-node 8589958834
 
-### 2. Run the `"Hello, World!"` document stored in the graph
-
-In `85899_34592.ctbnbdl`, node `8590053885` prints `"Hello, World!"`, using some programming syntax for demonstration:
-
-```bash
+# Exercise the exact 16-bit sharded disk-paging tier & sliced bundles on Linux
+mkdir -p /tmp/mini-work
 ./dc-exec \
-  --bundle /path/to/85899_34592.ctbnbdl \
-  --doc-node 8590053885 \
-  -v
+  --bundle ../../assets/data/graph-bundles/85899_34592.ctbnbdl \
+  --bundle ../../assets/data/graph-bundles/85900_65143.ctbnbdl \
+  --work-dir /tmp/mini-work \
+  --ram-kb 64 \
+  --doc-node 8590053885
 ```
 
-### 3. Pass a document file and input, dump assembled Wasm
+### PowerPC Mac OS X
 
-```bash
-./dc-exec \
-  --bundle /path/to/85899_34592.ctbnbdl \
-  --doc-file mydoc.dctf \
-  --input "hello" \
-  --dump-kernel kernel.wasm \
-  --dump-doc doc.wasm \
-  --hex \
-  --trace
-```
+- **Native build** (when Xcode / Developer Tools `/usr/bin/cc` is installed):
+  ```sh
+  CFLAGS="-O2" sh ./build.sh
+  ```
+- If you have the full ctoolbox repository you can also cross-compile from Linux:
+  ```bash
+  CC=../../scripts/powerpc-darwin-clang CFLAGS="-O2 -fno-strict-aliasing" OUT=dc-exec-ppc ./build.sh
+  ```
+  `scripts/powerpc-darwin-clang` compiles and links it. Copy `dc-exec-ppc` and run identically to Linux.
 
-### 4. Interactive / CLI-answered host requests (for replay & determinism debugging)
+### C. Research UNIX V4/UNIX V5, PDP-11
 
-Prompt on stdin for every host request (enter reply hex bytes, press Enter to fall back to the built-in handler, or type `q` to abort):
+1. **Storage preparation**:
+   Because the full System graph (~65 MiB) + paged scratch shards exceed a single `2.4 MiB` RK05 pack and UNIX V4/V5's `1 MiB` single-file limit:
+   - Slice `.ctbnbdl` bundle(s) into `<= 512 KiB` parts (`split -b 524288 ...`) across mounted SIMH disks (e.g. RP03 `/dev/rp0` 40 MiB packs or multiple RK05 `/dev/rk1..rk7` packs) and list their paths in order in a `parts.lst` manifest file (keeping `argv` well below V4/V5's 512-byte `NCARGS` ceiling).
+   - Point `--work-dir` at a scratch mount with sufficient free blocks and inodes.
+2. **Build natively with `/bin/cc` (`sh build_v5.sh`)**:
+   ```sh
+   sh build_v5.sh
+   ```
+   `build_v5.sh` deliberately omits `-O` by default so it works out of the box on **both** 1973 Research UNIX V4 (which lacks `/lib/c2`) and 1974 Research UNIX V5 (`cc -O` may be added on V5 for smaller text), and links `dc-exec` with `-n` (`0410` shared read-only text) so `fork()` on V4's 64 KiB physical memory duplicates only ~3 KiB of data/stack. `size dc-idx dc-qry dc-xwm dc-asm dc-wini dc-wrun dc-wxop dc-exec` verifies every pass binary fits below the 56 KiB PDP-11 address-space ceiling.
+3. **Run**:
+   ```sh
+   ./dc-exec --part-list /rp0/parts.lst --work-dir /rp1 --doc-node 8590053885
+   ```
 
-```bash
-./dc-exec \
-  --bundle /path/to/85899_34592.ctbnbdl \
-  --doc-hex f49083ab48690af49083ac \
-  --interactive \
-  --trace
-```
+---
 
-Or supply a default reply for unhandled custom host requests:
+## 5. Porting to a New Target
 
-```bash
-./dc-exec \
-  --bundle /path/to/85899_34592.ctbnbdl \
-  --doc-hex f49083ab48690af49083ac \
-  --answer-hex f49084bc
-```
+To bring up `dc-exec` on a bare-metal microcontroller, retro workstation, or custom OS without an ANSI C library:
 
-To skip bootstrapping the `1939` active query program (useful when answering `1939` requests manually or testing `1936` isolation):
-
-```bash
-./dc-exec \
-  --bundle /path/to/85899_34592.ctbnbdl \
-  --doc-hex f49083ab48690af49083ac \
-  --no-active-query \
-  --trace
-```
-
-## Notes on `abdimoallim/wasmrt`
-
-Testing against the real `85899_34592.ctbnbdl` graph uncovered several issues in upstream `wasmrt.h`, which are patched in-tree here:
-
-1. **Load/store bounds check bug**: Both load and store handlers checked `addr + 8 > inst->mem.size` regardless of access width (`1`, `2`, `4`, or `8` bytes) and performed 32-bit `addr + offset` addition without overflow protection. Patched to compute `uint64_t eff_addr` and check `eff_addr + width > inst->mem.size`.
-2. **Static table & memory limits**: The compiled Dc bootstrap modules (`f1684`: 330 funcs, 1,092 globals, 1,423 exports; `f1681`: 517 funcs, 1,100 globals, 1,618 exports; `boot-bundler`: ~109 MiB linear memory; `q-1684`: >1,024 locals) exceeded `wasmrt`'s default limits. Raised `WASM_MAX_LOCALS=4096`, `WASM_MAX_STACK=4096`, `WASM_MAX_FUNCS=2048`, `WASM_MAX_TYPES=1024`, `WASM_MAX_EXPORTS=4096`, `WASM_MAX_GLOBALS=2048`, and `WASM_MAX_MEMORY=512 MiB`.
-3. **Call-frame overhead & stack overflow**: `exec_code` originally allocated `exec_frame` and `call_args[WASM_MAX_LOCALS]` on the C stack and zeroed the entire `locals` array on every call. Patched to zero only `fn->local_count` slots, shrink `call_args` to `256`, and reuse `exec_frame` structs via a simple pool (`g_frame_pool`) to avoid both C stack overflow and glibc `mmap`/`munmap` churn.
-4. **Performance recommendation**: Because `wasmrt` re-decodes LEB128 on every instruction, bootstrapping `1939` (`f1683`/`f1680`/`f1684`/`f1681` -> `q-1684` -> `q-1681` -> `q-1683` -> `q-1680`) is quite slow. For heavy interactive/CI replay runs, consider replacing `wasmrt.h` with a faster embeddable C Wasm runtime such as **wasm3** or **WAMR** (in fast-interpreter mode).
+1. Write a ~200-line `cmp_<target>.c` implementing the 23 functions in `compat.h`:
+   - Binary file/flash/block-device handles: `c_open`, `c_close`, `c_read`, `c_write`, `c_seek`, `c_tell`, `c_sk32`, `c_tl32`, `c_unl`
+   - Console I/O: `c_getc`, `c_putch`, `c_eputch`, `c_puts`, `c_eputs`
+   - Heap & byte/string helpers: `c_alloc`, `c_calloc`, `c_reallc`, `c_free`, `c_mcpy`, `c_mmov`, `c_mset`, `c_mcmp`, `c_slen`, `c_scmp`, `c_sncmp`
+   - Process exit & spawn (`c_run` is only needed for 16-bit multi-pass topology; stub `return -1;` for single-binary builds): `c_exit`, `c_run`
+2. Compile and run `_cmptst.c` and `_wrtst.c` against `cmp_<target>.c` to validate 32-bit seeks, `vmem_t` RAM/paged arenas, endian-neutral `DcTF`/`DcMixed3`, graph queries, Dc-WASM assembly, and WebAssembly execution before running `dc-exec`.

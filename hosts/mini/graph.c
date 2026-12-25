@@ -785,8 +785,9 @@ int dep;
 }
 
 /*
- * grp_ldps: stream-load one logical `.ctbnbdl` (v3 or v4) bundle split across
- * `pths[0..npth-1]` (`npth >= 1`), requiring `< 2 KiB` of transient buffer RAM.
+ * grp_ldps: stream-load one or more `.ctbnbdl` (v3 or v4) bundles split or
+ * concatenated across `pths[0..npth-1]` (`npth >= 1`), requiring `< 2 KiB` of
+ * transient buffer RAM.
  */
 int grp_ldps(g, pths, npth, verbose)
 graph_t *g;
@@ -795,6 +796,7 @@ int npth;
 int verbose;
 {
     struct gp_stm st;
+    int nbnd;
     int found;
     int is_v4;
     int av;
@@ -807,75 +809,83 @@ int verbose;
         return -1;
     }
     grp_mgi();
-    found = 0;
-    is_v4 = 0;
-    while (gs_fill(&st, 29) >= 29) {
-        if (c_mcmp(st.st_buf + st.st_pos, ctb_mg4, 29) == 0) {
-            st.st_pos = st.st_pos + 29;
-            found = 1;
-            is_v4 = 1;
-            break;
-        }
-        if (c_mcmp(st.st_buf + st.st_pos, ctb_mg3, 29) == 0) {
-            st.st_pos = st.st_pos + 29;
-            found = 1;
-            is_v4 = 0;
-            break;
-        }
-        st.st_pos++;
-    }
-    if (!found) {
-        c_eputs("error: CTBNBDL magic not found\n");
-        gs_clos(&st);
-        return -1;
-    }
-
-    /* Skip leading preamble before `Dc 641` (f4 90 8a 81) or `Dc 543` (f4 90 88 9f). */
-    while (gs_fill(&st, 4) >= 4) {
-        if ((st.st_buf[st.st_pos] & 0377) == 0364 &&
-            (st.st_buf[st.st_pos + 1] & 0377) == 0220 &&
-            (((st.st_buf[st.st_pos + 2] & 0377) == 0212 &&
-              (st.st_buf[st.st_pos + 3] & 0377) == 0201) ||
-             ((st.st_buf[st.st_pos + 2] & 0377) == 0210 &&
-              (st.st_buf[st.st_pos + 3] & 0377) == 0237))) {
-            break;
-        }
-        st.st_pos++;
-    }
-
-    if (gs_fill(&st, 4) >= 4 && gs_dec1(&st, &c, 0) == 0 &&
-        cp_is_short(&c, &n) && n == 641) {
-        gs_dec1(&st, &c, 1);
-        if (gs_dec1(&st, &wm, 1) != 0) {
-            gs_clos(&st);
-            return -1;
-        }
-        if (!g->gp_hwm || cp_cmp(&wm, &g->gp_wm) > 0) {
-            cp_copy(&g->gp_wm, &wm);
-            g->gp_hwm = 1;
-        }
-    }
+    nbnd = 0;
 
     for (;;) {
-        av = gs_fill(&st, 4);
-        if (av <= 0) break;
-        if (gs_dec1(&st, &c, 0) != 0) {
-            c_eputs("error: decode failed in bundle\n");
-            gs_clos(&st);
-            return -1;
+        found = 0;
+        is_v4 = 0;
+        while (gs_fill(&st, 29) >= 29) {
+            if (c_mcmp(st.st_buf + st.st_pos, ctb_mg4, 29) == 0) {
+                st.st_pos = st.st_pos + 29;
+                found = 1;
+                is_v4 = 1;
+                break;
+            }
+            if (c_mcmp(st.st_buf + st.st_pos, ctb_mg3, 29) == 0) {
+                st.st_pos = st.st_pos + 29;
+                found = 1;
+                is_v4 = 0;
+                break;
+            }
+            st.st_pos++;
         }
-        if (cp_fits_int(&c) && cp_to_int(&c) == 10) {
-            gs_dec1(&st, &c, 1);
-            continue;
-        }
-        if (cp_is_short(&c, &n) && n == 543) {
-            if (gs_psec(g, &st, is_v4, 0) != 0) {
-                c_eputs("error: section parse failed in bundle\n");
+        if (!found) {
+            if (nbnd == 0) {
+                c_eputs("error: CTBNBDL magic not found\n");
                 gs_clos(&st);
                 return -1;
             }
-        } else {
             break;
+        }
+        nbnd++;
+
+        /* Skip preamble before `Dc 641` (f4 90 8a 81) or `Dc 543` (f4 90 88 9f). */
+        while (gs_fill(&st, 4) >= 4) {
+            if ((st.st_buf[st.st_pos] & 0377) == 0364 &&
+                (st.st_buf[st.st_pos + 1] & 0377) == 0220 &&
+                (((st.st_buf[st.st_pos + 2] & 0377) == 0212 &&
+                  (st.st_buf[st.st_pos + 3] & 0377) == 0201) ||
+                 ((st.st_buf[st.st_pos + 2] & 0377) == 0210 &&
+                  (st.st_buf[st.st_pos + 3] & 0377) == 0237))) {
+                break;
+            }
+            st.st_pos++;
+        }
+
+        if (gs_fill(&st, 4) >= 4 && gs_dec1(&st, &c, 0) == 0 &&
+            cp_is_short(&c, &n) && n == 641) {
+            gs_dec1(&st, &c, 1);
+            if (gs_dec1(&st, &wm, 1) != 0) {
+                gs_clos(&st);
+                return -1;
+            }
+            if (!g->gp_hwm || cp_cmp(&wm, &g->gp_wm) > 0) {
+                cp_copy(&g->gp_wm, &wm);
+                g->gp_hwm = 1;
+            }
+        }
+
+        for (;;) {
+            av = gs_fill(&st, 4);
+            if (av <= 0) break;
+            if (gs_dec1(&st, &c, 0) != 0) {
+                c_eputs("error: decode failed in bundle\n");
+                gs_clos(&st);
+                return -1;
+            }
+            if (cp_fits_int(&c) && cp_to_int(&c) == 10) {
+                gs_dec1(&st, &c, 1);
+                continue;
+            }
+            if (cp_is_short(&c, &n) && n == 543) {
+                if (gs_psec(g, &st, is_v4, 0) != 0) {
+                    c_eputs("error: section parse failed in bundle\n");
+                    gs_clos(&st);
+                    return -1;
+                }
+            } else {
+                break;
+            }
         }
     }
     gs_clos(&st);
@@ -892,5 +902,78 @@ int verbose;
     char *pths[1];
     pths[0] = path;
     return grp_ldps(g, pths, 1, verbose);
+}
+
+/*
+ * grp_llst: load newline-separated bundle/shard file paths from `list_path`
+ * (ignoring blank lines and `#` comments) and stream them via `grp_ldps`.
+ * Keeps `argv` tiny (`< 80` bytes) on 16-bit UNIX V4/V5 (`NCARGS = 512`).
+ */
+int grp_llst(g, list_path, verbose)
+graph_t *g;
+char *list_path;
+int verbose;
+{
+    C_FILE *c_open();
+    C_FILE *fp;
+    bytebuf_t txt;
+    char tmp[256];
+    char *pths[256];
+    int npth;
+    int nr;
+    int i;
+    int s;
+    int rc;
+
+    fp = c_open(list_path, "rb");
+    if (!fp) {
+        c_eputs("error: cannot open part-list\n");
+        return -1;
+    }
+    bb_init(&txt);
+    while ((nr = c_read(fp, tmp, 256)) > 0) {
+        if (bb_app(&txt, tmp, nr) != 0) {
+            c_close(fp);
+            bb_free(&txt);
+            return -1;
+        }
+    }
+    c_close(fp);
+    if (bb_push(&txt, 0) != 0) {
+        bb_free(&txt);
+        return -1;
+    }
+
+    npth = 0;
+    i = 0;
+    while (i + 1 < txt.len) {
+        while (i + 1 < txt.len &&
+               (txt.data[i] == ' ' || txt.data[i] == '\t' ||
+                txt.data[i] == '\r' || txt.data[i] == '\n')) {
+            i++;
+        }
+        if (i + 1 >= txt.len) break;
+        s = i;
+        while (i + 1 < txt.len &&
+               txt.data[i] != '\r' && txt.data[i] != '\n') {
+            i++;
+        }
+        txt.data[i] = 0;
+        i++;
+        if (txt.data[s] != '#' && txt.data[s] != 0) {
+            if (npth >= 256) {
+                bb_free(&txt);
+                return -1;
+            }
+            pths[npth++] = txt.data + s;
+        }
+    }
+    if (npth == 0) {
+        bb_free(&txt);
+        return -1;
+    }
+    rc = grp_ldps(g, pths, npth, verbose);
+    bb_free(&txt);
+    return rc;
 }
 
